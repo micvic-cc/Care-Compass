@@ -167,6 +167,11 @@ are not used, because the SQL an agent writes is different on each run.
   works, and the organizer README calls it a fine choice. Move to `Workflow`
   when the team adds a plan, audit and revise loop. Set `timeout` on any
   graph with a cycle.
+- `make api` lists `docs` and `tests` next to `clinic_plan` in `/list-apps`.
+  The UI always calls `clinic_plan`, so this does not affect it.
+- One full planner, auditor and explainer reply takes about 2 minutes. The UI
+  route waits with no timeout of its own, but Node `fetch` and Cloud Run both
+  stop a request after 5 minutes.
 - `make deploy` was not run. The Cloud Run container uses Python 3.11.
   The production requirements resolve on Python 3.11, but no container was built.
 - The UI mock shows a `rank_tracts` tool. The real example tool is
