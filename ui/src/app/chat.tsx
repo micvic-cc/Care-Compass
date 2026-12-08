@@ -20,6 +20,7 @@ import { usePanelOpen } from "@/components/chat-shell/use-panel-open";
 import { AuditScreen } from "@/components/map-workspace/audit-screen";
 import { FlyerScreen } from "@/components/map-workspace/flyer-screen";
 import { MapWorkspace } from "@/components/map-workspace/map-workspace";
+import { MissionLaunchScreen } from "@/components/map-workspace/mission-launch-screen";
 import { ScheduleScreen } from "@/components/map-workspace/schedule-screen";
 import { useClinicWorkspace } from "@/components/map-workspace/use-clinic-workspace";
 import type { ChatTurn, MapComponent, RankingComponent } from "@/lib/chat-types";
@@ -90,7 +91,24 @@ export function Chat() {
     chat.clearChat();
   }
 
+  function handleTabSelect(nextTab: TabId) {
+    if (nextTab === "map" && tab === "map" && ws.missionBriefingOpen) {
+      ws.setMissionBriefingOpen(false);
+      return;
+    }
+    if (nextTab !== "map") {
+      ws.setMissionBriefingOpen(false);
+    }
+    setTab(nextTab);
+  }
+
+  function openMissionSetup() {
+    setTab("map");
+    ws.setMissionBriefingOpen(true);
+  }
+
   function inspectStopOnMap(geoid?: string) {
+    ws.setMissionBriefingOpen(false);
     setTab("map");
     if (geoid) {
       ws.focusStop(geoid);
@@ -98,6 +116,7 @@ export function Chat() {
   }
 
   function drillStreetOnMap(day: number, geoid: string) {
+    ws.setMissionBriefingOpen(false);
     setTab("map");
     void ws.openStreetDrilldown(day, geoid);
   }
@@ -184,7 +203,7 @@ export function Chat() {
   return (
     <div className={styles.shell} data-motion={motionReady ? "ready" : undefined}>
       <span className={styles.desktopOnly}>
-        <NavRail tab={tab} onTab={setTab} panelOpen={panelOpen} onTogglePanel={togglePanel} />
+        <NavRail tab={tab} onTab={handleTabSelect} panelOpen={panelOpen} onTogglePanel={togglePanel} />
       </span>
       <main className={styles.column}>
         {tab === "chat" && (
@@ -261,21 +280,35 @@ export function Chat() {
             </>
           )}
 
-          {tab === "map" && (
-            <MapWorkspace
-              ws={syncedWs}
-              onOpenSchedule={() => setTab("schedule")}
-              onOpenAudit={() => setTab("check")}
-            />
-          )}
+          {tab === "map" &&
+            (ws.missionBriefingOpen ? (
+              <MissionLaunchScreen
+                county={ws.county}
+                selectedKits={ws.selectedKits}
+                customTools={ws.customTools}
+                hasExistingPlan={Boolean(ws.plan && ws.plan.stops.length > 0)}
+                onSelectCounty={handleCountySwitch}
+                onToggleKit={ws.toggleVanKit}
+                onChangeCustomTools={ws.setCustomTools}
+                onLaunchMission={ws.launchMission}
+                onSkipToMap={() => ws.setMissionBriefingOpen(false)}
+              />
+            ) : (
+              <MapWorkspace
+                ws={syncedWs}
+                onOpenSchedule={() => handleTabSelect("schedule")}
+                onOpenAudit={() => handleTabSelect("check")}
+              />
+            ))}
 
           {tab === "schedule" && (
             <ScheduleScreen
               ws={syncedWs}
               onInspectOnMap={inspectStopOnMap}
               onDrillStreetOnMap={drillStreetOnMap}
-              onOpenAudit={() => setTab("check")}
-              onOpenFlyers={() => setTab("flyers")}
+              onOpenAudit={() => handleTabSelect("check")}
+              onOpenFlyers={() => handleTabSelect("flyers")}
+              onOpenMissionSetup={openMissionSetup}
             />
           )}
 
@@ -283,12 +316,16 @@ export function Chat() {
             <AuditScreen
               ws={syncedWs}
               onInspectOnMap={inspectStopOnMap}
-              onOpenSchedule={() => setTab("schedule")}
+              onOpenSchedule={() => handleTabSelect("schedule")}
             />
           )}
 
           {tab === "flyers" && (
-            <FlyerScreen ws={syncedWs} onOpenSchedule={() => setTab("schedule")} />
+            <FlyerScreen
+              ws={syncedWs}
+              onOpenSchedule={() => handleTabSelect("schedule")}
+              onOpenMissionSetup={openMissionSetup}
+            />
           )}
         </div>
       </main>
@@ -312,7 +349,7 @@ export function Chat() {
         onOpenAudit={() => setTab("check")}
         onOpenFlyers={() => setTab("flyers")}
       />
-      <BottomNav tab={tab} onTab={setTab} />
+      <BottomNav tab={tab} onTab={handleTabSelect} />
     </div>
   );
 }

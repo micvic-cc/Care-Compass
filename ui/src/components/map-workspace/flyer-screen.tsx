@@ -2,21 +2,21 @@
 
 import { useState } from "react";
 import { Bear } from "@/components/bear/bear";
+import { getVanKitSpecs } from "@/lib/van-toolkits";
 import type { ClinicWorkspaceState } from "./use-clinic-workspace";
 import styles from "./screens.module.css";
 
 type FlyerScreenProps = {
   ws: ClinicWorkspaceState;
   onOpenSchedule: () => void;
+  onOpenMissionSetup: () => void;
 };
 
-export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
+export function FlyerScreen({ ws, onOpenSchedule, onOpenMissionSetup }: FlyerScreenProps) {
   const [copiedLang, setCopiedLang] = useState<"en" | "es" | null>(null);
   const [mobileLang, setMobileLang] = useState<"en" | "es" | "both">("en");
-  const defaultPrompt =
-    ws.county === "fulton"
-      ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
-      : "Plan 4 Saturday mobile clinic stops in The Bronx.";
+  const defaultPrompt = ws.missionPrompt;
+  const equippedSpecs = getVanKitSpecs(ws.selectedKits);
 
   const stopsWithParking = (ws.plan?.stops ?? []).filter((s) => Boolean(s.parking));
   const primaryParkingAddress = stopsWithParking[0]?.parking
@@ -82,6 +82,9 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
                 Fulton, GA
               </button>
             </div>
+            <button type="button" className={styles.secondaryBtn} onClick={onOpenMissionSetup}>
+              Van Kit ({ws.selectedKits.length}) · Setup
+            </button>
             <button type="button" className={styles.secondaryBtn} onClick={onOpenSchedule}>
               ← Schedule
             </button>
@@ -103,6 +106,27 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
             </button>
           </div>
         </header>
+
+        <section className={styles.panel} aria-label="Onboard clinical services advertised in flyers">
+          <div className={styles.panelHeaderRow}>
+            <div>
+              <span className={styles.kicker}>Onboard Clinical Services Included in Outreach</span>
+              <div className={styles.badgeRow} style={{ marginTop: 6 }}>
+                {equippedSpecs.map((kit) => (
+                  <span key={kit.id} className={styles.satNumber}>
+                    ✓ {kit.shortTag}: {kit.conditionsTargeted}
+                  </span>
+                ))}
+                {ws.customTools.trim() && (
+                  <span className={styles.scaleBadge}>+ {ws.customTools.trim()}</span>
+                )}
+              </div>
+            </div>
+            <button type="button" className={styles.secondaryBtn} onClick={onOpenMissionSetup}>
+              Edit Van Tools →
+            </button>
+          </div>
+        </section>
 
         {stopsWithParking.length > 0 && (
           <section className={styles.panel} aria-label="Confirmed street-level parking locations for flyers">

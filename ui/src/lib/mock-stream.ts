@@ -1,4 +1,52 @@
 import type { AgentAudit, AgentPlan, BilingualFlyer, ChatStreamEvent, CountyKey, RankedLocation } from "./map-types";
+import { VAN_TOOLKITS, type VanToolkitSpec } from "./van-toolkits";
+
+function parseMissionEquipmentFromMessage(message: string): {
+  matchedKits: VanToolkitSpec[];
+  extraTools: string | null;
+} {
+  const matchedKits = VAN_TOOLKITS.filter((k) =>
+    message.toLowerCase().includes(k.title.toLowerCase()),
+  );
+  const plusMatch = message.match(/;\s*plus\s+([^.]+)\./i);
+  const extraTools = plusMatch ? plusMatch[1].trim() : null;
+  return { matchedKits, extraTools };
+}
+
+function customizeFlyerForEquipment(
+  base: BilingualFlyer,
+  matchedKits: VanToolkitSpec[],
+  extraTools: string | null,
+): BilingualFlyer {
+  if (matchedKits.length === 0 && !extraTools) return base;
+  const enBullets = matchedKits.map((k) => `• ${k.flyerLineEn}`);
+  const esBullets = matchedKits.map((k) => `• ${k.flyerLineEs}`);
+  if (extraTools) {
+    enBullets.push(`• Plus onboard specialty care: ${extraTools}`);
+    esBullets.push(`• Además en la unidad móvil: ${extraTools}`);
+  }
+
+  const replaceBullets = (text: string, header: string, bullets: string[]) => {
+    const idx = text.indexOf(header);
+    if (idx === -1) return text;
+    const afterHeader = idx + header.length;
+    const nextBlank = text.indexOf("\n\n", afterHeader);
+    if (nextBlank === -1) return text;
+    return `${text.slice(0, afterHeader)}\n${bullets.join("\n")}${text.slice(nextBlank)}`;
+  };
+
+  let english = replaceBullets(base.english, "What we check for free:", enBullets);
+  english = replaceBullets(english, "Free preventive services:", enBullets);
+
+  let spanish = replaceBullets(base.spanish, "Chequeos gratuitos disponibles:", esBullets);
+  spanish = replaceBullets(spanish, "Servicios preventivos gratuitos:", esBullets);
+
+  return {
+    english,
+    spanish,
+    raw: `${english}\n\n---\n\n${spanish}`,
+  };
+}
 
 const BRONX_PLAN: AgentPlan = {
   status: "planned",
@@ -480,10 +528,11 @@ export async function* generateMockSseEvents(
 ): AsyncGenerator<ChatStreamEvent> {
   const lower = message.toLowerCase();
   const isTrapQuestion =
-    lower.includes("pm2.5") ||
-    lower.includes("air quality") ||
-    lower.includes("respiratory") ||
-    lower.includes("covid");
+    (lower.includes("pm2.5") ||
+      lower.includes("air quality") ||
+      lower.includes("respiratory") ||
+      lower.includes("covid")) &&
+    !lower.includes("equipped van clinical tools:");
   const tractMatch = message.match(/\b(\d{11})\b/);
 
   yield { type: "meta", sessionId, source: "mock" };
@@ -572,10 +621,16 @@ export async function* generateMockSseEvents(
     return;
   }
 
+  const { matchedKits, extraTools } = parseMissionEquipmentFromMessage(message);
   const plan = county === "fulton" ? FULTON_PLAN : BRONX_PLAN;
   const rankedLocations = county === "fulton" ? FULTON_RANKED : BRONX_RANKED;
   const audit = county === "fulton" ? FULTON_AUDIT : BRONX_AUDIT;
-  const flyer = county === "fulton" ? FULTON_FLYER : BRONX_FLYER;
+  const baseFlyer = county === "fulton" ? FULTON_FLYER : BRONX_FLYER;
+  const flyer = customizeFlyerForEquipment(baseFlyer, matchedKits, extraTools);
+  const kitSummary =
+    matchedKits.length > 0
+      ? ` Matched your equipped van clinical kits (${matchedKits.map((k) => k.shortTag).join(", ")}${extraTools ? ` + ${extraTools}` : ""}) to tract burden and transit access.`
+      : "";
 
   yield {
     type: "turn",
@@ -586,7 +641,7 @@ export async function* generateMockSseEvents(
         { name: "county_snapshot", args: {} },
         { name: "get_tract_burden_and_transit", args: { min_pop: 500, limit_rows: 20 } },
       ],
-      text: `Ranked 8 spaced locations for ${county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)"} using non-demographic tract need, care access, and ${county === "fulton" ? "safety-net distance gaps" : "ADA subway accessibility gaps"}. Suggested the top 4 for Saturdays 1–4 and kept 4 alternates ready for the operator to swap in.`,
+      text: `Ranked 8 spaced locations for ${county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)"} using non-demographic tract need, care access, and ${county === "fulton" ? "safety-net distance gaps" : "ADA subway accessibility gaps"}.${kitSummary} Suggested the top 4 for Saturdays 1–4 and kept 4 alternates ready for the operator to swap in.`,
     },
   };
   yield { type: "plan", plan };

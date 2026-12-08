@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
-import type { ChoroplethMetric, TractProperties } from "@/lib/map-types";
+import { Bear } from "@/components/bear/bear";
+import type { ChoroplethMetric, StageState, TractProperties } from "@/lib/map-types";
+import { getVanKitSpecs } from "@/lib/van-toolkits";
 import { AgentDrawer, type DrawerTab } from "./agent-drawer";
 import { CockpitScheduleDock } from "./cockpit-schedule-dock";
 import { METRIC_ORDER, METRIC_SPECS } from "./metric-config";
@@ -52,10 +54,16 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
     setDrawerOverride(next);
   }
 
-  const defaultPlanPrompt =
-    ws.county === "fulton"
-      ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
-      : "Plan 4 Saturday mobile clinic stops in The Bronx.";
+  const defaultPlanPrompt = ws.missionPrompt;
+  const activeKitSpecs = getVanKitSpecs(ws.selectedKits);
+  const kitTagsText = activeKitSpecs.map((k) => k.shortTag).join(" · ");
+
+  function walkStepClass(state: StageState): string {
+    if (state === "running") return styles.walkStepRunning;
+    if (state === "done") return styles.walkStepDone;
+    if (state === "revise") return styles.walkStepRevise;
+    return "";
+  }
 
   function handleSendPrompt(message: string) {
     setPickingDay(null);
@@ -133,6 +141,13 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
 
   const activeMetricSpec = METRIC_SPECS[ws.metric];
   const showLegendCard = legendOpen && !ws.selectedTract;
+  const showWalkthroughCard =
+    ws.walkthroughBannerOpen &&
+    !ws.streetFocus &&
+    !ws.selectedTract &&
+    pickingDay === null &&
+    ws.droppingCustomPinDay === null &&
+    (isDesktop || !drawerOpen);
 
   return (
     <div className={styles.workspace}>
@@ -160,7 +175,7 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
       />
 
       {/* Top Floating Controls */}
-      <div className={styles.topControls}>
+      <div className={`${styles.topControls} ${drawerOpen ? styles.topControlsWithDrawer : ""}`}>
         <div className={styles.controlGroup}>
           <div className={styles.primaryControlRow}>
             <div className={styles.countySwitch} role="group" aria-label="Select county">
@@ -208,6 +223,15 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           </div>
 
           <div className={styles.layerChipStrip}>
+            <button
+              type="button"
+              className={styles.vanKitBtn}
+              onClick={() => ws.setMissionBriefingOpen(true)}
+              title={`Equipped van toolkits: ${kitTagsText}. Click to edit clinical loadout.`}
+            >
+              Van Kit ({ws.selectedKits.length}) · Setup
+            </button>
+
             <button
               type="button"
               className={`${styles.layerToggle} ${
@@ -260,6 +284,98 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           >
             Open Agents &amp; Audit
           </button>
+        )}
+
+        {showWalkthroughCard && (
+          <section className={styles.walkthroughCard} role="status" aria-live="polite">
+            <div className={styles.walkthroughAvatar}>
+              <Bear animation={ws.pending ? "map" : "clipboard"} size={42} />
+            </div>
+            <div className={styles.walkthroughBody}>
+              <div className={styles.walkthroughTopRow}>
+                <span className={styles.walkthroughKicker}>
+                  Cubby Orchestrator · Van Loadout: {kitTagsText}
+                  {ws.customTools.trim() ? ` + ${ws.customTools.trim()}` : ""}
+                </span>
+                <button
+                  type="button"
+                  className={styles.walkthroughDismiss}
+                  aria-label="Dismiss orchestrator walkthrough"
+                  onClick={() => ws.setWalkthroughBannerOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div className={styles.walkthroughSteps}>
+                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.planner)}`}>
+                  1. Siting Planner
+                </span>
+                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.auditor)}`}>
+                  2. Equity Auditor
+                </span>
+                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.explainer)}`}>
+                  3. Flyers &amp; Curbs
+                </span>
+              </div>
+              <p className={styles.walkthroughText}>
+                {ws.pending ? (
+                  ws.stages.planner === "running" ? (
+                    <>
+                      <strong>Step 1 of 3:</strong> Matching your equipped clinical kits ({kitTagsText}) against{" "}
+                      {ws.countyLabel} health burden &amp; transit barriers…
+                    </>
+                  ) : ws.stages.auditor === "running" ? (
+                    <>
+                      <strong>Step 2 of 3:</strong> Isolated Equity Auditor is checking the 4 candidate stops
+                      against <code>a4i_audit.tract_demographics</code>…
+                    </>
+                  ) : (
+                    <>
+                      <strong>Step 3 of 3:</strong> Drafting EN/ES outreach flyers for your onboard equipment &amp;
+                      snapping street-level parking curbs…
+                    </>
+                  )
+                ) : ws.plan && ws.plan.stops.length > 0 ? (
+                  <>
+                    <strong>4-Saturday Schedule &amp; Street Curbs Ready:</strong> Click <strong>Curb</strong> on
+                    any Saturday card in the dock below to inspect aerial street parking, or open your full
+                    deployment schedule.
+                  </>
+                ) : (
+                  <>
+                    <strong>Ready to deploy:</strong> Click <strong>Auto-Plan</strong> below to trigger the 3
+                    agents for your equipped van.
+                  </>
+                )}
+              </p>
+              {!ws.pending && ws.plan && ws.plan.stops.length > 0 && (
+                <div className={styles.walkthroughActions}>
+                  <button
+                    type="button"
+                    className={styles.walkActionPrimary}
+                    onClick={() => {
+                      const s1 = ws.plan?.stops[0];
+                      if (s1) handleDrillStreet(s1.saturday, s1.tract_geoid);
+                    }}
+                  >
+                    Inspect Day 1 Street Curb →
+                  </button>
+                  {onOpenSchedule && (
+                    <button type="button" className={styles.walkActionSecondary} onClick={onOpenSchedule}>
+                      Full Schedule →
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.walkActionSecondary}
+                    onClick={() => ws.setMissionBriefingOpen(true)}
+                  >
+                    Edit Van Kit
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
         )}
       </div>
 

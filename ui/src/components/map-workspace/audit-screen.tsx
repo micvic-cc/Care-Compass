@@ -21,10 +21,7 @@ function fmtNum(v: number | null | undefined): string {
 export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenProps) {
   const audit = ws.audit;
   const caveats = ws.mapData?.caveats ?? null;
-  const defaultPrompt =
-    ws.county === "fulton"
-      ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
-      : "Plan 4 Saturday mobile clinic stops in The Bronx.";
+  const defaultPrompt = ws.missionPrompt;
 
   return (
     <div className={styles.page}>

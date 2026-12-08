@@ -16,7 +16,13 @@ import type {
   StreamTurn,
   StreetLineFeature,
   TractProperties,
+  VanKitId,
 } from "@/lib/map-types";
+import {
+  buildMissionPrompt,
+  DEFAULT_VAN_KITS,
+  recommendedMetricForKits,
+} from "@/lib/van-toolkits";
 
 export type StreetFocusState = {
   day: number;
@@ -35,10 +41,15 @@ const IDLE_STAGES: PipelineStages = {
 
 export function useClinicWorkspace() {
   const [county, setCounty] = useState<CountyKey>("bronx");
-  const [metric, setMetric] = useState<ChoroplethMetric>("pct_uninsured");
+  const [metric, setMetric] = useState<ChoroplethMetric>("pct_high_bp");
   const [showSubways, setShowSubways] = useState(true);
   const [showClinics, setShowClinics] = useState(true);
   const [aerialView, setAerialView] = useState(false);
+
+  const [selectedKits, setSelectedKits] = useState<VanKitId[]>(DEFAULT_VAN_KITS);
+  const [customTools, setCustomTools] = useState("");
+  const [missionBriefingOpen, setMissionBriefingOpen] = useState(true);
+  const [walkthroughBannerOpen, setWalkthroughBannerOpen] = useState(false);
 
   const [mapData, setMapData] = useState<MapDataResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -229,14 +240,12 @@ export function useClinicWorkspace() {
     );
     if (missing.length === 0) return;
 
-    let cancelled = false;
     for (const s of missing) {
       const cacheKey = `${county}:${s.tract_geoid}`;
       fetchedParkingTractsRef.current.add(cacheKey);
       fetch(`/api/street-parking?county=${county}&geoid=${encodeURIComponent(s.tract_geoid)}`)
         .then((res) => res.json() as Promise<{ candidates?: ParkingSpot[] }>)
         .then((json) => {
-          if (cancelled) return;
           const topSpot = json.candidates?.[0];
           if (!topSpot) return;
           setPlan((prev) => {
@@ -256,10 +265,6 @@ export function useClinicWorkspace() {
           fetchedParkingTractsRef.current.delete(cacheKey);
         });
     }
-
-    return () => {
-      cancelled = true;
-    };
   }, [county, plan]);
 
   const openStreetDrilldown = useCallback(
@@ -557,6 +562,31 @@ export function useClinicWorkspace() {
     setPending(false);
   }, []);
 
+  const toggleVanKit = useCallback((kitId: VanKitId) => {
+    setSelectedKits((prev) => {
+      if (prev.includes(kitId)) {
+        return prev.length > 1 ? prev.filter((id) => id !== kitId) : prev;
+      }
+      return [...prev, kitId];
+    });
+  }, []);
+
+  const missionPrompt = useMemo(
+    () => buildMissionPrompt(county, selectedKits, customTools),
+    [county, customTools, selectedKits],
+  );
+
+  const launchMission = useCallback(() => {
+    const nextMetric = recommendedMetricForKits(selectedKits, county);
+    setMetric(nextMetric);
+    setSelectedTract(null);
+    setStreetFocus(null);
+    setDroppingCustomPinDay(null);
+    setMissionBriefingOpen(false);
+    setWalkthroughBannerOpen(true);
+    void sendPrompt(buildMissionPrompt(county, selectedKits, customTools));
+  }, [county, customTools, selectedKits, sendPrompt]);
+
   const countyLabel =
     mapData?.countyName ?? (county === "bronx" ? "The Bronx, NY" : "Fulton County, GA");
 
@@ -572,6 +602,16 @@ export function useClinicWorkspace() {
     setShowClinics,
     aerialView,
     setAerialView,
+    selectedKits,
+    toggleVanKit,
+    customTools,
+    setCustomTools,
+    missionPrompt,
+    missionBriefingOpen,
+    setMissionBriefingOpen,
+    walkthroughBannerOpen,
+    setWalkthroughBannerOpen,
+    launchMission,
     mapData,
     mapLoading,
     mapError,

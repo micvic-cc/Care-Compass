@@ -46,6 +46,165 @@
   pointer-events: none;
 }
 
+.topControlsWithDrawer {
+  right: 464px;
+}
+
+.vanKitBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 700;
+  color: var(--ink);
+  background: #fffdf0;
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgb(21 23 28 / 0.16);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vanKitBtn:hover {
+  background: var(--accent);
+}
+
+.walkthroughCard {
+  pointer-events: auto;
+  flex: 1 1 100%;
+  max-width: 680px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgb(255 255 255 / 0.97);
+  border: 1.5px solid var(--ink);
+  border-left: 4px solid var(--accent);
+  box-shadow: 4px 4px 0 rgb(21 23 28 / 0.18);
+  backdrop-filter: blur(4px);
+}
+
+.walkthroughAvatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.walkthroughBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.walkthroughTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.walkthroughKicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.walkthroughDismiss {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink-border);
+  cursor: pointer;
+}
+
+.walkthroughSteps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.walkStepPill {
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--ink-border);
+  background: #fafaf9;
+  color: var(--ink-muted);
+}
+
+.walkStepRunning {
+  background: var(--accent);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.walkStepDone {
+  background: #dcfce7;
+  border-color: #15803d;
+  color: #14532d;
+}
+
+.walkStepRevise {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.walkthroughText {
+  margin: 0;
+  font-size: var(--step--1);
+  line-height: 1.38;
+  color: var(--ink);
+}
+
+.walkthroughActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.walkActionPrimary {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--accent);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
+.walkActionSecondary {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
 .controlGroup {
   display: flex;
   flex-wrap: wrap;
@@ -1462,11 +1621,28 @@
 }
 
 @media (max-width: 899px) {
-  .topControls {
+  .topControls,
+  .topControlsWithDrawer {
     top: 8px;
     left: 8px;
     right: 8px;
     gap: 6px;
+  }
+
+  .vanKitBtn {
+    min-height: 36px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+
+  .walkthroughCard {
+    max-width: none;
+    border-radius: 12px;
+    padding: 9px 10px;
+  }
+
+  .walkthroughAvatar {
+    display: none;
   }
 
   .controlGroup {

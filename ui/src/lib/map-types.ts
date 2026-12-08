@@ -2,11 +2,21 @@ export type CountyKey = "bronx" | "fulton";
 
 export type ChoroplethMetric =
   | "pct_uninsured"
+  | "pct_high_bp"
+  | "pct_diabetes"
+  | "pct_asthma"
   | "pct_lack_transport"
   | "pct_mobility_difficulty"
   | "ada_subway_gap_m"
   | "km_to_safety_net"
   | "mean_pm";
+
+export type VanKitId =
+  | "cardiometabolic"
+  | "respiratory"
+  | "primary_care"
+  | "mobility_access"
+  | "community_chw";
 
 export type ResolutionScale = "tract" | "grid_12km" | "facility" | "health_service_area";
 

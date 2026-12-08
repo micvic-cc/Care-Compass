@@ -1,6 +1,7 @@
 "use client";
 
 import { Bear } from "@/components/bear/bear";
+import { getVanKitSpecs } from "@/lib/van-toolkits";
 import type { ClinicWorkspaceState } from "./use-clinic-workspace";
 import styles from "./screens.module.css";
 
@@ -10,6 +11,7 @@ type ScheduleScreenProps = {
   onDrillStreetOnMap: (day: number, geoid: string) => void;
   onOpenAudit: () => void;
   onOpenFlyers: () => void;
+  onOpenMissionSetup: () => void;
 };
 
 function fmtPct(v: number | null | undefined): string {
@@ -33,8 +35,10 @@ export function ScheduleScreen({
   onDrillStreetOnMap,
   onOpenAudit,
   onOpenFlyers,
+  onOpenMissionSetup,
 }: ScheduleScreenProps) {
   const stops = ws.plan?.stops ?? [];
+  const equippedSpecs = getVanKitSpecs(ws.selectedKits);
   const findingByTract = new Map(
     (ws.audit?.findings ?? []).map((f) => [f.tract_geoid, f]),
   );
@@ -50,10 +54,7 @@ export function ScheduleScreen({
   const avgUninsured =
     uninsVals.length > 0 ? uninsVals.reduce((a, b) => a + b, 0) / uninsVals.length : null;
 
-  const defaultPrompt =
-    ws.county === "fulton"
-      ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
-      : "Plan 4 Saturday mobile clinic stops in The Bronx.";
+  const defaultPrompt = ws.missionPrompt;
 
   return (
     <div className={styles.page}>
@@ -100,6 +101,13 @@ export function ScheduleScreen({
             <button
               type="button"
               className={styles.secondaryBtn}
+              onClick={onOpenMissionSetup}
+            >
+              Van Kit ({ws.selectedKits.length}) · Setup
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
               onClick={() => window.print()}
               disabled={stops.length === 0}
             >
@@ -115,6 +123,33 @@ export function ScheduleScreen({
             </button>
           </div>
         </header>
+
+        {/* Equipped Van Clinical Loadout Summary */}
+        <section className={styles.panel} aria-label="Equipped mobile van clinical loadout">
+          <div className={styles.panelHeaderRow}>
+            <div>
+              <span className={styles.kicker}>Equipped Van Clinical Loadout · {equippedSpecs.length} Active Kits</span>
+              <h2 className={styles.panelTitle}>Onboard Screening &amp; Treatment Capabilities</h2>
+            </div>
+            <button type="button" className={styles.secondaryBtn} onClick={onOpenMissionSetup}>
+              Edit Van Tools →
+            </button>
+          </div>
+          <div className={styles.badgeRow}>
+            {equippedSpecs.map((kit) => (
+              <span key={kit.id} className={styles.satNumber}>
+                ✓ {kit.title}
+              </span>
+            ))}
+            {ws.customTools.trim() && (
+              <span className={styles.scaleBadge}>+ {ws.customTools.trim()}</span>
+            )}
+          </div>
+          <p className={styles.kpiHint}>
+            <strong>Target conditions &amp; equipment:</strong>{" "}
+            {equippedSpecs.map((k) => `${k.shortTag} (${k.equipment})`).join(" · ")}
+          </p>
+        </section>
 
         {stops.length > 0 ? (
           <>
