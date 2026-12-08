@@ -30,6 +30,7 @@ make test                   # offline checks, about 1 second
 | `make test-all` | Unit tests plus the eval sets through pytest. |
 | `make lint` | Ruff checks. |
 | `make docker` | Builds the Cloud Run image from `Dockerfile`. |
+| `make deploy-queries` | Publishes `agents/toolbox/tools.yaml` to the private Toolbox services. |
 | `make deploy` | Deploys to Cloud Run as private service `clinic-plan-api` in `us-east1`. |
 
 ## Where things are
@@ -37,14 +38,16 @@ make test                   # offline checks, about 1 second
 ```
 backend/
   agents/                 the multi-agent system (ADK app "agents")
-    agent.py              the orchestration: planner, then auditor, then explainer
-    planner/              proposes four stops
+    agent.py              the orchestration: a graph Workflow (planner, auditor, explainer)
+    planner/              chooses a ranking and commits to four stops
       agent.yaml          description, tools, skills, output schema
       prompt.md           system prompt
     auditor/              checks the plan against data the planner cannot read
     explainer/            writes what residents receive
     schemas.py            Pydantic models that one agent hands to the next (Plan, Audit)
-    tools/                custom tools and the BigQuery MCP toolset
+    siting/               plain-code graph steps, scoring and the county profiles
+    toolbox/tools.yaml    the query catalog: every SQL query an agent can run
+    tools/                custom tools and the Toolbox client
     skills/<name>/SKILL.md  instructions an agent loads only when it needs them
     core/                 framework code: loader, settings, plugins
   api/
@@ -75,11 +78,43 @@ UI calls the API from its server, not from the browser.
 
 ## Data
 
-`BIGQUERY_DATASET` selects the county. `a4i_health_fulton` (Fulton County,
-13121) is the default and the demo case. `a4i_health_bronx` (Bronx County,
-36005) is the second case. `a4i_audit.tract_demographics` holds race data for
-both counties. Only the auditor may read it: race is an audit of the plan, never
-a ranking input.
+The county comes from each request: a county named in the message, else the
+county named earlier in the chat (`state.county_fips`), else `COUNTY_FIPS`.
+Fulton County (13121, dataset `a4i_health_fulton`) is the default and the demo
+case. The Bronx (36005, `a4i_health_bronx`) is the second case. County profiles
+are in `agents/siting/params.py`. `a4i_audit.tract_demographics` holds race data
+for both counties. Only the auditor may read it: race is an audit of the plan,
+never a ranking input.
+
+## Queries (MCP Toolbox)
+
+Agents do not write SQL. Every query an agent can run is in
+`agents/toolbox/tools.yaml`, as fixed SQL with typed parameters. The data team
+owns this file. MCP Toolbox for Databases serves it as one private Cloud Run
+service per county: `toolbox-fulton` and `toolbox-bronx`. Their URLs are
+`FULTON_TOOLBOX_URL` and `BRONX_TOOLBOX_URL` in `.env`. Without a URL, the agent
+starts a local Toolbox binary (`make toolbox` downloads it).
+
+A toolset in `tools.yaml` lists the queries one agent may call. The planner,
+auditor and explainer each get only their own toolset.
+
+To change or add a query:
+
+1. Edit `agents/toolbox/tools.yaml`. Write the `description` as instructions to
+   the agent: when to use the query, what each column means, its resolution
+   (tract, 12 km grid or multi-county region) and its traps.
+2. Add a new query to the right toolset, and to the matching list in
+   `agents/tools/toolbox_mcp.py`.
+3. Run `make deploy-queries` (it runs `scripts/deploy_toolbox.sh`). It is safe
+   to run again. It creates or updates service account `toolbox-identity`
+   (BigQuery job user, reader of the two county datasets and `a4i_audit`),
+   stores the file as a new version of secret `toolbox-tools` if it changed,
+   and redeploys both services. The county list in the script must match
+   `agents/siting/params.py`.
+
+The services accept only callers with `roles/run.invoker` who send a Google
+identity token. Locally, the agent gets the token from `gcloud`. On Cloud Run,
+it uses its service account.
 
 ## Change a prompt
 
@@ -195,7 +230,7 @@ Each case has its own rubrics:
   facts for that county. The facts were checked by query on 2026-12-08.
 
 ADK drops a case rubric that has no `type`. Each case also sets
-`session_input.state.county`, which the UI county toggle will set.
+`session_input.state.county_fips`, the key the graph reads for the county.
 
 `tests/eval/test_config.json` holds the criteria for every case:
 
@@ -235,17 +270,17 @@ are not used, because the SQL an agent writes is different on each run.
 
 ## Known gaps
 
-- The agents do not read `state.county` yet. They always query
-  `BIGQUERY_DATASET`. The Bronx eval set fails until they do.
-- The planner, auditor and explainer prompts are placeholders. Many eval cases
-  are expected to fail until the agent lane writes them.
-- `SequentialAgent` is deprecated in favor of the graph `Workflow`. It still
-  works, and the organizer README calls it a fine choice. Move to `Workflow`
-  when the team adds a plan, audit and revise loop. Set `timeout` on any
-  graph with a cycle.
-- One full planner, auditor and explainer reply takes 90 to 105 seconds. The UI
-  route stops waiting after 90 seconds (`ui/src/app/api/chat/route.ts`).
+- Several reasoning rubrics in the eval sets expect agents to query tables
+  themselves. In the graph, plain-code steps and Toolbox queries fetch the data,
+  so those rubrics need rewriting.
+- The auditor's `run_equity_audit` tool reads `a4i_audit` with the BigQuery
+  client, not through Toolbox.
+- `county_snapshot` reports Bronx `live_federal_shortage_areas` as 338. That is
+  the number of tract rows; the Bronx has 7 shortage areas.
+- One full plan takes 55 to 105 seconds, longer when the auditor sends rankings
+  back. The UI route stops waiting after 90 seconds
+  (`ui/src/app/api/chat/route.ts`).
 - `make deploy` was not run. The service is private, and the UI route does not
   send an identity token yet.
-- The UI mock shows a `rank_tracts` tool. The real example tool is
-  `score_tract_need`.
+- The UI mock shows a `rank_tracts` tool. The real ranking tool is
+  `score_and_rank_tracts`.

@@ -27,6 +27,9 @@ class AgentSettings(BaseSettings):
     none. Fulton (13121) is the default because it is the demo case. Each county
     has its own dataset, because the notebook replaces `a4i_health` with whichever
     county was loaded last.
+
+    `fulton_toolbox_url` and `bronx_toolbox_url` are the private Toolbox services
+    that `scripts/deploy_toolbox.sh` prints. Empty means the local Toolbox binary.
     """
 
     model_config = SettingsConfigDict(extra="ignore")
@@ -44,6 +47,8 @@ class AgentSettings(BaseSettings):
     min_tract_pop: int = 1000
     audit_min_representation: float = 0.8
     toolbox_bin: str = ""
+    fulton_toolbox_url: str = ""
+    bronx_toolbox_url: str = ""
 
 
 @lru_cache

@@ -137,16 +137,21 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
   holds fixed SQL for twelve tools, so a model picks a tool and never writes a query.
   Eight of them (`get_*`, `audit_*`) are a copy of `mcp_toolbox/bronx_extended_tools.yaml`,
   which records their sources and licences; a test fails if the copy loses one.
-  `tools/toolbox_mcp.py` starts the binary over stdio, one server per county, and shows an
-  agent only the tools for the county the request is about. To add a tool, add it to
-  `tools.yaml` and to `PLANNER_TOOLS`, `AUDIT_TOOLS` or `OUTREACH_TOOLS`.
+  Each county has a private Cloud Run service (`toolbox-fulton`, `toolbox-bronx`),
+  deployed by `make deploy-queries`. `tools/toolbox_mcp.py` connects to the service
+  whose URL is in `.env`, or starts the local binary over stdio when there is none. It
+  shows an agent only the tools for the county the request is about. To add a tool, add
+  it to `tools.yaml` and to `PLANNER_TOOLS`, `AUDIT_TOOLS` or `OUTREACH_TOOLS`, then run
+  `make deploy-queries`.
 - **BigQuery's own MCP server** (`tools/bigquery_mcp.py`) stays in the registry as
   `bigquery`, unused by the three agents for the reason above.
 
 ## Not done yet
 
-- Nothing is deployed. `make deploy` builds the `api` folder, so the Linux Toolbox
-  binary must be in `agents/bin/` first; nobody has tried it.
+- The agent itself is not deployed. Its Toolbox queries are. `make deploy` does not yet
+  pass `FULTON_TOOLBOX_URL` and `BRONX_TOOLBOX_URL`, and the agent's service account
+  needs `roles/run.invoker` on both services. Without the URLs, the Linux Toolbox binary
+  must be in `agents/bin/`. Nobody has tried either.
 - Any message starts a full plan. Follow-up questions are not handled, and the operator
   cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `tests/eval/` holds 24 use-case cases. Their reasoning rubrics were written before this

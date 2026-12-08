@@ -30,6 +30,7 @@ class County:
     transit_table: str  # the team's transit table, where one exists
     stop_spacing_km: float  # two stops closer than this are the same neighborhood
     catchment_km: float  # who a stop can plausibly reach
+    toolbox_url: str = ""
 
 
 # Planner-side code may only name `dataset` below. The audit dataset is named in one
@@ -38,7 +39,14 @@ COUNTIES = {
     # Dense and mostly car-free: the median tract is 400 m from care. A stop serves the
     # people who can walk to it, so reach is 1 km and stops sit 1.5 km apart.
     "36005": County(
-        "36005", "Bronx", ("bronx",), _settings.bronx_dataset, "bronx_tract_transit", 1.5, 1.0
+        "36005",
+        "Bronx",
+        ("bronx",),
+        _settings.bronx_dataset,
+        "bronx_tract_transit",
+        1.5,
+        1.0,
+        toolbox_url=_settings.bronx_toolbox_url,
     ),
     # Spread out: one tract in ten is 15 km or more from a safety-net clinic.
     "13121": County(
@@ -49,6 +57,7 @@ COUNTIES = {
         "fulton_tract_transit",
         3.0,
         3.0,
+        toolbox_url=_settings.fulton_toolbox_url,
     ),
 }
 DEFAULT_FIPS = _settings.county_fips if _settings.county_fips in COUNTIES else "36005"
