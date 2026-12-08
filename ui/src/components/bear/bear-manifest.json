@@ -1,17 +1,17 @@
 {
   "clipboard": {
-    "frames": 4,
+    "frames": 6,
     "frameSeconds": 0.8,
     "loop": false
   },
   "idle": {
     "frames": 3,
-    "frameSeconds": 1.4,
+    "frameSeconds": 0.9,
     "loop": true
   },
   "map": {
-    "frames": 3,
-    "frameSeconds": 0.9,
+    "frames": 5,
+    "frameSeconds": 0.65,
     "loop": true
   }
 }

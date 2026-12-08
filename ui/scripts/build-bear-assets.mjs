@@ -16,8 +16,8 @@ const outputQuality = 80;
 const white = { r: 255, g: 255, b: 255, alpha: 1 };
 
 const animationTimings = {
-  idle: { frameSeconds: 1.4, loop: true },
-  map: { frameSeconds: 0.9, loop: true },
+  idle: { frameSeconds: 0.9, loop: true },
+  map: { frameSeconds: 0.65, loop: true },
   clipboard: { frameSeconds: 0.8, loop: false },
 };
 
