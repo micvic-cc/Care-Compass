@@ -15,9 +15,15 @@ type NavRailProps = TabNavProps & {
   onTogglePanel: () => void;
 };
 
+/**
+ * The desktop rail. One circle sits behind the selected tab and glides to
+ * the new tab, so the selection moves instead of jumping.
+ */
 export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) {
+  const selectedIndex = railTabs.findIndex(({ id }) => id === tab);
   return (
-    <nav className={styles.rail} aria-label="Main">
+    <nav className={styles.rail} aria-label="Main" style={{ "--tab-index": selectedIndex } as CSSProperties}>
+      {selectedIndex >= 0 && <span className={styles.railIndicator} aria-hidden="true" />}
       {railTabs.map(({ id, label, Icon }) => (
         <button
           key={id}
@@ -45,7 +51,7 @@ export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) 
 
 /**
  * The mobile tab bar: icons only, with a circle behind the selected tab.
- * The circle slides to the new tab, unless the user asks for reduced
+ * The circle glides to the new tab, unless the user asks for reduced
  * motion.
  */
 export function BottomNav({ tab, onTab }: TabNavProps) {
@@ -53,7 +59,11 @@ export function BottomNav({ tab, onTab }: TabNavProps) {
   return (
     <nav className={styles.bottom} aria-label="Main">
       <div className={styles.bar} style={{ "--tab-index": selectedIndex, "--tab-count": tabs.length } as CSSProperties}>
-        {selectedIndex >= 0 && <span className={styles.indicator} aria-hidden="true" />}
+        {selectedIndex >= 0 && (
+          <span className={styles.indicatorTrack} aria-hidden="true">
+            <span className={styles.indicator} />
+          </span>
+        )}
         {tabs.map(({ id, label, Icon }) => (
           <button
             key={id}

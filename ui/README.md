@@ -106,7 +106,7 @@ All motion uses CSS transitions or keyframes on `transform` and `opacity`, with 
 | Loading line | "The cubs are working" with three pulsing dots. Under it, a step line crossfades to the next helper every 2.4 s. After 20 s, the slow text replaces the steps. |
 | Top bear | While a reply is pending, the bear at the top center grows from 64 px to 88 px (56 px to 72 px on phones) and plays the map animation. When the reply arrives, it plays the clipboard animation once, then shrinks back to the still portrait. After a failed reply, it shrinks back at once. |
 | Side panel | Slides 24 px and fades. Its column width changes with it, so the chat does not jump. |
-| Tab change | The new view fades in. |
+| Tab change | The new view fades in. The circle behind the selected tab glides to the new tab in the rail and the phone tab bar. |
 | Ranking reorder | Rows move to their new place with a FLIP (first, last, invert, play) animation. |
 | Error and status notices | Fade in. |
 | Buttons | Scale to 0.96 on press. Hover changes the background only on devices with a pointer. |

@@ -17,8 +17,23 @@
   cursor: pointer;
 }
 
+.railItem,
 .railItemSelected {
-  background: var(--ink-wash);
+  position: relative;
+}
+
+.railIndicator {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  background: var(--paper);
+  border-radius: 50%;
+  box-shadow: var(--shadow-rest);
+  transform: translateY(calc(var(--tab-index) * 52px));
+  transition: transform var(--motion-panel) var(--ease-out);
 }
 
 .panelToggle {
@@ -42,16 +57,24 @@
   border-radius: var(--radius-pill);
 }
 
-.indicator {
+.indicatorTrack {
   position: absolute;
-  top: 50%;
-  left: calc(100% / var(--tab-count) * (var(--tab-index) + 0.5));
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100% / var(--tab-count));
+  transform: translateX(calc(100% * var(--tab-index)));
+  transition: transform var(--motion-panel) var(--ease-out);
+}
+
+.indicator {
   width: 44px;
   height: 44px;
   background: var(--accent);
   border-radius: 50%;
-  transform: translate(-50%, -50%);
-  transition: left var(--motion-panel) var(--ease-out);
 }
 
 .barItem,
@@ -74,6 +97,7 @@
 
 @media (min-width: 900px) {
   .rail {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -88,7 +112,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indicator {
+  .indicatorTrack,
+  .railIndicator {
     transition: none;
   }
 }
