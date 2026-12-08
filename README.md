@@ -7,11 +7,14 @@ four Saturdays, and why. It ranks census tracts from public federal data, audits
 plan against demographics the planner never saw, and writes the flyer for the
 neighborhood in English and Spanish.
 
-Agents for Impact 2026, Challenge 5: Public Health Equity and Preventative Mobile Care
-Broker. The organizer's brief is in [docs/challenge-brief.md](docs/challenge-brief.md).
+Built at the Agents for Impact 2026 hackathon, for Challenge 5: Dynamic Public Health
+Equity and Preventative Mobile Care Broker. The organizer's brief is in
+[docs/challenge-brief.md](docs/challenge-brief.md).
 
 | | |
 |---|---|
+| Hackathon | Agents for Impact 2026, December 8, 2026 |
+| Challenge | 5: Dynamic Public Health Equity and Preventative Mobile Care Broker |
 | Track | Siting, with accountability and explanation behind it |
 | Counties | Fulton County, GA (default) and Bronx County, NY |
 | Live app | https://ui-582983665593.us-east1.run.app |
