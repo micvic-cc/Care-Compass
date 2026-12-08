@@ -3,6 +3,7 @@
 Cloud Trace is turned on by `OTEL_TO_CLOUD` in `api/settings.py`, not here.
 """
 
+import json
 from typing import Any
 
 from google.adk.agents.invocation_context import InvocationContext
@@ -19,6 +20,7 @@ def build_plugins(settings: AgentSettings) -> list[BasePlugin]:
     plugins: list[BasePlugin] = [
         GlobalInstructionPlugin(global_instruction=shared_context(settings)),
         ToolCallBudgetPlugin(max_calls_per_agent=settings.max_tool_calls_per_agent),
+        HideStructuredTurns(),
     ]
     if settings.analytics_dataset:
         plugins.append(
@@ -35,8 +37,8 @@ def shared_context(settings: AgentSettings) -> str:
     """Facts every agent needs. Without them, an agent guesses BigQuery project IDs."""
     return (
         f"BigQuery project ID: {settings.google_cloud_project}. "
-        f"BigQuery dataset: {settings.bigquery_dataset}. "
-        "Pass the project ID to every BigQuery tool call."
+        "Pass the project ID to every BigQuery tool call that asks for one. "
+        "Your own tools already know which county and dataset the request is about."
     )
 
 
@@ -82,3 +84,39 @@ class ToolCallBudgetPlugin(BasePlugin):
 
     def _forget(self, invocation_id: str) -> None:
         self._calls = {key: n for key, n in self._calls.items() if key[0] != invocation_id}
+
+
+class HideStructuredTurns(BasePlugin):
+    """Keeps an agent's structured output out of the chat.
+
+    The planner, auditor and explainer answer in JSON so the graph can route on what
+    they decided. A person reading the chat should see the readable turn written from
+    that JSON (siting/report.py), not the JSON itself. This marks the JSON text as a
+    "thought" part: it stays in the event log and in session state for debugging, and
+    chat front ends, ours included, do not show thought parts.
+
+    It runs after the graph has read the output, so it changes what is displayed and
+    nothing about what is decided.
+    """
+
+    AUTHORS = frozenset({"planner", "auditor", "explainer"})
+
+    def __init__(self) -> None:
+        super().__init__(name="hide_structured_turns")
+
+    async def on_event_callback(self, *, invocation_context: InvocationContext, event):
+        if event.author in self.AUTHORS and event.content and event.content.parts:
+            for part in event.content.parts:
+                if part.text and not part.thought and _is_json_object(part.text):
+                    part.thought = True
+        return None
+
+
+def _is_json_object(text: str) -> bool:
+    text = text.strip()
+    if not (text.startswith("{") and text.endswith("}")):
+        return False
+    try:
+        return isinstance(json.loads(text), dict)
+    except ValueError:
+        return False

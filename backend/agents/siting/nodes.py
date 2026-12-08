@@ -1,0 +1,443 @@
+"""The plain-code steps of the Clinic Plan graph. No model is called in this file.
+
+State keys, and who writes and reads them:
+
+    county_fips          choose_county           -> every step and tool (which county)
+    burden_summary, access_summary, regional_context
+                         gather_* (in parallel)  -> score_and_rank_tracts tool, audit, report
+    candidates           the planner's tool      -> record_plan
+    draft_plan           record_plan             -> the auditor's tool, route_on_audit
+    audit_numbers        the auditor's tool      -> route_on_audit
+    audit_status, revision_feedback, audit_report
+                         route_on_audit          -> record of the loop, report
+    final_plan           route_on_audit          -> brief_writer, report
+    ranked_locations     code                    -> the operator's list: eight in order
+    plan, audit, explanation
+                         code, from the above    -> the map UI (schemas.Plan, schemas.Audit)
+    scale_limitations, outreach_materials, clinic_plan
+                         assemble_clinic_plan
+
+The planner never receives anything from the audit side. A rejection moves the draft on
+to the planner's next choice; `revision_feedback` records that it happened, and holds no
+audit finding.
+"""
+
+import asyncio
+import json
+
+from google.adk.agents.context import Context
+from google.adk.events.event import Event
+
+from ..tools import equity_audit as audit_tools
+from ..tools import ranking as tools
+from ..tools import toolbox_mcp as mcp_tools
+from . import data, report
+from . import params as config
+
+# Agent names, as the agent folders and the chat UI spell them.
+PLANNER, AUDITOR, WRITER, ROOT = "planner", "auditor", "explainer", "coordinator"
+
+
+def _text(value) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
+
+
+# --- which county is this request about? --------------------------------------------------
+
+
+def _message_text(node_input) -> str:
+    parts = getattr(node_input, "parts", None)
+    if parts:
+        return " ".join(p.text for p in parts if getattr(p, "text", None))
+    if isinstance(node_input, dict):
+        return " ".join(
+            p.get("text", "") for p in node_input.get("parts", []) if isinstance(p, dict)
+        )
+    return str(node_input or "")
+
+
+def choose_county(ctx: Context, node_input):
+    """Pick the county from the message. A county named earlier in the chat sticks."""
+    named = config.county_from_text(_message_text(node_input))
+    earlier = config.COUNTIES.get(ctx.state.get("county_fips") or "")
+    county = named or earlier or config.COUNTIES[config.DEFAULT_FIPS]
+    others = ", ".join(c.name for c in config.COUNTIES.values() if c.fips != county.fips)
+    if named:
+        note = f"Planning for {county.name} County."
+    elif earlier:
+        note = f"No county named, so staying with {county.name} County."
+    else:
+        note = (
+            f"No county named, so planning for {county.name} County. "
+            f"Name another to switch: {others}."
+        )
+    yield Event(message=note)
+    yield Event(output=county.fips, state={"county_fips": county.fips})
+
+
+# --- evidence, gathered in parallel. Each branch writes its own key. ----------------
+
+
+async def _gather(key: str, fetch, table: str) -> Event:
+    try:
+        value = await asyncio.to_thread(fetch)
+        if not value:
+            return Event(
+                output=f"{key}: empty", state={key: None, f"{key}_error": f"{table} is empty"}
+            )
+        return Event(output=f"{key}: ok", state={key: value, f"{key}_error": None})
+    except Exception as e:  # reported to the user by check_evidence, not raised
+        return Event(
+            output=f"{key}: failed",
+            state={key: None, f"{key}_error": f"could not read {table}: {type(e).__name__}: {e}"},
+        )
+
+
+async def gather_burden(ctx: Context):
+    config.activate(ctx.state)
+    return await _gather(
+        "burden_summary", data.fetch_burden, f"{config.HEALTH_DATASET}.burden_tracts"
+    )
+
+
+async def gather_access(ctx: Context):
+    config.activate(ctx.state)
+    return await _gather(
+        "access_summary", data.fetch_access, f"{config.HEALTH_DATASET}.tract_access"
+    )
+
+
+async def gather_context(ctx: Context):
+    config.activate(ctx.state)
+    return await _gather(
+        "regional_context", data.fetch_context, f"the {config.HEALTH_DATASET} context tables"
+    )
+
+
+# --- refuse bad tables, then brief the planner ----------------------------------------
+
+
+def check_evidence(ctx: Context):
+    config.activate(ctx.state)
+    keys = ("burden_summary", "access_summary", "regional_context")
+    errors = [e for e in (ctx.state.get(f"{k}_error") for k in keys) if e]
+    if not errors:
+        mixed = tools.check_tables(ctx.state["burden_summary"], ctx.state["access_summary"])
+        errors = [mixed] if mixed else []
+    if errors:
+        yield Event(
+            message="I could not build a plan, because "
+            + "; ".join(errors)
+            + ". Nothing was planned from partial data."
+        )
+        yield Event(
+            output="nothing planned",
+            route="failed",
+            state={
+                "plan": report.ui_no_plan("; ".join(errors)),
+                "audit": None,
+                "explanation": None,
+            },
+        )
+        return
+    mcp = (
+        "MCP Toolbox lookups are available."
+        if mcp_tools.available()
+        else "MCP Toolbox is not installed here, so the planner works without its lookups."
+    )
+    yield Event(
+        message=f"Gathered {len(ctx.state['burden_summary'])} census tracts for "
+        f"{config.COUNTY_NAME} County from three tables in parallel. {mcp}"
+    )
+    brief = {
+        "county": config.COUNTY_NAME,
+        "county_fips": config.COUNTY_FIPS,
+        "task": "Fill four Saturdays for one mobile clinic van.",
+        "stops_needed": config.STOPS_PER_PLAN,
+    }
+    yield Event(
+        output=_text(brief),
+        route="ok",
+        state={
+            "plan": None,
+            "audit": None,
+            "explanation": None,
+            "candidates": None,
+            "draft_plan": None,
+            "audit_numbers": None,
+            "audit_status": None,
+            "revision_feedback": None,
+            "audit_report": [],
+            "final_plan": None,
+            "outreach_materials": None,
+        },
+    )
+
+
+def nothing_planned(ctx: Context):
+    """Where the graph ends when the tables cannot be trusted. Says nothing more."""
+    return None
+
+
+# --- planner's choice -> draft_plan ---------------------------------------------------
+
+
+def _draft(cands: dict, plan: dict, attempt: int) -> dict:
+    current = report.candidate(cands, plan["order"][attempt])
+    return {
+        **plan,
+        "attempt": attempt,
+        "ranking_id": current["id"],
+        "ranking_label": current["label"],
+        "stops": [s["geo_id"] for s in current["stops"]],
+    }
+
+
+def record_plan(ctx: Context, node_input: dict):
+    config.activate(ctx.state)
+    cands = ctx.state.get("candidates")
+    used_tool = bool(cands)
+    if not cands:
+        # Backstop: the model answered without calling its tool. The graph runs the same
+        # code so the plan still rests on the team's scoring, and the chat says so.
+        result = tools.rank_from_state(ctx.state)
+        if result["status"] != "success":
+            yield Event(message=f"I could not build a plan: {result['message']}")
+            yield Event(output="nothing planned", route="failed")
+            return
+        cands = {k: v for k, v in result.items() if k != "status"}
+    valid = [c["id"] for c in cands["candidates"]]
+    order = [r for r in dict.fromkeys(node_input.get("order") or []) if r in valid]
+    order += [r for r in valid if r not in order]  # the planner must rank all three
+    reasons: dict[str, dict[str, str]] = {}
+    for r in node_input.get("stop_reasons") or []:
+        reasons.setdefault(r.get("ranking_id", ""), {})[r.get("geo_id", "")] = r.get("reason", "")
+    plan = {
+        "order": order,
+        "choice_reason": node_input.get("choice_reason", ""),
+        "reasons": reasons,
+        "scale_limitations": node_input.get("scale_limitations") or [],
+    }
+    draft = _draft(cands, plan, 0)
+    ctx.event_author = PLANNER
+    note = (
+        ""
+        if used_tool
+        else (
+            "\n\n*The planner answered without calling its scoring tool, "
+            "so the graph ran the same scoring itself.*"
+        )
+    )
+    yield Event(message=report.planner_turn(cands, draft) + note)
+    yield Event(
+        output="plan recorded",
+        route="ok",
+        state={
+            "candidates": cands,
+            "draft_plan": draft,
+            "plan": report.ui_plan(cands, draft),
+            "ranked_locations": report.ui_ranked_locations(cands, draft),
+        },
+    )
+
+
+# --- the audit ------------------------------------------------------------------------
+
+
+def brief_auditor(ctx: Context):
+    config.activate(ctx.state)
+    draft = ctx.state["draft_plan"]
+    # The auditor gets the stops. Not the planner's argument: an agent shown the case for
+    # a plan tends to defend it.
+    packet = {
+        "county": config.COUNTY_NAME,
+        "ranking": draft["ranking_label"],
+        "stops": draft["stops"],
+    }
+    yield Event(
+        output=_text(packet),
+        state={
+            "audit_numbers": None,
+            "plan": report.ui_plan(ctx.state["candidates"], draft),
+            "ranked_locations": report.ui_ranked_locations(ctx.state["candidates"], draft),
+        },
+    )
+
+
+async def route_on_audit(ctx: Context, node_input: dict):
+    config.activate(ctx.state)
+    cands, draft = ctx.state["candidates"], ctx.state["draft_plan"]
+    numbers = ctx.state.get("audit_numbers")
+    used_tool = bool(numbers)
+    ctx.event_author = AUDITOR
+    if not numbers:
+        # Backstop: the model gave a verdict without calling its tool. A verdict with no
+        # measurements behind it does not count; measure now, or mark the plan unaudited.
+        result = await audit_tools.measure_from_state(ctx.state)
+        if result["status"] != "success":
+            yield Event(message=f"**This plan is NOT audited.** {result['message']}")
+            yield Event(
+                output="not audited",
+                route="proceed",
+                state={
+                    "audit_status": "NOT_AUDITED",
+                    "final_plan": {**draft, "all_rejected": False, "audited": False},
+                },
+            )
+            return
+        numbers = {k: v for k, v in result.items() if k != "status"}
+    verdict = {
+        "verdict": "reject" if node_input.get("verdict") == "reject" else "accept",
+        "finding": node_input.get("finding", ""),
+        "caveats": node_input.get("caveats") or [],
+    }
+    if not used_tool:
+        verdict["caveats"] = verdict["caveats"] + [
+            "The auditor gave this verdict before the measurements were taken; they are "
+            "shown below so the verdict can be checked against them."
+        ]
+    log = list(ctx.state.get("audit_report") or [])
+    log.append(
+        {
+            "ranking_id": draft["ranking_id"],
+            "label": draft["ranking_label"],
+            **verdict,
+            "numbers": numbers,
+        }
+    )
+    attempt = draft["attempt"]
+    more = attempt + 1 < min(len(draft["order"]), config.MAX_AUDITS)
+
+    if verdict["verdict"] == "accept":
+        yield Event(
+            message=report.auditor_turn(draft["ranking_label"], verdict, numbers, None, False)
+        )
+        yield Event(
+            output="accepted",
+            route="proceed",
+            state={
+                "audit": report.ui_audit(draft, verdict, numbers),
+                "audit_report": log,
+                "audit_status": "PASS",
+                "final_plan": {**draft, "all_rejected": False, "audited": True},
+            },
+        )
+    elif more:
+        nxt = _draft(cands, draft, attempt + 1)
+        yield Event(
+            message=report.auditor_turn(
+                draft["ranking_label"], verdict, numbers, nxt["ranking_label"], False
+            )
+        )
+        yield Event(
+            output="rejected",
+            route="revise",
+            state={
+                "audit": report.ui_audit(draft, verdict, numbers),
+                "audit_report": log,
+                "audit_status": "REVISE",
+                "draft_plan": nxt,
+                "revision_feedback": (
+                    f'The equity audit set aside "{draft["ranking_label"]}". The '
+                    f"draft moves to the planner's next choice, "
+                    f'"{nxt["ranking_label"]}". No audit finding is passed to '
+                    f"planning."
+                ),
+            },
+        )
+    else:
+        # Everything was rejected. Ship the smallest shortfall and say so in part 3.
+        best = max(log, key=lambda e: e["numbers"]["guide"]["worst_representation"] or 0)
+        final = _draft(cands, draft, draft["order"].index(best["ranking_id"]))
+        yield Event(
+            message=report.auditor_turn(draft["ranking_label"], verdict, numbers, None, True)
+        )
+        yield Event(
+            output="all rejected",
+            route="proceed",
+            state={
+                # Not approved: the map keeps the "revise" verdict on the plan it shows.
+                "audit": report.ui_audit(final, verdict, best["numbers"]),
+                "plan": report.ui_plan(cands, final),
+                "ranked_locations": report.ui_ranked_locations(cands, final),
+                "audit_report": log,
+                "audit_status": "REVISE",
+                "final_plan": {**final, "all_rejected": True, "audited": True},
+            },
+        )
+
+
+# --- the writer's brief: tract and point facts only ----------------------------------
+
+PLAIN_FACTS = {
+    "pct_uninsured",
+    "pct_no_vehicle",
+    "pct_lack_transport",
+    "meters_to_nearest_ada_subway",
+    "pct_mobility_difficulty",
+    "km_to_safety_net",
+    "pct_diabetes",
+    "pct_high_bp",
+    "pct_no_checkup",
+}
+
+
+def brief_writer(ctx: Context):
+    config.activate(ctx.state)
+    final = report.candidate(ctx.state["candidates"], ctx.state["final_plan"]["ranking_id"])
+    stops = []
+    for s in final["stops"]:
+        nd = s.get("next_door") or {}
+        stops.append(
+            {
+                "geo_id": s["geo_id"],
+                "saturday": s["saturday"],
+                "neighborhood": s.get("neighborhood"),
+                "next_neighborhood_name": nd.get("neighborhood"),
+                "facts": [
+                    {"what": f["label"], "value": f["value"], "unit": f["unit"]}
+                    for f in s["facts"]
+                    if f["key"] in PLAIN_FACTS and f["value"] is not None
+                ],
+                "next_neighborhood": [
+                    {"what": f["label"], "value": f["value"], "unit": f["unit"]}
+                    for f in nd.get("facts", [])
+                    if f["value"] is not None
+                ],
+            }
+        )
+    numbers = ctx.state.get("audit_numbers") or {}
+    brief = {
+        "county": config.COUNTY_NAME,
+        "what_the_van_offers": (
+            "blood pressure checks and blood sugar checks with a nurse practitioner"
+        ),
+        "fill_in_exactly": ["[place]", "[date and time]", "[cost and insurance: confirm]"],
+        # Language and internet barriers near the stops. This is why the flyer is bilingual
+        # and why it cannot assume anybody will look something up online.
+        "communication": numbers.get("communication"),
+        "stops": stops,
+    }
+    yield Event(output=_text(brief))
+
+
+def assemble_clinic_plan(ctx: Context, node_input: dict):
+    config.activate(ctx.state)
+    materials = node_input if isinstance(node_input, dict) else None
+    cands, final = ctx.state["candidates"], ctx.state["final_plan"]
+    limits = report.limits(ctx.state["regional_context"], cands) + [
+        f"**From the planner:** {x}" for x in final.get("scale_limitations") or []
+    ]
+    text = report.clinic_plan(cands, final, ctx.state.get("audit_report") or [], limits, materials)
+    if materials and materials.get("stops"):
+        ctx.event_author = WRITER
+        yield Event(
+            message=report.writer_turn(materials),
+            state={"explanation": report.ui_explanation(cands, final, materials)},
+        )
+    ctx.event_author = ROOT
+    yield Event(message=text)
+    yield Event(
+        output=text,
+        state={"outreach_materials": materials, "scale_limitations": limits, "clinic_plan": text},
+    )

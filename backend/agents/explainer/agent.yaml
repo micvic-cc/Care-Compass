@@ -1,3 +1,11 @@
-description: Explains the plan to residents in plain English and Spanish.
-skills: [resolution-check]
-output_key: explanation
+# It writes from the brief it is handed. Its one lookup returns transit, language and
+# clinic details for the chosen stops, and nothing about race or ethnicity.
+# include_contents: none means an agent sees only the input its step hands it, never the
+# conversation so far. The auditor must not read the planner's argument, and the planner
+# must never read an audit finding.
+
+description: Writes the flyer, the text message and the health worker's answer, in English and Spanish.
+tools: [toolbox_outreach]
+output_schema: OutreachMaterials
+output_key: explainer_materials
+include_contents: none

@@ -6,3 +6,4 @@
 .ruff_cache
 tests
 docs
+agents/bin
