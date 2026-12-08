@@ -316,6 +316,7 @@ data class ServerConfig(
         get() = !offlineOnly && normalizedBaseUrl.isNotBlank()
 
     companion object {
-        const val DEFAULT_LIVE_URL = "http://127.0.0.1:3000"
+        const val CLOUD_RUN_URL = "https://ui-r3e6hsawkq-ue.a.run.app"
+        const val DEFAULT_LIVE_URL = CLOUD_RUN_URL
     }
 }

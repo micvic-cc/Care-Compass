@@ -123,6 +123,14 @@ fun ServerSettingsSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 FilterChip(
+                    selected = baseUrl == ServerConfig.CLOUD_RUN_URL && !offlineOnly,
+                    onClick = {
+                        offlineOnly = false
+                        baseUrl = ServerConfig.CLOUD_RUN_URL
+                    },
+                    label = { Text("Cloud Run (Live)") },
+                )
+                FilterChip(
                     selected = baseUrl == "http://127.0.0.1:3000" && !offlineOnly,
                     onClick = {
                         offlineOnly = false

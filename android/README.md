@@ -22,7 +22,7 @@ Native Jetpack Compose + MapLibre GL Android app for **Care Compass** (Agents fo
    android run --apks=app\build\outputs\apk\debug\app-debug.apk
    ```
    (or with `adb`: `adb install -r app\build\outputs\apk\debug\app-debug.apk`)
-4. Optional — point your Pixel at your laptop's local Next.js + ADK backend over USB:
+4. The app defaults to the live Cloud Run backend (`https://ui-r3e6hsawkq-ue.a.run.app`) so it works untethered over Wi-Fi or 5G. Optional — to point your Pixel at a local Next.js server over USB instead:
    ```powershell
    adb reverse tcp:3000 tcp:3000
    ```
