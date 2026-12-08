@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { DM_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -12,6 +12,12 @@ const dmSans = DM_Sans({
 export const metadata: Metadata = {
   title: "Care Compass",
   description: "Mobile clinic siting for Agents for Impact 2026, table 5",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

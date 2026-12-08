@@ -1,48 +1,54 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import type { MapComponent } from "@/lib/chat-types";
+import type { MapDataResponse } from "@/lib/map-types";
 import styles from "./cards.module.css";
 
-const mapWidth = 616;
-const mapHeight = 348;
-const stopRadius = 18;
+const ChatMapPreview = dynamic(
+  () => import("./chat-map-preview").then((mod) => mod.ChatMapPreview),
+  {
+    ssr: false,
+    loading: () => <div className={styles.chatMapLoading}>Loading county map…</div>,
+  },
+);
 
-const tracts = [
-  { path: "M40 30 L190 18 L210 120 L80 140 Z", need: 0.06 },
-  { path: "M190 18 L340 10 L360 110 L210 120 Z", need: 0.14 },
-  { path: "M340 10 L520 24 L540 130 L360 110 Z", need: 0.06 },
-  { path: "M80 140 L210 120 L230 230 L60 250 Z", need: 0.32 },
-  { path: "M210 120 L360 110 L380 220 L230 230 Z", need: 0.48 },
-  { path: "M360 110 L540 130 L560 240 L380 220 Z", need: 0.14 },
-  { path: "M60 250 L230 230 L250 340 L50 345 Z", need: 0.22 },
-  { path: "M230 230 L380 220 L400 335 L250 340 Z", need: 0.4 },
-  { path: "M380 220 L560 240 L580 345 L400 335 Z", need: 0.06 },
-];
+type MapCardProps = {
+  component: MapComponent;
+  mapData?: MapDataResponse | null;
+  onOpenMap?: (tractId?: string) => void;
+};
 
 /**
- * Shows the stops on a simple drawn area. The shape is a sketch, not a
- * real map, and darker shapes stand for more need. Screen readers get
- * the stops as a hidden list, because the drawing has no text for them.
+ * Renders the proposed 4 Saturday mobile clinic locations on a live Leaflet
+ * choropleth map (USGS Public Domain basemap + 2020 Census tracts), with a
+ * numbered day legend and a one-tap link into the full interactive Map screen.
  */
-export function MapCard({ component }: { component: MapComponent }) {
+export function MapCard({ component, mapData, onOpenMap }: MapCardProps) {
   return (
     <figure className={styles.card} aria-label={component.title}>
-      <svg className={styles.mapArt} viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true" focusable="false">
-        {tracts.map((tract) => (
-          <path key={tract.path} d={tract.path} className={styles.tract} fillOpacity={tract.need} />
-        ))}
-        {component.stops.map((stop) => (
-          <g key={stop.rank} transform={`translate(${stop.x * mapWidth} ${stop.y * mapHeight})`}>
-            <circle r={stopRadius} className={stop.flagged ? styles.stopFlagged : styles.stop} />
-            <text className={styles.stopNumber} textAnchor="middle" dominantBaseline="central">
-              {stop.rank}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <figcaption className={styles.caption}>Darker tracts need the van more.</figcaption>
+      <ChatMapPreview
+        component={component}
+        mapData={mapData}
+        onSelectStop={onOpenMap ? (geoid) => onOpenMap(geoid) : undefined}
+      />
+      <figcaption className={styles.mapCaptionRow}>
+        <div>
+          <span className={styles.mapCaptionTitle}>{component.title}</span>
+          <span className={styles.mapCaptionSub}>
+            Each pin (1–4) shows one Saturday clinic location. Darker shading indicates higher uninsured need.
+          </span>
+        </div>
+        {onOpenMap && (
+          <button type="button" className={styles.pill} onClick={() => onOpenMap()}>
+            Open full map →
+          </button>
+        )}
+      </figcaption>
       <ol className="visually-hidden">
         {component.stops.map((stop) => (
           <li key={stop.rank}>
-            Stop {stop.rank}: {stop.label}, tract {stop.tractId}.{stop.flagged ? " A helper flagged this stop." : ""}
+            Day {stop.rank}: {stop.label}, tract {stop.tractId}.{stop.flagged ? " Flagged by Equity Auditor." : ""}
           </li>
         ))}
       </ol>

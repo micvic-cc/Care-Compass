@@ -35,7 +35,7 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
 
   function markMoved(id: string, newOrder: string[]) {
     setMovedIds((current) => new Set(current).add(id));
-    setAnnouncement(`Moved ${itemsById.get(id)?.item.label} to position ${newOrder.indexOf(id) + 1}.`);
+    setAnnouncement(`Assigned ${itemsById.get(id)?.item.label} to Day ${newOrder.indexOf(id) + 1}.`);
   }
 
   const drag = useRankingDrag({
@@ -81,8 +81,14 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
   }
 
   return (
-    <section className={styles.rankingBlock} aria-label="Suggested ranking">
-      {component.prompt && <p className={cardStyles.prompt}>{component.prompt}</p>}
+    <section className={styles.rankingBlock} aria-label="Choose one clinic location per Saturday">
+      <div className={styles.rankingIntro}>
+        <span className={styles.rankingEyebrow}>Daily Location Selection · 1 Neighborhood = 1 Saturday</span>
+        <p className={cardStyles.prompt}>
+          {component.prompt ||
+            "Each row sets where the mobile van parks for that Saturday (9 AM – 2 PM). Drag rows or tap arrows to change which day visits which location."}
+        </p>
+      </div>
       <ol className={`${cardStyles.card} ${styles.rankList}`}>
         {order.map((id, index) => {
           const entry = itemsById.get(id);
@@ -122,9 +128,9 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
       </p>
       <div className={styles.useOrder}>
         <button type="button" className={cardStyles.primaryPill} onClick={sendOrder} disabled={disabled}>
-          Use this order
+          Confirm 4-Day Locations
         </button>
-        <span className={cardStyles.hint}>or type your own order in the chat</span>
+        <span className={cardStyles.hint}>Each row sets that Saturday’s clinic location</span>
       </div>
     </section>
   );

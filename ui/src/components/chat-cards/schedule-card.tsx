@@ -17,10 +17,6 @@ function reachText(day: ScheduleDay): string {
   return `${countFormat.format(day.reach)} ${day.reachUnit}`;
 }
 
-/**
- * Names the days for the heading. When every day falls on one weekday,
- * the heading uses that weekday, as in "Added 4 Saturdays".
- */
 function dayNoun(days: ScheduleDay[]): string {
   const weekdays = new Set(days.map((day) => weekdayFormat.format(new Date(day.date))));
   const [weekday] = weekdays;
@@ -33,18 +29,26 @@ function dayNoun(days: ScheduleDay[]): string {
 type ScheduleCardProps = {
   component: ScheduleComponent;
   onRetrySave: () => void;
+  onOpenSchedule?: () => void;
+  onOpenFlyers?: () => void;
   disabled?: boolean;
 };
 
-export function ScheduleCard({ component, onRetrySave, disabled = false }: ScheduleCardProps) {
-  const [comingSoon, setComingSoon] = useState(false);
+export function ScheduleCard({
+  component,
+  onRetrySave,
+  onOpenSchedule,
+  onOpenFlyers,
+  disabled = false,
+}: ScheduleCardProps) {
+  const [fallbackNote, setFallbackNote] = useState(false);
 
   return (
     <section className={`${styles.card} ${styles.padded}`} aria-label="Schedule">
       {component.saved ? (
         <p className={styles.scheduleHeading}>
           <CheckIcon size={18} />
-          Added {component.days.length} {dayNoun(component.days)} to your schedule
+          Confirmed {component.days.length} {dayNoun(component.days)} — 1 location per day
         </p>
       ) : (
         <div className={styles.unsaved}>
@@ -55,23 +59,36 @@ export function ScheduleCard({ component, onRetrySave, disabled = false }: Sched
         </div>
       )}
       <ul className={styles.tiles}>
-        {component.days.map((day) => (
-          <li key={`${day.date}-${day.label}`} className={styles.tile} aria-label={`${formatDay(day.date)}, ${day.label}, reaches ${reachText(day)}`}>
-            <span className={styles.tileDate}>{formatDay(day.date)}</span>
+        {component.days.map((day, index) => (
+          <li
+            key={`${day.date}-${day.label}`}
+            className={styles.tile}
+            aria-label={`Day ${index + 1}, ${formatDay(day.date)}: ${day.label}, reaches ${reachText(day)}`}
+          >
+            <span className={styles.tileDay}>Day {index + 1} · {formatDay(day.date)}</span>
+            <span className={styles.tilePlace}>{day.label}</span>
             <span className={styles.tileReach}>{reachText(day)}</span>
           </li>
         ))}
       </ul>
       <div className={styles.actions}>
-        <button type="button" className={styles.pill} onClick={() => setComingSoon(true)}>
-          Open schedule
+        <button
+          type="button"
+          className={styles.pill}
+          onClick={() => (onOpenSchedule ? onOpenSchedule() : setFallbackNote(true))}
+        >
+          Open full schedule →
         </button>
-        <button type="button" className={styles.pill} onClick={() => setComingSoon(true)}>
-          Make the flyers
+        <button
+          type="button"
+          className={styles.pill}
+          onClick={() => (onOpenFlyers ? onOpenFlyers() : setFallbackNote(true))}
+        >
+          Open bilingual flyers →
         </button>
       </div>
       <p className={styles.note} role="status">
-        {comingSoon ? "Coming soon" : ""}
+        {fallbackNote ? "Use the Schedule or Flyers tab in the navigation bar." : ""}
       </p>
     </section>
   );

@@ -45,7 +45,9 @@
 }
 
 .bottom {
-  padding: 0.25rem 1rem 1rem;
+  padding: 0.375rem 0.75rem max(0.625rem, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 1px solid var(--ink-line);
 }
 
 .bar {

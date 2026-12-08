@@ -14,6 +14,7 @@ type TurnViewProps = {
   actions: CardActions;
   reveal?: TurnReveal;
   onRevealed?: (turnId: string) => void;
+  hideSupportingTrace?: boolean;
 };
 
 function formatToolCall(call: ToolCall): string {
@@ -34,7 +35,7 @@ function delayStyle(ms: number): CSSProperties {
  * the user message rises in, and an agent turn shows its block and
  * label, then its words, then its cards.
  */
-export function TurnView({ turn, actions, reveal, onRevealed }: TurnViewProps) {
+export function TurnView({ turn, actions, reveal, onRevealed, hideSupportingTrace = false }: TurnViewProps) {
   const turnRef = useRef<HTMLDivElement>(null);
   useTurnReveal(turn.id, reveal, turnRef, onRevealed);
 
@@ -55,21 +56,27 @@ export function TurnView({ turn, actions, reveal, onRevealed }: TurnViewProps) {
   const fadeStyle = reveal ? delayStyle(reveal.startMs) : undefined;
   const hasCards = turn.components.length > 0 || turn.invalidComponent === true;
 
+  const showBubble = Boolean(turn.text) || (!hideSupportingTrace && turn.toolCalls.length > 0);
+  const bubbleAuthor = hideSupportingTrace && turn.author !== "you" ? "Care Compass" : turn.author;
+
   return (
     <div ref={turnRef} className={styles.agentTurn}>
-      <div className={`${styles.agentBubble} ${fadeClass}`} style={fadeStyle}>
-        <span className={styles.label}>{turn.author}</span>
-        {turn.toolCalls.map((call, index) => (
-          <code key={index} className={styles.tool}>
-            {formatToolCall(call)}
-          </code>
-        ))}
-        {turn.text && (
-          <p className={styles.text}>
-            {reveal ? <RevealText text={turn.text} startMs={reveal.textStartMs} wordGapMs={reveal.wordGapMs} /> : turn.text}
-          </p>
-        )}
-      </div>
+      {showBubble && (
+        <div className={`${styles.agentBubble} ${fadeClass}`} style={fadeStyle}>
+          <span className={styles.label}>{bubbleAuthor}</span>
+          {!hideSupportingTrace &&
+            turn.toolCalls.map((call, index) => (
+              <code key={index} className={styles.tool}>
+                {formatToolCall(call)}
+              </code>
+            ))}
+          {turn.text && (
+            <p className={styles.text}>
+              {reveal ? <RevealText text={turn.text} startMs={reveal.textStartMs} wordGapMs={reveal.wordGapMs} /> : turn.text}
+            </p>
+          )}
+        </div>
+      )}
       {hasCards && (
         <div className={reveal ? `${styles.cards} ${styles.cardEnter}` : styles.cards} style={reveal ? delayStyle(reveal.cardStartMs) : undefined}>
           {turn.components.map((component, index) => (
