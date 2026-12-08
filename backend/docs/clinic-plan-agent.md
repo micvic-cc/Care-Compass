@@ -185,11 +185,9 @@ rankings rejected, the third accepted), and a Bronx plan through the UI's chat r
 
 - The UI's browser-side limit is 100 seconds (`clientTimeoutMs`). A Fulton run with
   three audits takes about 95, so some will time out in the browser until it is raised.
-
 - Any message starts a full plan. Follow-up questions are not handled, and the operator
   cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `tests/eval/` holds 24 use-case cases. Their reasoning rubrics were written before this
   graph and are being rewritten for it.
 - The flyer leaves place, time and cost blank on purpose. Nobody has confirmed them.
 - Fulton has no transit figures, only place names.
-- A Bronx run has taken up to 106 seconds. The map UI's 120-second limit leaves little room.
