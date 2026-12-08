@@ -19,10 +19,16 @@ export function useAudioLevel(stream: MediaStream | undefined): () => number {
   const readRef = useRef<() => number>(silence);
 
   useEffect(() => {
-    if (!stream) {
+    if (!stream || typeof window === "undefined" || !stream.getAudioTracks().length) {
       return;
     }
-    const context = new AudioContext();
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) {
+      return;
+    }
+    const context = new AudioContextClass();
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;
     const samples = new Float32Array(analyser.fftSize);
@@ -40,7 +46,9 @@ export function useAudioLevel(stream: MediaStream | undefined): () => number {
     };
     return () => {
       readRef.current = silence;
-      source.disconnect();
+      try {
+        source.disconnect();
+      } catch {}
       void context.close().catch(() => {});
     };
   }, [stream]);

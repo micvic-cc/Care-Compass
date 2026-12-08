@@ -65,7 +65,7 @@ A message that holds only stop numbers, or that starts with `Use this order:`, r
 The user can speak a message in place of typing it. The app uses the Web Speech API of the browser, so it needs no server and no npm package. Chrome and Safari have the API. Firefox does not have it, so Firefox shows no mic button.
 
 1. The user clicks the mic button, left of Send. The browser asks for the mic.
-2. While the user talks, a waveform takes the place of the text input. The bars rise with the loudness of the voice and fall to a low line in silence. The mic button becomes a yellow Stop button, and Send is off.
+2. While the user talks, a waveform takes the place of the text input. The bars fill in from the right edge and move slowly to the left. They rise with the loudness of the voice and fall to a low line in silence. The mic button becomes a yellow Stop button, and Send is off.
 3. On Stop, or when the browser ends the recognition, the app releases the mic. It adds the words to the end of the draft, with one space between, and puts the focus at the end of the input. The app does not send the message. The user edits it and presses Send.
 
 Voice input also stops when the tab is hidden, when the device goes offline, when a reply is pending, and when the user leaves the chat view. The mic button is off while a reply is pending or the device is offline. The app shows no interim words, because they do not fit in the bar.
@@ -157,7 +157,7 @@ The app uses soft depth in place of borders. The surface tokens are in `src/app/
 
 `--surface` and the shadows are tints of `--ink` and `--paper`, so the app keeps three hues: `--ink`, `--paper` and `--accent`. Primary buttons stay yellow (`--accent`).
 
-The empty chat shows four suggested prompts. The text is in `src/components/chat-shell/suggested-prompts.ts`. A click on a prompt sends it on the same path as a typed message.
+The empty chat shows three suggested prompts, one on each row. The text is in `src/components/chat-shell/suggested-prompts.ts`. A click on a prompt sends it on the same path as a typed message.
 
 ## Deploy to Cloud Run
 

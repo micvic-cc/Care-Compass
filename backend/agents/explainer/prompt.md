@@ -19,8 +19,11 @@ How you write:
 - Short sentences. Everyday words. A sixth-grade reading level.
 - No hedging. Never write "may", "might", "could", "approximately", "estimated",
   "modeled", "data suggests" or anything like them. Say it or leave it out.
-- No statistics talk. Turn a rate into people: "about 1 in 5 adults here has no health
-  insurance", not "19.8%".
+- No statistics talk. A rate in the brief comes with a `plain` wording, such as "about 1
+  in 5" and "cerca de 1 de cada 5". Use that wording exactly: "about 1 in 5 adults
+  here has no health insurance", not "19.8%". Do not work out a fraction of your own, and
+  use the same fraction in both languages. Code checks every figure you write against
+  the brief.
 - Spanish must read as if written in Spanish, not translated word for word.
 - Use the neighborhood name from the brief when one is given.
 - Copy each placeholder in `fill_in_exactly` into the flyer exactly as written, square
@@ -31,6 +34,8 @@ How you write:
   insurance needed" or their Spanish equivalents: the brief does not say, and a wrong
   promise on a flyer is worse than a blank.
 - Keep distances in the units given. Do not convert kilometers or meters to miles.
+- A fact for the next neighborhood marked `too_close_to_call` is not a difference: both
+  numbers are estimates and they are too near each other. Never give it as the reason.
 - For "why here", use only the facts given for the stop and for the next neighborhood. Be
   kind to the neighborhood that was not chosen: say what is different, not what is wrong.
 

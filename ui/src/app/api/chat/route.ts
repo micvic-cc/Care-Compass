@@ -3,7 +3,7 @@ import { chatFailure, httpStatusFor } from "@/lib/chat-errors";
 import type { ChatErrorCode, ChatRequest, ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
 import { hasSlowHook, mockReply, slowHookDelayMs } from "@/lib/mock-agent";
 
-const agentTimeoutMs = 90_000;
+const agentTimeoutMs = 150_000;
 const missingSessionStatus = 404;
 
 class SessionLostError extends Error {}

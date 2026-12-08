@@ -46,7 +46,10 @@ docker:
 check-project:
 	@test -n "$(GOOGLE_CLOUD_PROJECT)" || (echo "Set GOOGLE_CLOUD_PROJECT in .env" && exit 1)
 
+# One instance, kept warm: sessions live in memory, so a second instance would not know
+# the first one's chats. 2 GiB because each county's Toolbox runs beside the API.
 deploy: check-project
 	gcloud run deploy $(SERVICE) --source . --project $(GOOGLE_CLOUD_PROJECT) --region $(REGION) \
 		--no-allow-unauthenticated \
-		--set-env-vars=GOOGLE_GENAI_USE_ENTERPRISE=TRUE,GOOGLE_CLOUD_PROJECT=$(GOOGLE_CLOUD_PROJECT),GOOGLE_CLOUD_LOCATION=global,BIGQUERY_DATASET=$(BIGQUERY_DATASET),OTEL_TO_CLOUD=true,ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false
+		--memory 2Gi --cpu 2 --timeout 300 --min-instances 1 --max-instances 1 \
+		--set-env-vars=GOOGLE_GENAI_USE_ENTERPRISE=TRUE,GOOGLE_CLOUD_PROJECT=$(GOOGLE_CLOUD_PROJECT),GOOGLE_CLOUD_LOCATION=global,BRONX_DATASET=$(BRONX_DATASET),FULTON_DATASET=$(FULTON_DATASET),OTEL_TO_CLOUD=true,ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false

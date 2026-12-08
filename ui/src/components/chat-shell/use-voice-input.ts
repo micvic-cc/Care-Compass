@@ -24,7 +24,10 @@ function mediaErrorText(error: unknown): string {
   return name === "NotAllowedError" || name === "SecurityError" ? micDeniedText : voiceStoppedText;
 }
 
-function speechErrorText(code: string): string {
+function speechErrorText(code: string): string | undefined {
+  if (code === "aborted") {
+    return undefined;
+  }
   if (code === "not-allowed" || code === "service-not-allowed") {
     return micDeniedText;
   }
@@ -72,7 +75,9 @@ export function useVoiceInput({ blocked, onTranscript }: VoiceInputOptions) {
       recognizer.onresult = null;
       recognizer.onerror = null;
       recognizer.onend = null;
-      recognizer.abort();
+      try {
+        recognizer.abort();
+      } catch {}
     }
     releaseStream(session.stream);
     setStream(undefined);
@@ -86,8 +91,33 @@ export function useVoiceInput({ blocked, onTranscript }: VoiceInputOptions) {
   }
 
   function stop() {
-    if (sessionRef.current) {
-      finish(sessionRef.current);
+    const session = sessionRef.current;
+    if (!session) {
+      return;
+    }
+    // Release the mic hardware stream immediately so the browser recording indicator turns off
+    releaseStream(session.stream);
+    session.stream = undefined;
+    setStream(undefined);
+    setListening(false);
+
+    const recognizer = session.recognizer;
+    if (recognizer) {
+      try {
+        // recognizer.stop() tells the engine to finish processing audio and fire final onresult & onend
+        recognizer.stop();
+        const fallbackTimer = setTimeout(() => {
+          finish(session);
+        }, 1200);
+        recognizer.onend = () => {
+          clearTimeout(fallbackTimer);
+          finish(session);
+        };
+      } catch {
+        finish(session);
+      }
+    } else {
+      finish(session);
     }
   }
 
@@ -104,13 +134,25 @@ export function useVoiceInput({ blocked, onTranscript }: VoiceInputOptions) {
     recognizer.onresult = (event) => {
       session.transcript = transcriptOf(event.results);
     };
-    recognizer.onerror = (event) => finish(session, speechErrorText(event.error));
+    recognizer.onerror = (event) => {
+      // If we already received words, "no-speech" or "aborted" is just trailing silence / stop, not an error
+      if ((event.error === "no-speech" && session.transcript) || event.error === "aborted") {
+        finish(session);
+        return;
+      }
+      finish(session, speechErrorText(event.error));
+    };
     recognizer.onend = () => finish(session);
     session.recognizer = recognizer;
     try {
       recognizer.start();
     } catch {
-      finish(session, voiceStoppedText);
+      try {
+        recognizer.continuous = false;
+        recognizer.start();
+      } catch {
+        finish(session, voiceStoppedText);
+      }
     }
   }
 

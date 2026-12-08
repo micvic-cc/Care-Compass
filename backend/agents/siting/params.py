@@ -129,9 +129,17 @@ FAR_FROM_SAFETY_NET_KM = 5.0  # "a car makes five kilometers nothing"
 DISTANCE_MATTERS_KM = 2.0
 USABLE_SHARE = 0.8  # a column is a signal only if 80% of tracts have a value
 
+# Two tract rates closer than this many percentage points are not told apart in "why here
+# and not next door". The rates are estimates. This is a stand-in until the CDC PLACES
+# confidence intervals (`_crude95ci`) are loaded, which would replace it with a real test.
+CLOSE_CALL_POINTS = 3.0
+
 # --- the audit ----------------------------------------------------------------------
 HIGH_NEED_SHARE = 0.20  # the fifth of tracts with the highest uninsured rate
 GROUP_FLOOR = 0.05  # only judge groups that are at least 5% of high-need residents
 MIN_REPRESENTATION = _settings.audit_min_representation  # four fifths
-MAX_AUDITS = 3  # the graph has no iteration cap of its own; this is ours
+# The graph has no iteration cap of its own; this is ours. It must cover every ranking the
+# scoring offers (four). At 3, a run could reject three, never audit the fourth, and
+# still report "every ranking rejected": in Fulton the fourth is the one that passes.
+MAX_AUDITS = 4
 WORKFLOW_TIMEOUT_S = 420.0  # a cycle with no timeout runs forever

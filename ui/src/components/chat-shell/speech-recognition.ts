@@ -33,10 +33,16 @@ declare global {
  * webkit prefix in some versions. Firefox does not have it.
  */
 export function speechRecognizerConstructor(): SpeechRecognizerConstructor | undefined {
+  if (typeof window === "undefined") {
+    return undefined;
+  }
   return window.SpeechRecognition ?? window.webkitSpeechRecognition;
 }
 
 export function voiceInputSupported(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return false;
+  }
   return speechRecognizerConstructor() !== undefined && typeof navigator.mediaDevices?.getUserMedia === "function";
 }
 
