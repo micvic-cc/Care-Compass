@@ -19,13 +19,13 @@ The chat page sends each message to `/api/chat`. That route forwards it to an AD
 | Variable | Default | Meaning |
 |---|---|---|
 | `AGENT_URL` | not set (mock mode) | Base URL of the ADK API server, for example `http://localhost:8000` |
-| `AGENT_APP_NAME` | `app` | The ADK app name: the agent package folder `api/app` |
+| `AGENT_APP_NAME` | `agents` | The ADK app name: the folder `backend/agents` |
 | `AGENT_USER_ID` | `ui` | The user ID for ADK sessions |
 
-To test against a local agent, start the API from `api/`, then start the UI from `ui/`:
+To test against a local agent, start the API from `backend/`, then start the UI from `ui/`:
 
 ```bash
-cd api && make api                          # http://localhost:8000
+cd backend && make api                      # http://localhost:8000
 cd ui && AGENT_URL=http://localhost:8000 npm run dev
 ```
 
@@ -94,4 +94,4 @@ gcloud run deploy ui --source . --region us-east1 --allow-unauthenticated
 
 The command prints the service URL when the deploy is done.
 
-To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. `make deploy` in `api/` deploys the agent as a private service. The route does not send an identity token yet, so it cannot call the private agent until it does.
+To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. `make deploy` in `backend/` deploys the agent as a private service. The route does not send an identity token yet, so it cannot call the private agent until it does.

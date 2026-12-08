@@ -1,0 +1,5 @@
+description: Audits the plan for equity and for claims the data cannot support.
+tools: [bigquery]
+skills: [resolution-check]
+output_schema: Audit
+output_key: audit

@@ -1,0 +1,4 @@
+description: Proposes where the van parks on four Saturdays, by census tract.
+tools: [bigquery, score_tract_need]
+output_schema: Plan
+output_key: plan
