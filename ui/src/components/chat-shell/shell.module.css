@@ -6,16 +6,39 @@
 }
 
 .column {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
 
+.view {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-height: 0;
+  animation: view-in var(--motion-view) var(--ease-out);
+}
+
 .scroll {
   flex-grow: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+.fadePhone,
+.fadeAll {
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-size));
+}
+
+.fadePhone .content,
+.fadeAll .content {
+  padding-top: var(--fade-size);
+}
+
+.cutout {
+  display: none;
 }
 
 .content {
@@ -103,6 +126,12 @@
   display: none;
 }
 
+@keyframes view-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (min-width: 900px) {
   .shell {
     grid-template-rows: minmax(0, 1fr);
@@ -128,5 +157,56 @@
 
   .desktopOnly {
     display: contents;
+  }
+
+  .fadePhone {
+    mask-image: none;
+  }
+
+  .fadePhone .content {
+    padding-top: 0;
+  }
+
+  .cutout {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translateX(-50%);
+  }
+
+  .cutout img {
+    box-shadow: 0 0 0 4px var(--paper);
+  }
+
+  .cutoutHidden {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  :global([data-motion="ready"]) .cutout {
+    transition:
+      opacity var(--motion-panel) var(--ease-out),
+      visibility 0s;
+  }
+
+  :global([data-motion="ready"]) .cutoutHidden {
+    transition:
+      opacity var(--motion-panel) var(--ease-out),
+      visibility 0s linear var(--motion-panel);
+  }
+
+  .cutoutName {
+    margin-top: -12px;
+    padding: 2px 12px;
+    font-size: var(--step--1);
+    line-height: 20px;
+    white-space: nowrap;
+    background: var(--paper);
+    border: 1px solid var(--ink-line);
+    border-radius: 999px;
   }
 }

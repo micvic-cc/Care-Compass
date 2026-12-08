@@ -4,6 +4,7 @@ import type { RankingComponent, ScheduleComponent } from "@/lib/chat-types";
 import styles from "./side-panel.module.css";
 
 type SidePanelProps = {
+  open: boolean;
   ranking?: RankingComponent;
   schedule?: ScheduleComponent;
   pending: boolean;
@@ -63,23 +64,27 @@ function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "sched
 
 /**
  * Shows the bear and the current plan beside the chat on wide screens.
- * The schedule wins over the ranking, because it is the later step.
+ * The schedule wins over the ranking, because it is the later step. The
+ * panel stays in the page when it is closed, so it can slide out. A
+ * closed panel is inert, so focus and screen readers skip it.
  */
-export function SidePanel({ ranking, schedule, pending, onClose }: SidePanelProps) {
+export function SidePanel({ open, ranking, schedule, pending, onClose }: SidePanelProps) {
   return (
-    <aside className={styles.panel} aria-label="Current plan">
-      <button type="button" className={styles.close} aria-label="Close plan panel" onClick={onClose}>
-        <CloseIcon size={20} />
-      </button>
-      <div className={styles.profile}>
-        <BearAvatar size={120} />
-        <p className={styles.name}>Nurse Bear</p>
-        <p className={styles.status}>
-          <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />
-          {pending ? "3 helpers working" : "Ready"}
-        </p>
-      </div>
-      <PlanList ranking={ranking} schedule={schedule} />
-    </aside>
+    <div className={open ? `${styles.slot} ${styles.slotOpen}` : styles.slot} inert={!open}>
+      <aside className={styles.panel} aria-label="Current plan">
+        <button type="button" className={styles.close} aria-label="Close plan panel" onClick={onClose}>
+          <CloseIcon size={20} />
+        </button>
+        <div className={styles.profile}>
+          <BearAvatar size={120} />
+          <p className={styles.name}>Nurse Bear</p>
+          <p className={styles.status}>
+            <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />
+            {pending ? "3 helpers working" : "Ready"}
+          </p>
+        </div>
+        <PlanList ranking={ranking} schedule={schedule} />
+      </aside>
+    </div>
   );
 }

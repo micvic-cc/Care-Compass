@@ -6,10 +6,17 @@ import { CardFallback } from "@/components/chat-cards/card-fallback";
 import { MapCard } from "@/components/chat-cards/map-card";
 import { RankingCard } from "@/components/chat-cards/ranking-card";
 import { ScheduleCard } from "@/components/chat-cards/schedule-card";
+import type { CardActions } from "@/components/chat-cards/chat-component-view";
+import { BearCutout } from "@/components/chat-shell/bear-cutout";
 import { Composer } from "@/components/chat-shell/composer";
+import shellStyles from "@/components/chat-shell/shell.module.css";
 import { EmptyThread } from "@/components/chat-shell/thread";
 import { ErrorNotice, PendingLine, SessionNote } from "@/components/chat-shell/thread-notices";
+import { TopBar } from "@/components/chat-shell/top-bar";
+import { TurnView } from "@/components/chat-shell/turn-view";
 import { emptyMessageText, invalidOrderText } from "@/components/chat-shell/use-chat-session";
+import type { ChatTurn } from "@/lib/chat-types";
+import { mockReply } from "@/lib/mock-agent";
 import { mockMapPayload, mockRankingPayload, mockSchedulePayload } from "@/lib/mock-plan";
 import styles from "./states-review.module.css";
 
@@ -19,6 +26,42 @@ const savedSchedule = { kind: "schedule" as const, ...mockSchedulePayload([1, 2,
 const unsavedSchedule = { kind: "schedule" as const, ...mockSchedulePayload([2, 1, 3, 4], false) };
 
 function noop() {}
+
+const noActions: CardActions = { onUseOrder: noop, onRetrySave: noop, disabled: false };
+const mockPlanReply = mockReply("Plan four Saturday stops");
+const textTurns: ChatTurn[] = [
+  { id: "review-user", author: "you", text: "Plan four Saturday stops", toolCalls: [], components: [] },
+  ...(mockPlanReply.kind === "turns" ? mockPlanReply.turns.filter((turn) => turn.components.length === 0) : []),
+];
+
+function scrollToEnd(element: HTMLDivElement | null) {
+  if (element) {
+    element.scrollTop = element.scrollHeight;
+  }
+}
+
+/**
+ * Shows the chat header with a short thread scrolled to the end, so the
+ * reviewer sees the text fade out under the bear. Wide screens show the
+ * bear cutout, and phones show the bear in the top bar.
+ */
+function CutoutHeader() {
+  return (
+    <div className={styles.cutoutFrame}>
+      <TopBar source="mock" onOpenSchedule={noop} />
+      <BearCutout hidden={false} />
+      <div ref={scrollToEnd} className={`${shellStyles.scroll} ${shellStyles.fadeAll}`}>
+        <ol className={styles.cutoutTurns}>
+          {textTurns.map((turn) => (
+            <li key={turn.id}>
+              <TurnView turn={turn} actions={noActions} />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
 
 function subscribeToNothing() {
   return () => {};
@@ -70,8 +113,14 @@ export function StatesReview() {
         <State title="Schedule card">
           <ScheduleCard component={savedSchedule} onRetrySave={noop} />
         </State>
-        <State title="Empty chat, panel closed">
-          <EmptyThread panelOpen={false} />
+        <State title="Empty chat">
+          <EmptyThread />
+        </State>
+        <State title="Bear cutout header, panel closed">
+          <CutoutHeader />
+        </State>
+        <State title="Loading line (steps change every 2.4 s)">
+          <PendingLine />
         </State>
         <State title="E1 agent did not answer">
           <ErrorNotice code="agent_unreachable" onRetry={noop} disabled={false} />

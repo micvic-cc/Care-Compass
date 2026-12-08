@@ -6,6 +6,7 @@ import cardStyles from "./cards.module.css";
 import styles from "./ranking.module.css";
 import { RankingRow, type RowPart } from "./ranking-row";
 import { moveItem } from "./reorder";
+import { useFlip } from "./use-flip";
 import { useRankingDrag } from "./use-ranking-drag";
 
 type RankingCardProps = {
@@ -40,13 +41,18 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
   const drag = useRankingDrag({
     order,
     rowElement: (id) => elements.current.get(`${id}:row`) ?? null,
-    onReorder: setOrder,
+    onReorder: (newOrder) => {
+      captureRows();
+      setOrder(newOrder);
+    },
     onDrop: (id, moved) => {
+      captureRows();
       if (moved) {
         markMoved(id, order);
       }
     },
   });
+  const captureRows = useFlip(order, drag.draggingId, elements);
 
   function step(id: string, direction: -1 | 1, part: RowPart) {
     const from = order.indexOf(id);
@@ -57,6 +63,7 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
     const newOrder = moveItem(order, from, to);
     const atEdge = to === 0 || to === order.length - 1;
     focusRequest.current = { id, part: part !== "row" && atEdge ? "row" : part };
+    captureRows();
     setOrder(newOrder);
     markMoved(id, newOrder);
   }

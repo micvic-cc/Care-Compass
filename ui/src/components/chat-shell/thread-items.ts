@@ -1,9 +1,15 @@
 import type { ChatComponent, ChatErrorCode, ChatTurn } from "@/lib/chat-types";
+import type { TurnReveal } from "./reveal-timing";
 
 export type RetryableErrorCode = Exclude<ChatErrorCode, "bad_request" | "session_lost">;
 
+/**
+ * A turn with `reveal` set arrived live in this session and has not
+ * finished its entry motion yet. The thread clears the plan after the
+ * motion, so a later render shows the turn at once.
+ */
 export type ThreadItem =
-  | { type: "turn"; turn: ChatTurn }
+  | { type: "turn"; turn: ChatTurn; reveal?: TurnReveal }
   | { type: "error"; id: string; code: RetryableErrorCode; message: string }
   | { type: "sessionNote"; id: string };
 

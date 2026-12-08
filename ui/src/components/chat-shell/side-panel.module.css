@@ -1,3 +1,4 @@
+.slot,
 .panel {
   display: none;
 }
@@ -112,14 +113,53 @@
 }
 
 @media (min-width: 900px) {
+  .slot {
+    display: flex;
+    width: 0;
+    min-height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .slotOpen {
+    width: 360px;
+    visibility: visible;
+  }
+
   .panel {
     position: relative;
     display: flex;
     flex-direction: column;
+    flex-shrink: 0;
     gap: 24px;
     width: 360px;
     padding: 32px 24px;
     overflow-y: auto;
     border-left: 1px solid var(--ink-line);
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  .slotOpen .panel {
+    opacity: 1;
+    transform: none;
+  }
+
+  :global([data-motion="ready"]) .slot {
+    transition:
+      width var(--motion-panel) var(--ease-out),
+      visibility 0s linear var(--motion-panel);
+  }
+
+  :global([data-motion="ready"]) .slotOpen {
+    transition:
+      width var(--motion-panel) var(--ease-out),
+      visibility 0s;
+  }
+
+  :global([data-motion="ready"]) .panel {
+    transition:
+      opacity var(--motion-panel) var(--ease-out),
+      transform var(--motion-panel) var(--ease-out);
   }
 }

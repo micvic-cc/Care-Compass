@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { ChatSource, ChatTurn } from "@/lib/chat-types";
 import { parseTypedOrder } from "@/lib/typed-order";
+import { planReplyReveals, planReveal } from "./reveal-timing";
 import { sendChat } from "./send-chat";
 import { latestComponent, type ThreadItem } from "./thread-items";
 
@@ -13,7 +14,8 @@ export function invalidOrderText(stopCount: number): string {
 }
 
 function userTurn(id: string, message: string): ThreadItem {
-  return { type: "turn", turn: { id, author: "you", text: message, toolCalls: [], components: [] } };
+  const turn: ChatTurn = { id, author: "you", text: message, toolCalls: [], components: [] };
+  return { type: "turn", turn, reveal: planReveal(turn, 0) };
 }
 
 /**
@@ -45,7 +47,12 @@ export function useChatSession(online: boolean) {
       setSessionId(result.data.sessionId);
       setSource(result.data.source);
       const note: ThreadItem[] = replaced ? [{ type: "sessionNote", id: itemId("session") }] : [];
-      const turns: ThreadItem[] = result.data.turns.map((turn: ChatTurn) => ({ type: "turn", turn }));
+      const reveals = planReplyReveals(result.data.turns);
+      const turns: ThreadItem[] = result.data.turns.map((turn: ChatTurn, index) => ({
+        type: "turn",
+        turn,
+        reveal: reveals[index],
+      }));
       setItems((current) => [...current, ...note, ...turns]);
       return;
     }
@@ -96,6 +103,12 @@ export function useChatSession(online: boolean) {
     void deliver(message);
   }
 
+  function markRevealed(turnId: string) {
+    setItems((current) =>
+      current.map((item) => (item.type === "turn" && item.turn.id === turnId ? { ...item, reveal: undefined } : item)),
+    );
+  }
+
   function changeDraft(value: string) {
     setDraft(value);
     setComposerError(undefined);
@@ -112,5 +125,6 @@ export function useChatSession(online: boolean) {
     submitDraft,
     retry,
     changeDraft,
+    markRevealed,
   };
 }
