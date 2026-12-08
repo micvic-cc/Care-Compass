@@ -20,17 +20,17 @@ type StreetParkingPanelProps = {
 function kindBadgeLabel(kind: ParkingSpotKind): string {
   switch (kind) {
     case "sheltered_curb":
-      return "Sheltered Bus Curb";
+      return "Sheltered Curb";
     case "ada_transit_plaza":
-      return "ADA Transit Plaza";
+      return "ADA Plaza";
     case "transit_entrance":
-      return "Station Street Curb";
+      return "Station Curb";
     case "partner_facility":
-      return "Partner Clinic Frontage";
+      return "Partner Lot";
     case "custom_curb":
-      return "Custom Operator Pin";
+      return "Custom Pin";
     default:
-      return "Transit Corridor Curb";
+      return "Transit Curb";
   }
 }
 
@@ -47,11 +47,12 @@ export function StreetParkingPanel({
 }: StreetParkingPanelProps) {
   const [copied, setCopied] = useState(false);
   const hood = tract?.neighborhood || tract?.tract_name || `Tract ${streetFocus.geoid}`;
+  const topCandidates = streetFocus.candidates.slice(0, 4);
 
   async function copyDispatch() {
     if (!activeSpot) return;
     const text = [
-      `Day ${streetFocus.day} Mobile Clinic Parking — ${hood}`,
+      `Saturday ${streetFocus.day} Mobile Clinic Parking — ${hood}`,
       `Curb / Address: ${activeSpot.label} (${activeSpot.streetAddress})`,
       `Bay / Clearance: ${activeSpot.cornerOrBay}`,
       `GPS: ${activeSpot.latitude.toFixed(6)}, ${activeSpot.longitude.toFixed(6)}`,
@@ -68,12 +69,12 @@ export function StreetParkingPanel({
 
   return (
     <section className={styles.streetPanel} aria-label={`Day ${streetFocus.day} street-level parking selector`}>
-      <header className={styles.streetPanelHeader}>
-        <div>
-          <span className={styles.microLabel}>
-            Day {streetFocus.day} Street-Level Curb Decision · Tract {streetFocus.geoid}
-          </span>
-          <h3 className={styles.inspectorTitle}>{hood} — Exact Van Parking</h3>
+      <header className={styles.streetPanelTopRow}>
+        <div style={{ minWidth: 0 }}>
+          <span className={styles.microLabel}>Sat {streetFocus.day} Van Curb</span>
+          <h3 className={styles.inspectorTitle} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {hood}
+          </h3>
         </div>
         <div className={styles.streetHeaderBtns}>
           <button
@@ -82,10 +83,10 @@ export function StreetParkingPanel({
             aria-pressed={aerialView}
             onClick={onToggleAerial}
           >
-            {aerialView ? "✓ Aerial View" : "Aerial View"}
+            {aerialView ? "✓ Aerial" : "Aerial"}
           </button>
           <button type="button" className={styles.smallBtn} onClick={onClose}>
-            ← County Map
+            ← Overview
           </button>
         </div>
       </header>
@@ -94,26 +95,18 @@ export function StreetParkingPanel({
       {activeSpot ? (
         <div className={styles.activeCurbCard}>
           <div className={styles.stopBadgeRow} style={{ justifyContent: "space-between" }}>
-            <span className={styles.satBadge}>Selected Van Curb · Day {streetFocus.day}</span>
+            <span className={styles.satBadge}>Selected Curb</span>
             <span className={styles.resBadge}>{kindBadgeLabel(activeSpot.kind)}</span>
           </div>
           <strong className={styles.curbHeadline}>{activeSpot.label}</strong>
           <span className={styles.curbSub}>{activeSpot.cornerOrBay}</span>
-          <div className={styles.curbSpecs}>
-            <span>
-              <strong>Van spec:</strong> {activeSpot.vanClearanceNote}
-            </span>
-            <span>
-              <strong>Permit:</strong> {activeSpot.permitNote}
-            </span>
-            <span>
-              <strong>GPS:</strong> {activeSpot.latitude.toFixed(5)}, {activeSpot.longitude.toFixed(5)} ·{" "}
-              {activeSpot.adaAccessible ? "Level ADA sidewalk boarding" : "Verify curb ramp"}
-            </span>
-          </div>
+          <span className={styles.curbCandMeta}>
+            {activeSpot.adaAccessible ? "Level ADA boarding" : "Verify curb ramp"} ·{" "}
+            {activeSpot.latitude.toFixed(5)}, {activeSpot.longitude.toFixed(5)}
+          </span>
           <div className={styles.curbActionRow}>
             <button type="button" className={styles.smallBtn} onClick={() => void copyDispatch()}>
-              {copied ? "Copied Dispatch!" : "Copy Driver Brief"}
+              {copied ? "Copied!" : "Copy Brief"}
             </button>
             <a
               className={styles.smallBtn}
@@ -122,7 +115,7 @@ export function StreetParkingPanel({
               rel="noreferrer"
               style={{ textDecoration: "none" }}
             >
-              Google Maps ↗
+              Maps ↗
             </a>
             <button
               type="button"
@@ -130,53 +123,49 @@ export function StreetParkingPanel({
               aria-pressed={droppingCustomPin}
               onClick={onToggleDropPin}
             >
-              {droppingCustomPin ? "Click map curb now… (Cancel)" : "Pin Custom Curb"}
+              {droppingCustomPin ? "Cancel Pin" : "Pin Curb"}
             </button>
           </div>
         </div>
       ) : (
         <div className={styles.emptyState}>
-          {streetFocus.loading
-            ? "Loading nearby sheltered curbs, transit plazas, and US Census local streets…"
-            : "Select a candidate curb below or pin a custom street corner on the map."}
+          {streetFocus.loading ? "Finding sheltered curbs & transit plazas…" : "Choose a curb option below."}
         </div>
       )}
 
-      {/* Ranked Curb & Plaza Candidates (`P1`..`P8`) */}
-      <div className={styles.curbCandidateSection}>
-        <span className={styles.microLabel}>
-          {streetFocus.loading
-            ? "Scanning curb candidates…"
-            : `Nearby Curb & Plaza Options (${streetFocus.candidates.length}) — Tap P1–P${streetFocus.candidates.length} on map or below`}
-        </span>
-        <ol className={styles.curbCandidateList}>
-          {streetFocus.candidates.map((cand, idx) => {
-            const isSelected = activeSpot?.id === cand.id;
-            return (
-              <li key={cand.id}>
-                <button
-                  type="button"
-                  className={`${styles.curbCandidateBtn} ${
-                    isSelected ? styles.curbCandidateBtnActive : ""
-                  }`}
-                  onClick={() => onSelectSpot(cand)}
-                >
-                  <span className={styles.pBadge}>P{idx + 1}</span>
-                  <span className={styles.curbCandBody}>
-                    <span className={styles.curbCandTitle}>{cand.label}</span>
-                    <span className={styles.curbCandMeta}>
-                      {kindBadgeLabel(cand.kind)}
-                      {cand.distanceMeters !== null ? ` · ${cand.distanceMeters} m from tract center` : ""}
-                      {cand.adaAccessible ? " · ADA level" : ""}
+      {/* Top 4 Nearby Curb & Plaza Candidates (`P1`..`P4`) */}
+      {topCandidates.length > 0 && (
+        <div className={styles.curbCandidateSection}>
+          <span className={styles.microLabel}>Alternate Curbs (P1–P{topCandidates.length})</span>
+          <ol className={styles.curbCandidateList}>
+            {topCandidates.map((cand, idx) => {
+              const isSelected = activeSpot?.id === cand.id;
+              return (
+                <li key={cand.id}>
+                  <button
+                    type="button"
+                    className={`${styles.curbCandidateBtn} ${
+                      isSelected ? styles.curbCandidateBtnActive : ""
+                    }`}
+                    onClick={() => onSelectSpot(cand)}
+                  >
+                    <span className={styles.pBadge}>P{idx + 1}</span>
+                    <span className={styles.curbCandBody}>
+                      <span className={styles.curbCandTitle}>{cand.label}</span>
+                      <span className={styles.curbCandMeta}>
+                        {kindBadgeLabel(cand.kind)}
+                        {cand.distanceMeters !== null ? ` · ${cand.distanceMeters} m` : ""}
+                        {cand.adaAccessible ? " · ADA" : ""}
+                      </span>
                     </span>
-                  </span>
-                  {isSelected && <span className={styles.curbSelectedCheck}>✓</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+                    {isSelected && <span className={styles.curbSelectedCheck}>✓</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
     </section>
   );
 }

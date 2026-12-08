@@ -177,17 +177,17 @@ export function LeafletMap({
         if (inStreetMode) {
           return {
             fillColor: colorForMetric(metric, val),
-            fillOpacity: props.geo_id === streetGeoid ? 0.14 : 0.08,
-            color: props.geo_id === streetGeoid ? "#f5c400" : "#64748b",
-            weight: props.geo_id === streetGeoid ? 3 : 0.8,
+            fillOpacity: props.geo_id === streetGeoid ? 0.08 : 0.02,
+            color: props.geo_id === streetGeoid ? "#f5c400" : "rgba(148, 163, 184, 0.35)",
+            weight: props.geo_id === streetGeoid ? 2.2 : 0.6,
             dashArray: props.geo_id === streetGeoid ? "6 4" : undefined,
           };
         }
         return {
           fillColor: colorForMetric(metric, val),
-          fillOpacity: isSelected ? 0.85 : isPlanned ? 0.78 : 0.62,
-          color: isSelected ? "#15171c" : isPlanned ? "#15171c" : "#475569",
-          weight: isSelected ? 3 : isPlanned ? 2.2 : 0.75,
+          fillOpacity: isSelected ? 0.82 : isPlanned ? 0.76 : 0.56,
+          color: isSelected ? "#15171c" : isPlanned ? "#15171c" : "rgba(71, 85, 105, 0.55)",
+          weight: isSelected ? 2.6 : isPlanned ? 2 : 0.55,
         };
       },
       onEachFeature: (feature, featureLayer) => {
@@ -227,7 +227,7 @@ export function LeafletMap({
       subwaysLayerRef.current.remove();
       subwaysLayerRef.current = null;
     }
-    if (!data || !showSubways || data.subwayStations.length === 0) {
+    if (!data || !showSubways || Boolean(streetFocus) || data.subwayStations.length === 0) {
       return;
     }
 
@@ -235,11 +235,11 @@ export function LeafletMap({
     for (const st of data.subwayStations) {
       const isAda = st.ada === 1;
       const marker = L.circleMarker([st.latitude, st.longitude], {
-        radius: isAda ? 6.5 : 4.5,
-        fillColor: isAda ? "#15803d" : "#475569",
+        radius: isAda ? 5 : 3.5,
+        fillColor: isAda ? "#15803d" : "#64748b",
         color: "#ffffff",
-        weight: isAda ? 2 : 1.2,
-        fillOpacity: isAda ? 0.95 : 0.8,
+        weight: 1.2,
+        fillOpacity: isAda ? 0.9 : 0.72,
       });
       marker.bindPopup(
         `<div style="font-size:12px;line-height:1.4">` +
@@ -254,7 +254,7 @@ export function LeafletMap({
     }
     group.addTo(map);
     subwaysLayerRef.current = group;
-  }, [data, showSubways]);
+  }, [data, showSubways, streetFocus]);
 
   // 4. Render Federal Care Sites
   useEffect(() => {
@@ -265,7 +265,7 @@ export function LeafletMap({
       clinicsLayerRef.current.remove();
       clinicsLayerRef.current = null;
     }
-    if (!data || !showClinics || data.careSites.length === 0) {
+    if (!data || !showClinics || Boolean(streetFocus) || data.careSites.length === 0) {
       return;
     }
 
@@ -273,13 +273,13 @@ export function LeafletMap({
     for (const site of data.careSites) {
       const isHospital = site.site_kind.toLowerCase().includes("hospital");
       const hrs = site.hours_per_week;
-      const radius = isHospital ? 6 : hrs ? Math.max(4.5, Math.min(8.5, 3.5 + hrs / 14)) : 4.5;
+      const radius = isHospital ? 4.5 : 3.8;
       const marker = L.circleMarker([site.latitude, site.longitude], {
         radius,
         fillColor: isHospital ? "#94a3b8" : "#0284c7",
-        color: "#15171c",
-        weight: 1.2,
-        fillOpacity: isHospital ? 0.7 : 0.88,
+        color: "#ffffff",
+        weight: 1,
+        fillOpacity: isHospital ? 0.65 : 0.82,
       });
       const hrsLabel =
         hrs !== null
@@ -299,7 +299,7 @@ export function LeafletMap({
     }
     group.addTo(map);
     clinicsLayerRef.current = group;
-  }, [data, showClinics]);
+  }, [data, showClinics, streetFocus]);
 
   // 5. Render the 4 Saturday Van Stop numbered pins (positioned at exact street parking coordinates when chosen!)
   useEffect(() => {
@@ -396,9 +396,9 @@ export function LeafletMap({
             const cls = feature?.properties?.roadClass;
             const isMajor = cls === "primary" || cls === "secondary";
             return {
-              color: aerialView ? "#fde047" : "#1e293b",
-              weight: isMajor ? 3.5 : 2,
-              opacity: aerialView ? 0.75 : 0.55,
+              color: aerialView ? "rgba(255, 255, 255, 0.28)" : "rgba(30, 41, 59, 0.24)",
+              weight: isMajor ? 2 : 1.2,
+              opacity: 1,
             };
           },
           onEachFeature: (feature, roadLayer) => {
@@ -418,26 +418,25 @@ export function LeafletMap({
     const activeStop = plan?.stops.find((s) => s.saturday === streetFocus.day);
     const activeSpotId = activeStop?.parking?.id ?? null;
 
-    streetFocus.candidates.forEach((cand, idx) => {
-      const isActive = cand.id === activeSpotId;
-      const bg = isActive ? "#15171c" : cand.kind === "partner_facility" ? "#0284c7" : "#15803d";
+    streetFocus.candidates.slice(0, 4).forEach((cand, idx) => {
+      if (cand.id === activeSpotId) return; // VAN · D# badge already marks the active spot
+      const bg = cand.kind === "partner_facility" ? "#0284c7" : "#15803d";
       const fg = "#ffffff";
-      const border = isActive ? "2.5px solid #f5c400" : "2px solid #ffffff";
       const icon = L.divIcon({
         className: "",
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
         html:
-          `<div style="width:28px;height:28px;border-radius:8px;background:${bg};color:${fg};` +
-          `border:${border};box-shadow:0 2px 6px rgba(0,0,0,0.4);` +
-          `display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;cursor:pointer;">` +
+          `<div style="width:24px;height:24px;border-radius:999px;background:${bg};color:${fg};` +
+          `border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.38);` +
+          `display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;cursor:pointer;">` +
           `P${idx + 1}</div>`,
       });
       const m = L.marker([cand.latitude, cand.longitude], { icon, zIndexOffset: 1500 });
       m.bindTooltip(
-        `<strong>P${idx + 1} · ${escapeHtml(cand.label)}</strong><br/>` +
+        `<strong>Option P${idx + 1} · ${escapeHtml(cand.label)}</strong><br/>` +
           `<span>${escapeHtml(cand.cornerOrBay)}</span>`,
-        { direction: "top", offset: [0, -12] },
+        { direction: "top", offset: [0, -10] },
       );
       m.on("click", () => {
         onSelectParkingRef.current(streetFocus.day, cand);

@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
-import { Bear } from "@/components/bear/bear";
-import type { ChoroplethMetric, StageState, TractProperties } from "@/lib/map-types";
+import type { ChoroplethMetric, TractProperties } from "@/lib/map-types";
 import { getVanKitSpecs } from "@/lib/van-toolkits";
 import { AgentDrawer, type DrawerTab } from "./agent-drawer";
 import { CockpitScheduleDock } from "./cockpit-schedule-dock";
@@ -42,71 +41,76 @@ type MapWorkspaceProps = {
 
 export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspaceProps) {
   const isDesktop = useIsDesktop();
-  const [drawerOverride, setDrawerOverride] = useState<boolean | null>(null);
-  const [legendOverride, setLegendOverride] = useState<boolean | null>(null);
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>("plan");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>("workflow");
   const [pickingDay, setPickingDay] = useState<number | null>(null);
-
-  const drawerOpen = drawerOverride ?? isDesktop;
-  const legendOpen = legendOverride ?? false;
-
-  function setDrawerOpen(next: boolean) {
-    setDrawerOverride(next);
-  }
 
   const defaultPlanPrompt = ws.missionPrompt;
   const activeKitSpecs = getVanKitSpecs(ws.selectedKits);
   const kitTagsText = activeKitSpecs.map((k) => k.shortTag).join(" · ");
 
-  function walkStepClass(state: StageState): string {
-    if (state === "running") return styles.walkStepRunning;
-    if (state === "done") return styles.walkStepDone;
-    if (state === "revise") return styles.walkStepRevise;
-    return "";
+  const activeLayerCount =
+    (ws.aerialView ? 1 : 0) +
+    (ws.showSubways && ws.county === "bronx" ? 1 : 0) +
+    (ws.showClinics ? 1 : 0);
+
+  function openAgentsDrawer(initialTab?: DrawerTab) {
+    setLayersOpen(false);
+    setPickingDay(null);
+    ws.setSelectedTract(null);
+    if (ws.streetFocus) {
+      ws.closeStreetDrilldown();
+    }
+    if (initialTab) {
+      setDrawerTab(initialTab);
+    }
+    setDrawerOpen(true);
   }
 
   function handleSendPrompt(message: string) {
     setPickingDay(null);
+    setLayersOpen(false);
     setDrawerOpen(true);
-    void ws.sendPrompt(message, () => setDrawerTab("plan"));
+    void ws.sendPrompt(message, () => setDrawerTab("workflow"));
   }
 
   function handleAutoPlan() {
     setPickingDay(null);
-    if (isDesktop) {
-      setDrawerOpen(true);
-      setDrawerTab("plan");
+    setLayersOpen(false);
+    ws.setSelectedTract(null);
+    if (ws.streetFocus) {
+      ws.closeStreetDrilldown();
     }
-    void ws.sendPrompt(defaultPlanPrompt, () => setDrawerTab("plan"));
+    void ws.sendPrompt(defaultPlanPrompt);
   }
 
   function handleViewStopInPlan() {
-    setDrawerOpen(true);
-    setDrawerTab("plan");
+    ws.setSelectedTract(null);
+    openAgentsDrawer("plan");
   }
 
   function handleDrillStreet(day: number, geoid: string) {
     setPickingDay(null);
-    if (!isDesktop) {
-      setDrawerOpen(false);
-    }
+    setLayersOpen(false);
+    setDrawerOpen(false);
     void ws.openStreetDrilldown(day, geoid);
   }
+
   function handleFocusStop(geoid: string) {
     setPickingDay(null);
+    setLayersOpen(false);
+    setDrawerOpen(false);
     ws.focusStop(geoid);
-    if (!isDesktop) {
-      setDrawerOpen(false);
-    }
   }
 
   function handleSelectTract(props: TractProperties) {
+    setLayersOpen(false);
     if (pickingDay !== null) {
       const assignedDay = pickingDay;
       const existingDays = new Set((ws.plan?.stops ?? []).map((s) => s.saturday));
       const wasEmpty = !existingDays.has(assignedDay);
       ws.assignTractToDay(assignedDay, props);
-      ws.setSelectedTract(props);
 
       if (wasEmpty) {
         existingDays.add(assignedDay);
@@ -118,36 +122,26 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
       return;
     }
 
+    setDrawerOpen(false);
     ws.setSelectedTract(props);
-    if (!isDesktop) {
-      setDrawerOpen(false);
-    }
   }
 
   function handleReplanAroundTract(tract: TractProperties) {
     const label = tract.neighborhood || tract.tract_name || `tract ${tract.geo_id}`;
     const prompt = `Plan 4 Saturday mobile clinic stops in ${ws.countyLabel} and evaluate whether census tract ${tract.geo_id} (${label}) belongs in the schedule.`;
     setPickingDay(null);
-    setDrawerOpen(true);
-    setDrawerTab("chat");
-    void ws.sendPrompt(prompt, () => setDrawerTab("plan"));
+    ws.setSelectedTract(null);
+    openAgentsDrawer("chat");
+    void ws.sendPrompt(prompt);
   }
 
   function handleReset() {
     setPickingDay(null);
     ws.reset();
-    setDrawerTab("plan");
+    setDrawerTab("workflow");
   }
 
   const activeMetricSpec = METRIC_SPECS[ws.metric];
-  const showLegendCard = legendOpen && !ws.selectedTract;
-  const showWalkthroughCard =
-    ws.walkthroughBannerOpen &&
-    !ws.streetFocus &&
-    !ws.selectedTract &&
-    pickingDay === null &&
-    ws.droppingCustomPinDay === null &&
-    (isDesktop || !drawerOpen);
 
   return (
     <div className={styles.workspace}>
@@ -174,208 +168,163 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
         }}
       />
 
-      {/* Top Floating Controls */}
+      {/* Single-Row Compact Top Bar */}
       <div className={`${styles.topControls} ${drawerOpen ? styles.topControlsWithDrawer : ""}`}>
         <div className={styles.controlGroup}>
-          <div className={styles.primaryControlRow}>
-            <div className={styles.countySwitch} role="group" aria-label="Select county">
-              <button
-                type="button"
-                className={`${styles.countyBtn} ${ws.county === "bronx" ? styles.countyBtnActive : ""}`}
-                onClick={() => {
-                  setPickingDay(null);
-                  ws.switchCounty("bronx");
-                }}
-              >
-                <span className={styles.fullLabel}>The Bronx, NY</span>
-                <span className={styles.shortLabel}>Bronx</span>
-              </button>
-              <button
-                type="button"
-                className={`${styles.countyBtn} ${ws.county === "fulton" ? styles.countyBtnActive : ""}`}
-                onClick={() => {
-                  setPickingDay(null);
-                  ws.switchCounty("fulton");
-                }}
-              >
-                <span className={styles.fullLabel}>Fulton, GA</span>
-                <span className={styles.shortLabel}>Fulton</span>
-              </button>
-            </div>
-
-            <select
-              className={styles.metricSelect}
-              aria-label="Choropleth metric"
-              value={ws.metric}
-              onChange={(e) => ws.setMetric(e.target.value as ChoroplethMetric)}
-            >
-              {METRIC_ORDER.map((key) => {
-                const spec = METRIC_SPECS[key];
-                const disabled = Boolean(spec.bronxOnly && ws.county !== "bronx");
-                return (
-                  <option key={key} value={key} disabled={disabled}>
-                    {spec.label}
-                    {disabled ? " (Bronx only)" : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className={styles.layerChipStrip}>
+          <div className={styles.countySwitch} role="group" aria-label="Select county">
             <button
               type="button"
-              className={styles.vanKitBtn}
-              onClick={() => ws.setMissionBriefingOpen(true)}
-              title={`Equipped van toolkits: ${kitTagsText}. Click to edit clinical loadout.`}
+              className={`${styles.countyBtn} ${ws.county === "bronx" ? styles.countyBtnActive : ""}`}
+              onClick={() => {
+                setPickingDay(null);
+                setLayersOpen(false);
+                ws.switchCounty("bronx");
+              }}
             >
-              Van Kit ({ws.selectedKits.length}) · Setup
+              <span className={styles.fullLabel}>Bronx, NY</span>
+              <span className={styles.shortLabel}>Bronx</span>
             </button>
-
             <button
               type="button"
-              className={`${styles.layerToggle} ${
-                ws.showSubways && ws.county === "bronx" ? styles.layerToggleActive : ""
-              }`}
-              disabled={ws.county !== "bronx"}
-              onClick={() => ws.setShowSubways((v) => !v)}
-              title="Toggle Bronx ADA vs. non-ADA subway stations"
+              className={`${styles.countyBtn} ${ws.county === "fulton" ? styles.countyBtnActive : ""}`}
+              onClick={() => {
+                setPickingDay(null);
+                setLayersOpen(false);
+                ws.switchCounty("fulton");
+              }}
             >
-              <span className={styles.dotSwatch} style={{ background: "#15803d" }} />
-              Subways (ADA)
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.layerToggle} ${ws.showClinics ? styles.layerToggleActive : ""}`}
-              onClick={() => ws.setShowClinics((v) => !v)}
-              title="Toggle federal FQHCs, HRSA Health Centers, and Hospitals"
-            >
-              <span className={styles.dotSwatch} style={{ background: "#0284c7" }} />
-              Care Sites
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.layerToggle} ${ws.aerialView ? styles.layerToggleActive : ""}`}
-              aria-pressed={ws.aerialView}
-              onClick={() => ws.setAerialView((v) => !v)}
-              title="Toggle USGS Public Domain high-resolution aerial curb orthoimagery"
-            >
-              Aerial Curb
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.layerToggle} ${legendOpen ? styles.layerToggleActive : ""}`}
-              aria-pressed={legendOpen}
-              onClick={() => setLegendOverride(!legendOpen)}
-            >
-              Legend
+              <span className={styles.fullLabel}>Fulton, GA</span>
+              <span className={styles.shortLabel}>Fulton</span>
             </button>
           </div>
+
+          <select
+            className={styles.metricSelect}
+            aria-label="Choropleth metric"
+            value={ws.metric}
+            onChange={(e) => ws.setMetric(e.target.value as ChoroplethMetric)}
+          >
+            {METRIC_ORDER.map((key) => {
+              const spec = METRIC_SPECS[key];
+              const disabled = Boolean(spec.bronxOnly && ws.county !== "bronx");
+              return (
+                <option key={key} value={key} disabled={disabled}>
+                  {spec.label}
+                  {disabled ? " (Bronx)" : ""}
+                </option>
+              );
+            })}
+          </select>
+
+          <div className={styles.layersMenuWrap}>
+            <button
+              type="button"
+              className={`${styles.layerToggle} ${layersOpen || activeLayerCount > 0 ? styles.layerToggleActive : ""}`}
+              aria-expanded={layersOpen}
+              onClick={() => setLayersOpen((v) => !v)}
+            >
+              Layers{activeLayerCount > 0 ? ` (${activeLayerCount})` : ""} ▾
+            </button>
+
+            {layersOpen && (
+              <div className={styles.layersPopover} role="dialog" aria-label="Map layers and legend">
+                <div className={styles.popoverSection}>
+                  <span className={styles.microLabel}>Map Overlays</span>
+                  <label className={styles.layerCheckRow}>
+                    <input
+                      type="checkbox"
+                      checked={ws.aerialView}
+                      onChange={(e) => ws.setAerialView(e.target.checked)}
+                    />
+                    <span>Aerial Street Imagery (USGS)</span>
+                  </label>
+                  <label className={`${styles.layerCheckRow} ${ws.county !== "bronx" ? styles.layerCheckDisabled : ""}`}>
+                    <input
+                      type="checkbox"
+                      disabled={ws.county !== "bronx"}
+                      checked={ws.showSubways && ws.county === "bronx"}
+                      onChange={(e) => ws.setShowSubways(e.target.checked)}
+                    />
+                    <span>Subway Stations (ADA vs. Stairs)</span>
+                  </label>
+                  <label className={styles.layerCheckRow}>
+                    <input
+                      type="checkbox"
+                      checked={ws.showClinics}
+                      onChange={(e) => ws.setShowClinics(e.target.checked)}
+                    />
+                    <span>Federal Care Sites &amp; Hospitals</span>
+                  </label>
+                </div>
+
+                <div className={styles.popoverDivider} />
+
+                <div className={styles.popoverSection}>
+                  <div className={styles.legendHeader}>
+                    <span className={styles.microLabel}>{activeMetricSpec.label}</span>
+                    <span className={styles.microLabel}>
+                      {ws.mapData?.tracts.features.length ?? 0} tracts
+                    </span>
+                  </div>
+                  <div className={styles.legendRamp}>
+                    {activeMetricSpec.colors.map((hex) => (
+                      <span key={hex} style={{ background: hex }} />
+                    ))}
+                  </div>
+                  <div className={styles.legendTicks}>
+                    <span>
+                      &lt;{activeMetricSpec.breaks[0]}
+                      {activeMetricSpec.unit}
+                    </span>
+                    <span>
+                      {activeMetricSpec.breaks[2]}
+                      {activeMetricSpec.unit}
+                    </span>
+                    <span>
+                      &ge;{activeMetricSpec.breaks[4]}
+                      {activeMetricSpec.unit}
+                    </span>
+                  </div>
+                  <p className={styles.legendNote}>Scale: {activeMetricSpec.scaleTag}</p>
+                  {activeMetricSpec.scaleWarning && (
+                    <div className={styles.trapBanner}>{activeMetricSpec.scaleWarning}</div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={styles.vanKitBtn}
+            onClick={() => ws.setMissionBriefingOpen(true)}
+            title={`Equipped van toolkits: ${kitTagsText}. Click to edit clinical loadout.`}
+          >
+            Van Kit ({ws.selectedKits.length})
+          </button>
         </div>
 
         {!drawerOpen && (
           <button
             type="button"
             className={`${styles.drawerToggleBtn} ${styles.desktopDrawerBtn}`}
-            onClick={() => setDrawerOpen(true)}
+            onClick={() => openAgentsDrawer("workflow")}
           >
-            Open Agents &amp; Audit
+            <span
+              className={`${styles.agentStatusDot} ${
+                ws.pending
+                  ? styles.agentStatusDotRunning
+                  : ws.source === "agent"
+                    ? styles.agentStatusDotLive
+                    : ""
+              }`}
+            />
+            {ws.pending
+              ? "Live ADK Working…"
+              : ws.source === "agent"
+                ? "Live ADK · Agent Trace"
+                : "Agents & Trace"}
           </button>
-        )}
-
-        {showWalkthroughCard && (
-          <section className={styles.walkthroughCard} role="status" aria-live="polite">
-            <div className={styles.walkthroughAvatar}>
-              <Bear animation={ws.pending ? "map" : "clipboard"} size={42} />
-            </div>
-            <div className={styles.walkthroughBody}>
-              <div className={styles.walkthroughTopRow}>
-                <span className={styles.walkthroughKicker}>
-                  Cubby Orchestrator · Van Loadout: {kitTagsText}
-                  {ws.customTools.trim() ? ` + ${ws.customTools.trim()}` : ""}
-                </span>
-                <button
-                  type="button"
-                  className={styles.walkthroughDismiss}
-                  aria-label="Dismiss orchestrator walkthrough"
-                  onClick={() => ws.setWalkthroughBannerOpen(false)}
-                >
-                  ×
-                </button>
-              </div>
-              <div className={styles.walkthroughSteps}>
-                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.planner)}`}>
-                  1. Siting Planner
-                </span>
-                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.auditor)}`}>
-                  2. Equity Auditor
-                </span>
-                <span className={`${styles.walkStepPill} ${walkStepClass(ws.stages.explainer)}`}>
-                  3. Flyers &amp; Curbs
-                </span>
-              </div>
-              <p className={styles.walkthroughText}>
-                {ws.pending ? (
-                  ws.stages.planner === "running" ? (
-                    <>
-                      <strong>Step 1 of 3:</strong> Matching your equipped clinical kits ({kitTagsText}) against{" "}
-                      {ws.countyLabel} health burden &amp; transit barriers…
-                    </>
-                  ) : ws.stages.auditor === "running" ? (
-                    <>
-                      <strong>Step 2 of 3:</strong> Isolated Equity Auditor is checking the 4 candidate stops
-                      against <code>a4i_audit.tract_demographics</code>…
-                    </>
-                  ) : (
-                    <>
-                      <strong>Step 3 of 3:</strong> Drafting EN/ES outreach flyers for your onboard equipment &amp;
-                      snapping street-level parking curbs…
-                    </>
-                  )
-                ) : ws.plan && ws.plan.stops.length > 0 ? (
-                  <>
-                    <strong>4-Saturday Schedule &amp; Street Curbs Ready:</strong> Click <strong>Curb</strong> on
-                    any Saturday card in the dock below to inspect aerial street parking, or open your full
-                    deployment schedule.
-                  </>
-                ) : (
-                  <>
-                    <strong>Ready to deploy:</strong> Click <strong>Auto-Plan</strong> below to trigger the 3
-                    agents for your equipped van.
-                  </>
-                )}
-              </p>
-              {!ws.pending && ws.plan && ws.plan.stops.length > 0 && (
-                <div className={styles.walkthroughActions}>
-                  <button
-                    type="button"
-                    className={styles.walkActionPrimary}
-                    onClick={() => {
-                      const s1 = ws.plan?.stops[0];
-                      if (s1) handleDrillStreet(s1.saturday, s1.tract_geoid);
-                    }}
-                  >
-                    Inspect Day 1 Street Curb →
-                  </button>
-                  {onOpenSchedule && (
-                    <button type="button" className={styles.walkActionSecondary} onClick={onOpenSchedule}>
-                      Full Schedule →
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={styles.walkActionSecondary}
-                    onClick={() => ws.setMissionBriefingOpen(true)}
-                  >
-                    Edit Van Kit
-                  </button>
-                </div>
-              )}
-            </div>
-          </section>
         )}
       </div>
 
@@ -386,8 +335,8 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           role="status"
         >
           <span>
-            <strong>Pinning exact van curb for Day {ws.droppingCustomPinDay}:</strong> Click any street corner,
-            shelter curb, or parking lot on the map to snap its cross-streets.
+            <strong>Pinning Day {ws.droppingCustomPinDay} van curb:</strong> Click any street corner or lot on
+            the map to snap its cross-streets.
           </span>
           <button
             type="button"
@@ -406,8 +355,8 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           role="status"
         >
           <span>
-            <strong>Picking Day {pickingDay} location:</strong> Tap any census tract on the map to assign it to
-            Saturday {pickingDay}.
+            <strong>Assigning Day {pickingDay}:</strong> Tap any census tract on the map for Saturday{" "}
+            {pickingDay}.
           </span>
           <button
             type="button"
@@ -421,18 +370,18 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
 
       {/* Live BigQuery load status */}
       {ws.mapLoading && (
-        <div className={styles.mapStatusPill}>Loading live BigQuery tracts for {ws.countyLabel}…</div>
+        <div className={styles.mapStatusPill}>Loading BigQuery tracts for {ws.countyLabel}…</div>
       )}
-      {!ws.mapLoading && ws.mapError && (
+      {!ws.mapLoading && (ws.mapError || ws.streamError) && (
         <div className={styles.mapStatusPill} style={{ borderColor: "#dc2626", color: "#991b1b" }}>
-          {ws.mapError}
+          {ws.streamError ?? ws.mapError}
         </div>
       )}
 
-      {/* Bottom-left Stack: Street-Level Parking Selector, Tract Inspector, or Collapsible Legend */}
-      {(ws.streetFocus || ws.selectedTract || showLegendCard) && (
+      {/* Left Focus Card Lane: At most ONE card (Street Curb Selector OR Tract Inspector), never overlapping top bar or bottom dock */}
+      {!drawerOpen && (ws.streetFocus || ws.selectedTract) && (
         <div className={styles.bottomLeft}>
-          {ws.streetFocus && (
+          {ws.streetFocus ? (
             <StreetParkingPanel
               streetFocus={ws.streetFocus}
               tract={ws.tractIndex.get(ws.streetFocus.geoid)}
@@ -450,63 +399,26 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
               onSelectSpot={(spot) => ws.selectParkingForDay(ws.streetFocus!.day, spot)}
               onClose={ws.closeStreetDrilldown}
             />
-          )}
-
-          {!ws.streetFocus && ws.selectedTract && (
-            <TractInspector
-              tract={ws.selectedTract}
-              plan={ws.plan}
-              audit={ws.audit}
-              tractIndex={ws.tractIndex}
-              pending={ws.pending}
-              onClose={() => ws.setSelectedTract(null)}
-              onAssignToDay={ws.assignTractToDay}
-              onDrillStreet={handleDrillStreet}
-              onViewInPlan={handleViewStopInPlan}
-              onReplanAroundTract={handleReplanAroundTract}
-            />
-          )}
-
-          {!ws.streetFocus && showLegendCard && (
-            <section className={styles.legendCard} aria-label="Map legend and spatial scale">
-              <div className={styles.legendHeader}>
-                <span className={styles.microLabel}>{activeMetricSpec.label}</span>
-                <span className={styles.microLabel}>
-                  {ws.mapData?.tracts.features.length ?? 0} tracts ·{" "}
-                  {ws.mapData?.source === "bigquery" ? "Live BQ" : "Offline"}
-                </span>
-              </div>
-              <div className={styles.legendRamp}>
-                {activeMetricSpec.colors.map((hex) => (
-                  <span key={hex} style={{ background: hex }} />
-                ))}
-              </div>
-              <div className={styles.legendTicks}>
-                <span>
-                  &lt;{activeMetricSpec.breaks[0]}
-                  {activeMetricSpec.unit}
-                </span>
-                <span>
-                  {activeMetricSpec.breaks[2]}
-                  {activeMetricSpec.unit}
-                </span>
-                <span>
-                  &ge;{activeMetricSpec.breaks[4]}
-                  {activeMetricSpec.unit}
-                </span>
-              </div>
-              <p className={styles.legendNote}>
-                <strong>Scale:</strong> {activeMetricSpec.scaleTag}
-              </p>
-              {activeMetricSpec.scaleWarning && (
-                <div className={styles.trapBanner}>{activeMetricSpec.scaleWarning}</div>
-              )}
-            </section>
+          ) : (
+            ws.selectedTract && (
+              <TractInspector
+                tract={ws.selectedTract}
+                plan={ws.plan}
+                audit={ws.audit}
+                tractIndex={ws.tractIndex}
+                pending={ws.pending}
+                onClose={() => ws.setSelectedTract(null)}
+                onAssignToDay={ws.assignTractToDay}
+                onDrillStreet={handleDrillStreet}
+                onViewInPlan={handleViewStopInPlan}
+                onReplanAroundTract={handleReplanAroundTract}
+              />
+            )
           )}
         </div>
       )}
 
-      {/* Persistent 4-Day Schedule Cockpit Dock (hidden on mobile only while TractInspector or StreetParkingPanel is open) */}
+      {/* Persistent 4-Day Schedule Cockpit Dock */}
       {(isDesktop || (!ws.selectedTract && !ws.streetFocus)) && (
         <CockpitScheduleDock
           countyName={ws.countyLabel}
@@ -515,25 +427,28 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           auditStale={ws.auditStale}
           auditingCustom={ws.auditingCustom}
           pending={ws.pending}
+          source={ws.source}
+          stages={ws.stages}
           tractIndex={ws.tractIndex}
           selectedTractId={ws.selectedTract?.geo_id ?? null}
+          focusedStreetDay={ws.streetFocus?.day ?? null}
           pickingDay={pickingDay}
           drawerOpen={drawerOpen}
           onSelectPickingDay={(day) => {
             setPickingDay(day);
+            setLayersOpen(false);
             if (day !== null) {
               ws.setSelectedTract(null);
               ws.closeStreetDrilldown();
-              if (!isDesktop) setDrawerOpen(false);
+              setDrawerOpen(false);
             }
           }}
           onFocusStop={handleFocusStop}
           onDrillStreet={handleDrillStreet}
-          onSwapDays={ws.swapStopDays}
           onClearDay={ws.removeStopForDay}
           onAutoPlan={handleAutoPlan}
           onReAudit={() => void ws.reAuditCustomStops()}
-          onOpenDrawer={() => setDrawerOpen(true)}
+          onOpenDrawer={() => openAgentsDrawer("workflow")}
           onOpenFullSchedule={onOpenSchedule}
           onOpenAuditScreen={onOpenAudit}
         />
@@ -548,7 +463,7 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
         />
       )}
 
-      {/* Collapsible Floating 3-Agent Drawer (Right panel on desktop, Bottom sheet on mobile) */}
+      {/* On-Demand 3-Agent Drawer (Closed by default so the map stays clean) */}
       {drawerOpen && (
         <AgentDrawer
           county={ws.county}

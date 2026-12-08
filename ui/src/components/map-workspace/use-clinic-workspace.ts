@@ -41,9 +41,9 @@ const IDLE_STAGES: PipelineStages = {
 
 export function useClinicWorkspace() {
   const [county, setCounty] = useState<CountyKey>("bronx");
-  const [metric, setMetric] = useState<ChoroplethMetric>("pct_high_bp");
-  const [showSubways, setShowSubways] = useState(true);
-  const [showClinics, setShowClinics] = useState(true);
+  const [metric, setMetric] = useState<ChoroplethMetric>("pct_uninsured");
+  const [showSubways, setShowSubways] = useState(false);
+  const [showClinics, setShowClinics] = useState(false);
   const [aerialView, setAerialView] = useState(false);
 
   const [selectedKits, setSelectedKits] = useState<VanKitId[]>(DEFAULT_VAN_KITS);
@@ -183,7 +183,20 @@ export function useClinicWorkspace() {
           } else if (ev.type === "turn") {
             setTurns((prev) => [...prev, ev.turn]);
           } else if (ev.type === "plan") {
-            setPlan(ev.plan);
+            setPlan((prev) => {
+              const prevParkingByTract = new Map(
+                (prev?.stops ?? [])
+                  .filter((s): s is PlanStop & { parking: ParkingSpot } => Boolean(s.parking))
+                  .map((s) => [s.tract_geoid, s.parking]),
+              );
+              return {
+                ...ev.plan,
+                stops: ev.plan.stops.map((s) => {
+                  const existingSpot = s.parking ?? prevParkingByTract.get(s.tract_geoid);
+                  return existingSpot ? { ...s, parking: existingSpot } : s;
+                }),
+              };
+            });
             setAuditStale(false);
             onPlanOrAudit?.();
           } else if (ev.type === "ranked_locations") {
