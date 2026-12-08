@@ -27,10 +27,16 @@ _PLACEHOLDER = re.compile(r"\[[^\]\n]*\]")
 _TRACT_ID = re.compile(r"\d{11}")
 
 # The fractions a flyer may use for a rate. Chosen by code so a model does no arithmetic.
-_FRACTIONS = (
-    [(1, k) for k in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20)]
-    + [(2, 3), (3, 4), (2, 5), (3, 5), (4, 5), (3, 10), (7, 10), (9, 10)]
-)
+_FRACTIONS = [(1, k) for k in (2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20)] + [
+    (2, 3),
+    (3, 4),
+    (2, 5),
+    (3, 5),
+    (4, 5),
+    (3, 10),
+    (7, 10),
+    (9, 10),
+]
 
 
 def plain_rate(percent: float | None) -> dict | None:

@@ -222,6 +222,33 @@ def limits(context: dict, candidates: dict) -> list[str]:
         "line. Free clinics, county clinics and clinics just over the line are not in it, so "
         "every distance is an upper bound."
     )
+    line = context.get("county_line")
+    if line is None:
+        out.append(
+            "**How much the county line inflates distance was not measured** in this run: "
+            "the statewide site list was not loaded."
+        )
+    else:
+        ranked = {
+            s["geo_id"]
+            for c in candidates["candidates"]
+            for s in c["stops"] + c.get("alternates", [])
+        }
+        hit = len(ranked & set(line["tracts"]))
+        out.append(
+            f"**We measured what the county line does to distance.** Counting federal "
+            f"safety-net sites anywhere in the state, {len(line['tracts'])} of "
+            f"{acc['tracts']} tracts have one over the line that is more than "
+            f"{line['threshold_km']:g} km closer than the nearest inside the county "
+            f"(largest difference: {line['largest_km']:g} km). "
+            + (
+                f"{hit} of the {len(ranked)} locations ranked across this plan's rankings "
+                f"are among them: read their distance as too high."
+                if hit
+                else f"None of the {len(ranked)} locations ranked across this plan's "
+                f"rankings is among them, so the line does not move this plan."
+            )
+        )
     out.append(
         "**Illness, insurance and transportation figures are modeled estimates** (CDC "
         "PLACES), a prediction about people like the people who live in a tract, not a "

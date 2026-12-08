@@ -5,9 +5,9 @@ import pathlib
 import re
 import types
 
-from app.siting import nodes, report, scoring, verify
-
 from test_siting import _county
+
+from app.siting import nodes, report, scoring, verify
 
 TOOLBOX = pathlib.Path(nodes.__file__).resolve().parent.parent / "toolbox" / "tools.yaml"
 
@@ -150,3 +150,27 @@ def test_the_toolbox_holds_no_second_ranking_and_no_other_countys_facts():
         assert "COALESCE(b.pct_checkup, 75)" not in sql
         assert not re.search(r"'[^'\n]*\bBronx\b[^'\n]*'", sql), "a county's fact in fixed SQL"
         assert not re.search(r"ORDER BY \(\s*COALESCE", sql), "a ranking formula in a lookup"
+
+
+def _context(county_line):
+    return {
+        "air": {"min_mean_pm": 8.1, "max_mean_pm": 8.4, "tracts": 40},
+        "disease": None,
+        "disease_weeks": {"weeks": 201, "weeks_with_data": 0},
+        "care_sites": [{"site_kind": "FQHC", "n": 3}],
+        "shortage_areas": 0,
+        "access": {"tracts": 40, "gap_tracts": 5},
+        "county_line": county_line,
+    }
+
+
+def test_the_plan_counts_what_the_county_line_does_to_distance():
+    _, cands = _state()
+    stop = cands["candidates"][0]["stops"][0]["geo_id"]
+    far = {"threshold_km": 0.5, "tracts": ["13121999999", "13121999998"], "largest_km": 20.2}
+    text = " ".join(report.limits(_context(far), cands))
+    assert "2 of 40 tracts" in text and "20.2 km" in text
+    assert "so the line does not move this plan" in text
+    hit = " ".join(report.limits(_context({**far, "tracts": [stop]}), cands))
+    assert "are among them: read their distance as too high" in hit
+    assert "was not measured" in " ".join(report.limits(_context(None), cands))
