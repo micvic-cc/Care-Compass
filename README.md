@@ -1,4 +1,5 @@
 # Care Compass
+<img width="960" height="600" alt="care-compass-demo" src="https://github.com/user-attachments/assets/7d66e7be-76bb-49fb-8b78-7ce44d2d7bcd" />
 
 An agent assistant that guides mobile clinics with reliable plans.
 
