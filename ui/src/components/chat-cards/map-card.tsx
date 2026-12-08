@@ -24,7 +24,7 @@ const tracts = [
  */
 export function MapCard({ component }: { component: MapComponent }) {
   return (
-    <figure className={styles.card}>
+    <figure className={styles.card} aria-label={component.title}>
       <svg className={styles.mapArt} viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true" focusable="false">
         {tracts.map((tract) => (
           <path key={tract.path} d={tract.path} className={styles.tract} fillOpacity={tract.need} />
@@ -38,9 +38,7 @@ export function MapCard({ component }: { component: MapComponent }) {
           </g>
         ))}
       </svg>
-      <figcaption className={styles.caption}>
-        {component.title}. Darker tracts need the van more.
-      </figcaption>
+      <figcaption className={styles.caption}>Darker tracts need the van more.</figcaption>
       <ol className="visually-hidden">
         {component.stops.map((stop) => (
           <li key={stop.rank}>

@@ -1,5 +1,4 @@
-import { Bear } from "@/components/bear/bear";
-import { formatDay } from "@/components/chat-cards/schedule-card";
+import { BearAvatar } from "@/components/bear/bear";
 import { CloseIcon } from "@/components/icons/icons";
 import type { RankingComponent, ScheduleComponent } from "@/lib/chat-types";
 import styles from "./side-panel.module.css";
@@ -11,24 +10,42 @@ type SidePanelProps = {
   onClose: () => void;
 };
 
+const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "UTC" });
 const countFormat = new Intl.NumberFormat("en-US");
+
+function PlanRow({ small, large, title, detail }: { small?: string; large: string; title: string; detail: string }) {
+  return (
+    <li className={styles.planRow}>
+      <span className={styles.planKey}>
+        {small && <span className={styles.planKeySmall}>{small}</span>}
+        <span className={styles.planKeyLarge}>{large}</span>
+      </span>
+      <span className={styles.planText}>
+        <span className={styles.planTitle}>{title}</span>
+        <span className={styles.planDetail}>{detail}</span>
+      </span>
+    </li>
+  );
+}
 
 function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "schedule">) {
   if (schedule) {
     return (
       <ol className={styles.plan}>
-        {schedule.days.map((day) => (
-          <li key={`${day.date}-${day.label}`} className={styles.planRow}>
-            <span className={styles.planKey}>{formatDay(day.date)}</span>
-            <span className={styles.planText}>
-              <span>{day.label}</span>
-              <span className={styles.planDetail}>
-                {countFormat.format(day.reach)} {day.reachUnit}
-                {schedule.saved ? "" : ", not saved yet"}
-              </span>
-            </span>
-          </li>
-        ))}
+        {schedule.days.map((day) => {
+          const date = new Date(day.date);
+          const reach = `${countFormat.format(day.reach)} ${day.reachUnit}`;
+          return (
+            <PlanRow
+              key={`${day.date}-${day.label}`}
+              small={monthFormat.format(date)}
+              large={dayFormat.format(date)}
+              title={day.label}
+              detail={schedule.saved ? reach : `${reach}, not saved yet`}
+            />
+          );
+        })}
       </ol>
     );
   }
@@ -36,13 +53,7 @@ function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "sched
     return (
       <ol className={styles.plan}>
         {ranking.items.map((item, index) => (
-          <li key={item.id} className={styles.planRow}>
-            <span className={styles.planKey}>{index + 1}</span>
-            <span className={styles.planText}>
-              <span>{item.label}</span>
-              <span className={styles.planDetail}>{item.detail}</span>
-            </span>
-          </li>
+          <PlanRow key={item.id} large={String(index + 1)} title={item.label} detail={item.detail} />
         ))}
       </ol>
     );
@@ -61,14 +72,13 @@ export function SidePanel({ ranking, schedule, pending, onClose }: SidePanelProp
         <CloseIcon size={20} />
       </button>
       <div className={styles.profile}>
-        <Bear animation={pending ? "map" : "idle"} size={120} />
+        <BearAvatar size={120} />
         <p className={styles.name}>Nurse Bear</p>
         <p className={styles.status}>
           <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />
-          {pending ? "Helpers working" : "Ready"}
+          {pending ? "3 helpers working" : "Ready"}
         </p>
       </div>
-      <h2 className={styles.heading}>{schedule ? "Schedule" : "Current plan"}</h2>
       <PlanList ranking={ranking} schedule={schedule} />
     </aside>
   );

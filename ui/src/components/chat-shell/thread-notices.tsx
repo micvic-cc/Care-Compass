@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bear } from "@/components/bear/bear";
+import { Bear, BearAvatar } from "@/components/bear/bear";
 import styles from "./thread.module.css";
 import type { RetryableErrorCode } from "./thread-items";
 
@@ -9,11 +9,11 @@ export const slowReplyAfterMs = 20_000;
 export const sessionNoteText = "Started a new session. Earlier messages are not in this session.";
 export const slowReplyText = "This is taking longer than usual.";
 
-const errorCopy: Record<RetryableErrorCode, { text: string; stillBear: boolean }> = {
-  agent_unreachable: { text: "The agents did not answer. Your message is safe.", stillBear: true },
-  agent_error: { text: "The agents did not answer. Your message is safe.", stillBear: true },
-  timeout: { text: "The agents took too long.", stillBear: false },
-  empty_reply: { text: "The agents finished without a reply.", stillBear: false },
+const errorText: Record<RetryableErrorCode, string> = {
+  agent_unreachable: "The agents did not answer. Your message is safe.",
+  agent_error: "The agents did not answer. Your message is safe.",
+  timeout: "The agents took too long.",
+  empty_reply: "The agents finished without a reply.",
 };
 
 type ErrorNoticeProps = {
@@ -22,13 +22,18 @@ type ErrorNoticeProps = {
   disabled: boolean;
 };
 
+/**
+ * Shows a failed reply as a bear turn with one next step. The Paper mock
+ * shows the bear portrait here, not an animation, so the turn stays calm.
+ */
 export function ErrorNotice({ code, onRetry, disabled }: ErrorNoticeProps) {
-  const copy = errorCopy[code];
   return (
     <div className={styles.notice} role="alert">
-      <Bear animation="idle" size={64} still={copy.stillBear} />
+      <span className={styles.avatar}>
+        <BearAvatar size={36} />
+      </span>
       <div className={styles.noticeBody}>
-        <p>{copy.text}</p>
+        <p className={styles.noticeText}>{errorText[code]}</p>
         <button type="button" className={styles.retry} onClick={onRetry} disabled={disabled}>
           Retry
         </button>
@@ -60,7 +65,7 @@ export function PendingLine({ slowAfterMs = slowReplyAfterMs }: { slowAfterMs?: 
   return (
     <div className={styles.pending}>
       <Bear animation="map" size={64} />
-      <p className={styles.pendingText} role="status">
+      <p className={styles.noticeText} role="status">
         {slow ? slowReplyText : "The bears are working on it."}
       </p>
     </div>

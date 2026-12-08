@@ -36,12 +36,10 @@ function ThrowingCard(): ReactNode {
   return null;
 }
 
-function State({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function State({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={styles.state}>
-      <h2 className={styles.label}>
-        {id} · {title}
-      </h2>
+      <h2 className={styles.label}>{title}</h2>
       {children}
     </section>
   );
@@ -55,56 +53,59 @@ export function StatesReview() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <span className={styles.label}>Review</span>
         <h1 className={styles.title}>Chat cards and error states</h1>
+        <p className={styles.subtitle}>
+          Each failure keeps the user&apos;s message and gives one next step. Test any of them in mock mode by typing
+          #fail:&lt;code&gt; or #slow.
+        </p>
       </header>
 
       <div className={styles.grid}>
-        <State id="Card" title="Map">
+        <State title="Map card">
           <MapCard component={mapComponent} />
         </State>
-        <State id="Card" title="Ranking">
+        <State title="Ranking card">
           <RankingCard component={rankingComponent} onUseOrder={noop} />
         </State>
-        <State id="Card" title="Schedule, saved">
+        <State title="Schedule card">
           <ScheduleCard component={savedSchedule} onRetrySave={noop} />
         </State>
-        <State id="Empty" title="Panel closed">
+        <State title="Empty chat, panel closed">
           <EmptyThread panelOpen={false} />
         </State>
-        <State id="E1" title="Agent unreachable">
+        <State title="E1 agent did not answer">
           <ErrorNotice code="agent_unreachable" onRetry={noop} disabled={false} />
         </State>
-        <State id="E2" title="Slow reply">
+        <State title="E2 slow reply (after 20 s)">
           <PendingLine slowAfterMs={0} />
         </State>
-        <State id="E3" title="Timeout">
+        <State title="E3 timeout (90 s)">
           <ErrorNotice code="timeout" onRetry={noop} disabled={false} />
         </State>
-        <State id="E4" title="Offline">
+        <State title="E4 offline">
           <Composer draft="" online={false} pending={false} onChange={noop} onSubmit={noop} />
         </State>
-        <State id="E5" title="Bad component data">
+        <State title="E5 bad card data">
           <CardFallback />
         </State>
-        <State id="E5" title="Card that throws">
+        <State title="E5 card that throws">
           <CardBoundary>
             <ThrowingCard />
           </CardBoundary>
         </State>
-        <State id="E6" title="Session lost">
+        <State title="E6 session lost">
           <SessionNote />
         </State>
-        <State id="E7" title="Invalid typed order">
-          <Composer draft="1, 1, 2" error={invalidOrderText(4)} online pending={false} onChange={noop} onSubmit={noop} />
+        <State title="E7 invalid typed order">
+          <Composer draft="2, 2, 5" error={invalidOrderText(4)} online pending={false} onChange={noop} onSubmit={noop} />
         </State>
-        <State id="E8" title="Schedule not saved">
+        <State title="E8 schedule not saved">
           <ScheduleCard component={unsavedSchedule} onRetrySave={noop} />
         </State>
-        <State id="E9" title="Empty reply">
+        <State title="E9 empty reply">
           <ErrorNotice code="empty_reply" onRetry={noop} disabled={false} />
         </State>
-        <State id="E10" title="Bad request">
+        <State title="E10 bad request">
           <Composer draft="" error={emptyMessageText} online pending={false} onChange={noop} onSubmit={noop} />
         </State>
       </div>

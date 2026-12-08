@@ -1,4 +1,5 @@
 import { Bear, BearAvatar } from "@/components/bear/bear";
+import { CalendarIcon, PlusIcon } from "@/components/icons/icons";
 import type { ChatSource } from "@/lib/chat-types";
 import styles from "./shell.module.css";
 
@@ -6,6 +7,7 @@ type TopBarProps = {
   source?: ChatSource;
   sessionId?: string;
   onNewPlan: () => void;
+  onOpenSchedule: () => void;
 };
 
 function sourceLabel(source?: ChatSource, sessionId?: string): string {
@@ -18,19 +20,26 @@ function sourceLabel(source?: ChatSource, sessionId?: string): string {
   return "Clinic plan";
 }
 
-export function TopBar({ source, sessionId, onNewPlan }: TopBarProps) {
+/**
+ * The bar above the chat. Wide screens show the agent source and a "New
+ * plan" button. Phones show the bear in the middle, with round buttons
+ * for a new plan and for the schedule on each side.
+ */
+export function TopBar({ source, sessionId, onNewPlan, onOpenSchedule }: TopBarProps) {
   return (
     <header className={styles.topBar}>
-      <div className={styles.identity}>
-        <span className={styles.mobileOnly}>
-          <BearAvatar size={40} />
-        </span>
-        <div className={styles.identityText}>
-          <span className={`${styles.name} ${styles.mobileOnly}`}>Nurse Bear</span>
-          <span className={styles.label}>{sourceLabel(source, sessionId)}</span>
-        </div>
+      <span className={`${styles.label} ${styles.wideOnly}`}>{sourceLabel(source, sessionId)}</span>
+      <button type="button" className={`${styles.roundButton} ${styles.narrowOnly}`} aria-label="New plan" onClick={onNewPlan}>
+        <PlusIcon size={18} />
+      </button>
+      <div className={`${styles.bearChip} ${styles.narrowOnly}`}>
+        <BearAvatar size={56} />
+        <span className={styles.bearName}>Nurse Bear</span>
       </div>
-      <button type="button" className={styles.newPlan} onClick={onNewPlan}>
+      <button type="button" className={`${styles.roundButton} ${styles.narrowOnly}`} aria-label="Schedule" onClick={onOpenSchedule}>
+        <CalendarIcon size={18} />
+      </button>
+      <button type="button" className={`${styles.newPlan} ${styles.wideOnly}`} onClick={onNewPlan}>
         New plan
       </button>
     </header>

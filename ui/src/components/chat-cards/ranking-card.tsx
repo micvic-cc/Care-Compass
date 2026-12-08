@@ -117,7 +117,7 @@ export function RankingCard({ component, onUseOrder, disabled = false }: Ranking
         <button type="button" className={cardStyles.primaryPill} onClick={sendOrder} disabled={disabled}>
           Use this order
         </button>
-        <span className={cardStyles.hint}>Or type your own order in the chat</span>
+        <span className={cardStyles.hint}>or type your own order in the chat</span>
       </div>
     </section>
   );

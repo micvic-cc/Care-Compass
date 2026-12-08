@@ -1,10 +1,12 @@
 :root {
   --ink: #15171c;
   --ink-muted: rgb(21 23 28 / 0.68);
+  --ink-border: rgb(21 23 28 / 0.2);
   --ink-line: rgb(21 23 28 / 0.14);
   --ink-wash: rgb(21 23 28 / 0.06);
   --paper: #ffffff;
   --accent: #f5c400;
+  --step--2: clamp(0.69rem, 0.68rem + 0.05vw, 0.72rem);
   --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.84rem);
   --step-0: clamp(1rem, 0.95rem + 0.19vw, 1.125rem);
   --step-1: clamp(1.25rem, 1.19rem + 0.24vw, 1.41rem);

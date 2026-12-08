@@ -20,9 +20,8 @@
 
 .content {
   width: 100%;
-  max-width: 40rem;
   margin: 0 auto;
-  padding: 0.5rem 1rem 1rem;
+  padding: 12px 20px;
 }
 
 .contentFull {
@@ -34,47 +33,60 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.75rem 1rem;
-}
-
-.identity {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.identityText {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.name {
-  font-size: var(--step--1);
-  line-height: 1.25rem;
+  padding: 12px 20px 8px;
 }
 
 .label {
   font-size: var(--step--1);
-  line-height: 1rem;
+  line-height: 16px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);
 }
 
+.roundButton {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink-line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.bearChip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bearName {
+  font-size: var(--step--1);
+  line-height: 18px;
+}
+
 .newPlan {
   flex-shrink: 0;
-  padding: 0.5rem 1rem;
+  padding: 8px 16px;
   font: inherit;
   font-size: var(--step--1);
-  line-height: 1.25rem;
+  line-height: 20px;
   color: var(--ink);
   white-space: nowrap;
   background: transparent;
-  border: 1px solid var(--ink-line);
-  border-radius: 999px;
+  border: 1px solid var(--ink-border);
+  border-radius: 20px;
   cursor: pointer;
+}
+
+.wideOnly {
+  display: none;
 }
 
 .comingSoon {
@@ -106,15 +118,20 @@
   }
 
   .topBar {
-    padding: 1.5rem 3rem 0.75rem;
+    padding: 24px 48px 24px;
   }
 
   .content {
-    padding: 0.5rem 1.5rem 1rem;
+    max-width: calc(640px + 3rem);
+    padding: 0 1.5rem 24px;
   }
 
-  .mobileOnly {
+  .narrowOnly {
     display: none;
+  }
+
+  .wideOnly {
+    display: initial;
   }
 
   .desktopOnly {

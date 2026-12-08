@@ -6,7 +6,7 @@ import { Composer } from "@/components/chat-shell/composer";
 import { BottomNav, NavRail } from "@/components/chat-shell/nav";
 import styles from "@/components/chat-shell/shell.module.css";
 import { SidePanel } from "@/components/chat-shell/side-panel";
-import { tabs, type TabId } from "@/components/chat-shell/tabs";
+import { tabLabel, type TabId } from "@/components/chat-shell/tabs";
 import { Thread } from "@/components/chat-shell/thread";
 import { latestOfKind } from "@/components/chat-shell/thread-items";
 import { ComingSoon, TopBar } from "@/components/chat-shell/top-bar";
@@ -28,7 +28,6 @@ export function Chat() {
     onRetrySave: () => chat.send(saveAgainMessage),
     disabled: chat.pending || !online,
   };
-  const tabLabel = tabs.find(({ id }) => id === tab)?.label ?? "";
 
   return (
     <div className={styles.shell}>
@@ -36,7 +35,12 @@ export function Chat() {
         <NavRail tab={tab} onTab={setTab} panelOpen={panelOpen} onTogglePanel={() => setPanelOpen(!panelOpen)} />
       </span>
       <main className={styles.column}>
-        <TopBar source={chat.source} sessionId={chat.sessionId} onNewPlan={chat.startOver} />
+        <TopBar
+          source={chat.source}
+          sessionId={chat.sessionId}
+          onNewPlan={chat.startOver}
+          onOpenSchedule={() => setTab("schedule")}
+        />
         {tab === "chat" ? (
           <>
             <div className={styles.scroll}>
@@ -61,7 +65,7 @@ export function Chat() {
           </>
         ) : (
           <div className={styles.scroll}>
-            <ComingSoon label={tabLabel} />
+            <ComingSoon label={tabLabel(tab)} />
           </div>
         )}
       </main>

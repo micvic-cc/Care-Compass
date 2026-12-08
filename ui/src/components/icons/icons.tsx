@@ -113,3 +113,19 @@ export function GripIcon({ size = 16, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function PlusIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 5v14 M5 12h14" />
+    </Icon>
+  );
+}
+
+export function FlyerIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5" />
+    </Icon>
+  );
+}

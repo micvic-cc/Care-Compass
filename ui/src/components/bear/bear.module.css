@@ -25,10 +25,6 @@
   background-image: url("/bear/clipboard.webp");
 }
 
-.still .sprite {
-  animation: none;
-}
-
 .bob {
   animation: bob 2.4s ease-in-out infinite;
 }

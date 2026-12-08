@@ -10,7 +10,6 @@ export type BearAnimation = keyof typeof bearManifest;
 type BearProps = {
   animation: BearAnimation;
   size?: number;
-  still?: boolean;
   onFinish?: () => void;
   className?: string;
 };
@@ -59,10 +58,10 @@ function useIsOnScreen<T extends Element>() {
  * Show the nurse bear mascot as a CSS sprite animation. The idle and map
  * animations loop. The clipboard animation plays once, holds the last
  * frame and then calls onFinish. The animation pauses when the bear is
- * off screen. When the user asks for reduced motion, or when still is
- * set, the bear shows the first frame only.
+ * off screen. When the user asks for reduced motion, the bear shows the
+ * first frame only.
  */
-export function Bear({ animation, size = 160, still = false, onFinish, className }: BearProps) {
+export function Bear({ animation, size = 160, onFinish, className }: BearProps) {
   const { ref, isOnScreen } = useIsOnScreen<HTMLDivElement>();
   const onFinishRef = useRef(onFinish);
 
@@ -71,10 +70,10 @@ export function Bear({ animation, size = 160, still = false, onFinish, className
   }, [onFinish]);
 
   useEffect(() => {
-    if (animation === "clipboard" && (still || window.matchMedia(reducedMotionQuery).matches)) {
+    if (animation === "clipboard" && window.matchMedia(reducedMotionQuery).matches) {
       onFinishRef.current?.();
     }
-  }, [animation, still]);
+  }, [animation]);
 
   function handleAnimationEnd(event: AnimationEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) {
@@ -84,8 +83,7 @@ export function Bear({ animation, size = 160, still = false, onFinish, className
 
   const wrapperClassName = [
     styles.wrapper,
-    animation === "idle" && !still ? styles.bob : "",
-    still ? styles.still : "",
+    animation === "idle" ? styles.bob : "",
     isOnScreen ? "" : styles.paused,
     className ?? "",
   ]

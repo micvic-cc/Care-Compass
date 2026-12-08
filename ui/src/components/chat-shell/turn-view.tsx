@@ -21,11 +21,11 @@ export function TurnView({ turn, actions }: { turn: ChatTurn; actions: CardActio
   }
   return (
     <div className={styles.agentTurn}>
-      <span className={styles.speaker}>
-        <BearAvatar size={32} />
-        <span className={styles.label}>{turn.author}</span>
+      <span className={styles.avatar}>
+        <BearAvatar size={36} />
       </span>
       <div className={styles.agentBody}>
+        <span className={styles.label}>{turn.author}</span>
         {turn.toolCalls.map((call, index) => (
           <code key={index} className={styles.tool}>
             {formatToolCall(call)}
