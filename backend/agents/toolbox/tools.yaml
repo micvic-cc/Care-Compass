@@ -123,17 +123,19 @@ name: get_tract_burden_and_transit
 type: bigquery-sql
 source: lab-bigquery
 description: >
-  Returns ranked census tracts with CDC PLACES chronic disease burden,
+  A lookup, NOT a ranking: census tracts in tract-id order, with CDC PLACES chronic
+  disease burden,
   uninsured rates (18-64 and all-ages), SVI transport/mobility barriers,
-  Bronx transit and ADA subway accessibility gap, and designated HRSA HPSA
-  shortage scores. Contains NO race or ethnicity data.
+  the team's transit figures where the county has them (NULL where it does not), and
+  designated HRSA HPSA shortage scores. A NULL means not published, never zero.
+  Contains NO race or ethnicity data.
 parameters:
   - name: min_pop
     type: integer
-    description: Minimum tract population to include (recommended 500 to exclude industrial/unpopulated tracts).
+    description: Minimum tract population to include. Use 1000, the floor the ranking uses.
   - name: limit_rows
     type: integer
-    description: Maximum number of top candidate tracts to return (e.g. 20).
+    description: Maximum number of tracts to return (e.g. 20).
 statement: |
   WITH hpsa AS (
     SELECT
@@ -178,13 +180,10 @@ statement: |
   LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
   LEFT JOIN hpsa AS h USING (geo_id)
   WHERE b.total_pop >= @min_pop
-  ORDER BY (
-    COALESCE(b.pct_uninsured, 0) * 0.30
-    + COALESCE(b.pct_lack_transport, 0) * 0.25
-    + COALESCE(b.pct_mobility_difficulty, 0) * 0.25
-    + (100 - COALESCE(b.pct_checkup, 75)) * 0.20
-    + LEAST(COALESCE(t.ada_subway_gap_m, 0) / 100.0, 15.0)
-  ) DESC
+  -- In tract-id order on purpose. The ranking is score_and_rank_tracts (code,
+  -- unit-tested). A second formula here gave a different order, and its COALESCE
+  -- turned a missing figure into 0 and a missing checkup rate into 75.
+  ORDER BY b.geo_id
   LIMIT @limit_rows;
 ---
 kind: tool
@@ -297,8 +296,8 @@ type: bigquery-sql
 source: lab-bigquery
 description: >
   Returns scale-honest diagnostics for coarse-resolution layers: EPA 12 km PM2.5
-  spread (p90/p10 ratio), CDC NSSP disease_weekly usable weeks (0 of 201 in
-  Bronx, multi-county HSA), and separate counts of HPSA shortage_areas vs
+  spread (p90/p10 ratio), CDC NSSP disease_weekly usable weeks (counted for this
+  county's multi-county HSA; some counties have none), and separate counts of HPSA shortage_areas vs
   shortage_facilities. Always call this to populate 'What we could not tell you'.
 statement: |
   WITH pm AS (
@@ -331,7 +330,12 @@ statement: |
     pm.*,
     '12 km EPA modeling grid projected onto tract centroids; do NOT rank neighborhoods on PM2.5' AS pm25_scale_caveat,
     dis.*,
-    'Multi-county Health Service Area metric written to county key; 0 usable weeks in Bronx (CDC Data Unavailable)' AS disease_scale_caveat,
+    CONCAT('Multi-county Health Service Area metric written to county key; ',
+           CAST(dis.disease_usable_weeks AS STRING), ' of ',
+           CAST(dis.disease_total_weeks AS STRING), ' weeks carry a figure',
+           IF(dis.disease_usable_weeks = 0,
+              ' (CDC reports Data Unavailable; that is no data, not no increase)', ''))
+      AS disease_scale_caveat,
     hpsa.*,
     'shortage_areas = underserved neighborhoods (siting signal); shortage_facilities = existing clinics (never UNION)' AS hpsa_caveat
   FROM pm CROSS JOIN dis CROSS JOIN hpsa;

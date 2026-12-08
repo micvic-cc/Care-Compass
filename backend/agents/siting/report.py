@@ -5,6 +5,7 @@ cannot be softened or dropped by a prompt.
 """
 
 from . import params as config
+from . import verify
 
 
 def _fmt(fact: dict) -> str:
@@ -66,7 +67,7 @@ def planner_turn(candidates: dict, draft: dict) -> str:
     if draft.get("scale_limitations"):
         lines += ["", "**What this county's data cannot carry:**"]
         lines += [f"- {x}" for x in draft["scale_limitations"]]
-    return "\n".join(lines)
+    return "\n".join(lines) + verify.note(draft.get("number_check"), "the planner's argument")
 
 
 def auditor_turn(
@@ -96,7 +97,7 @@ def auditor_turn(
                 "Every ranking has now been rejected. The plan will carry the one "
                 "with the smallest shortfall, and say so.",
             ]
-    return "\n".join(lines)
+    return "\n".join(lines) + verify.note(verdict.get("number_check"), "the auditor's finding")
 
 
 def _fact_value(location: dict, key: str) -> str:
@@ -285,6 +286,7 @@ def clinic_plan(
     audit_log: list[dict],
     limit_lines: list[str],
     materials: dict | None,
+    flyer_check: dict | None = None,
 ) -> str:
     final_id, first_id = final["ranking_id"], final["order"][0]
     chosen = candidate(candidates, final_id)
@@ -433,9 +435,15 @@ def clinic_plan(
             ]
         named = {s["geo_id"]: place(s) for s in chosen["stops"]}
         for f in materials["stops"]:
+            held = ((flyer_check or {}).get("problems") or {}).get(f["geo_id"])
+            md += [f"### {named.get(f['geo_id'], 'Tract ' + f['geo_id'])}", ""]
+            if held:
+                md += [
+                    "**Hold before printing.** A code check of this stop's materials "
+                    f"against the brief found: {'; '.join(held)}.",
+                    "",
+                ]
             md += [
-                f"### {named.get(f['geo_id'], 'Tract ' + f['geo_id'])}",
-                "",
                 "**Flyer, English**",
                 "",
                 f["english"],
