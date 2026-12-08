@@ -165,10 +165,27 @@ sites inside the county, so `data.county_line()` compares with the statewide sit
 In Fulton, 62 of 326 tracts have a closer safety-net site over the line (by up to
 20.2 km). The four suggested stops of every ranking are unaffected; three alternates are.
 
+## Where it runs
+
+Both on Cloud Run in the lab project, region us-east1, deployed 2026-12-08:
+
+- **`clinic-plan-api`**, the agents and the ADK API server: `make deploy` from `backend/`.
+  The image fetches the Linux MCP Toolbox binary, and the agents start it over stdio with
+  `agents/toolbox/tools.yaml`. One warm instance with 2 GiB, because sessions live in
+  memory. It allows unauthenticated calls, because the UI's server calls it with no
+  identity token.
+- **`ui`**, the Next.js front end, with `AGENT_URL` set to the API's URL. Without that
+  variable the UI answers from mock turns whose numbers are invented.
+
+Checked after deploying: a Fulton plan straight from the API took 95 seconds (two
+rankings rejected, the third accepted), and a Bronx plan through the UI's chat route took
+70 seconds and came back marked as answered by the agent.
+
 ## Not done yet
 
-- Nothing is deployed. `make deploy` builds the `api` folder, so the Linux Toolbox
-  binary must be in `agents/bin/` first; nobody has tried it.
+- The UI's browser-side limit is 100 seconds (`clientTimeoutMs`). A Fulton run with
+  three audits takes about 95, so some will time out in the browser until it is raised.
+
 - Any message starts a full plan. Follow-up questions are not handled, and the operator
   cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `tests/eval/` holds 24 use-case cases. Their reasoning rubrics were written before this

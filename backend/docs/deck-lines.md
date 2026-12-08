@@ -22,6 +22,9 @@ An outreach lead asks for next month's four Saturdays. She gets a Clinic Plan in
 90 seconds: a ranked list she decides from, what the data cannot tell her, who the plan
 lands on, and a flyer in English and Spanish.
 
+It runs on Cloud Run: the agents behind an API, and the chat and map in front of it. The
+agents reach BigQuery only through Google's MCP Toolbox, with the SQL fixed in a file.
+
 ## 3. The rule forced the architecture
 
 Race may not be a ranking input and must be an audit of the output. So one part of the
