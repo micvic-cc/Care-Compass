@@ -1,0 +1,72 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import { PanelIcon } from "@/components/icons/icons";
+import styles from "./nav.module.css";
+import { tabs, type TabId } from "./tabs";
+
+type TabNavProps = {
+  tab: TabId;
+  onTab: (tab: TabId) => void;
+};
+
+type NavRailProps = TabNavProps & {
+  panelOpen: boolean;
+  onTogglePanel: () => void;
+};
+
+export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) {
+  return (
+    <nav className={styles.rail} aria-label="Main">
+      {tabs.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          className={id === tab ? styles.railItemSelected : styles.railItem}
+          aria-label={label}
+          aria-current={id === tab ? "page" : undefined}
+          onClick={() => onTab(id)}
+        >
+          <Icon />
+        </button>
+      ))}
+      <button
+        type="button"
+        className={`${styles.railItem} ${styles.panelToggle}`}
+        aria-label={panelOpen ? "Close plan panel" : "Open plan panel"}
+        aria-pressed={panelOpen}
+        onClick={onTogglePanel}
+      >
+        <PanelIcon />
+      </button>
+    </nav>
+  );
+}
+
+/**
+ * The mobile tab bar: icons only, with a circle behind the selected tab.
+ * The circle slides to the new tab, unless the user asks for reduced
+ * motion.
+ */
+export function BottomNav({ tab, onTab }: TabNavProps) {
+  const selectedIndex = tabs.findIndex(({ id }) => id === tab);
+  return (
+    <nav className={styles.bottom} aria-label="Main">
+      <div className={styles.bar} style={{ "--tab-index": selectedIndex, "--tab-count": tabs.length } as CSSProperties}>
+        <span className={styles.indicator} aria-hidden="true" />
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={id === tab ? styles.barItemSelected : styles.barItem}
+            aria-label={label}
+            aria-current={id === tab ? "page" : undefined}
+            onClick={() => onTab(id)}
+          >
+            <Icon />
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
