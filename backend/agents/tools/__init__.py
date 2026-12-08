@@ -19,9 +19,12 @@ from ..core.settings import AgentSettings
 from . import toolbox_mcp
 from .bigquery_mcp import build_bigquery_toolset
 from .equity_audit import run_equity_audit
+from .need_score import score_tract_need
 from .ranking import (
     get_highest_asthma_county,
     get_highest_clinic_distance_geolocation,
+    get_scheduled_van_stops,
+    get_urgent_care_risk_tracts,
     get_worst_pollution_risk_areas,
     score_and_rank_tracts,
 )
@@ -30,17 +33,33 @@ from .ranking import (
 ToolEntry = Callable | BaseToolset | list
 
 
+def _planner_toolbox() -> ToolEntry:
+    """MCP Toolbox SQL lookups for the planner, with Python fallbacks when Toolbox is absent."""
+    mcp = toolbox_mcp.toolsets(toolbox_mcp.PLANNER_TOOLS)
+    if mcp:
+        return mcp
+    return [
+        get_scheduled_van_stops,
+        get_urgent_care_risk_tracts,
+        get_worst_pollution_risk_areas,
+        get_highest_clinic_distance_geolocation,
+        get_highest_asthma_county,
+    ]
+
+
 def build_tool_registry(settings: AgentSettings) -> dict[str, Callable[[], ToolEntry]]:
     """Returns factories, so a toolset is built only when an agent asks for it."""
     return {
         "bigquery": lambda: build_bigquery_toolset(settings),
         "score_tract_need": lambda: score_tract_need,
         "score_and_rank_tracts": lambda: score_and_rank_tracts,
+        "get_scheduled_van_stops": lambda: get_scheduled_van_stops,
+        "get_urgent_care_risk_tracts": lambda: get_urgent_care_risk_tracts,
         "get_worst_pollution_risk_areas": lambda: get_worst_pollution_risk_areas,
         "get_highest_clinic_distance_geolocation": lambda: get_highest_clinic_distance_geolocation,
         "get_highest_asthma_county": lambda: get_highest_asthma_county,
         "run_equity_audit": lambda: run_equity_audit,
-        "toolbox_planner": lambda: toolbox_mcp.toolsets(toolbox_mcp.PLANNER_TOOLS),
+        "toolbox_planner": _planner_toolbox,
         "toolbox_audit": lambda: toolbox_mcp.toolsets(toolbox_mcp.AUDIT_TOOLS),
         "toolbox_outreach": lambda: toolbox_mcp.toolsets(toolbox_mcp.OUTREACH_TOOLS),
     }

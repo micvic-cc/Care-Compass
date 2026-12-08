@@ -66,9 +66,9 @@ In BigQuery, in the project named by `GOOGLE_CLOUD_PROJECT`:
 
 | Agent | Stance | Tools it may call | Writes to state |
 |---|---|---|---|
-| `planner` | Chooses between four rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
+| `planner` | Chooses between four rankings; exact about evidence | `score_and_rank_tracts` (ours) and thirteen MCP Toolbox lookups over planning, scheduling, pollution-risk, and patient-distance data | `candidates`, `draft_plan` |
 | `auditor` | Skeptical; cites and qualifies | `run_equity_audit` (ours) and three MCP Toolbox audit tools | `audit_numbers`, `audit_report`, `audit_status` |
-| `explainer` | Warm, plain, sixth-grade, no hedging | one MCP Toolbox lookup, `get_outreach_tract_brief` | `outreach_materials` |
+| `explainer` | Warm, plain, sixth-grade, no hedging | two MCP Toolbox lookups: `get_outreach_tract_brief` and `get_stop_parking_curbs` | `outreach_materials` |
 
 Each agent's prompt and tools are in its folder: `agents/<agent>/prompt.md` and
 `agents/<agent>/agent.yaml`. Everything between them is plain code in
@@ -134,7 +134,8 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 ## The MCP servers
 
 - **MCP Toolbox for Databases** is the one the agents use. `agents/toolbox/tools.yaml`
-  holds fixed SQL for twelve tools, so a model picks a tool and never writes a query.
+  holds fixed SQL for eighteen tools (13 planner, 3 audit, 2 outreach), so a model picks a
+  tool and never writes a query.
   Eight of them (`get_*`, `audit_*`) are a copy of `mcp_toolbox/bronx_extended_tools.yaml`,
   which records their sources and licences; a test fails if the copy loses one.
   Each county has a private Cloud Run service (`toolbox-fulton`, `toolbox-bronx`),

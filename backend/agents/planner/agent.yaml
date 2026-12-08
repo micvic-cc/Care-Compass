@@ -4,7 +4,7 @@
 # must never read an audit finding.
 
 description: Chooses between four defensible rankings of census tracts and commits to one.
-tools: [score_and_rank_tracts, get_worst_pollution_risk_areas, get_highest_clinic_distance_geolocation, get_highest_asthma_county, toolbox_planner]
+tools: [score_and_rank_tracts, toolbox_planner]
 output_schema: PlanChoice
 output_key: planner_choice
 include_contents: none

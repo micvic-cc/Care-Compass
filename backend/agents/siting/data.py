@@ -125,7 +125,8 @@ def fetch_scheduled_decision(limit: int = 8) -> list[dict]:
                            FORMAT_DATE('%Y-%m-%d', target_saturday_date) AS target_saturday_date,
                            ROUND(priority_score, 2) AS priority_score,
                            resident_explanation, total_pop, latitude, longitude,
-                           pct_asthma, pct_uninsured, pct_no_vehicle, km_to_safety_net, extra_km_if_uninsured
+                           pct_asthma, pct_uninsured, pct_no_vehicle,
+                           km_to_safety_net, extra_km_if_uninsured
                     FROM {_table(table_name)}
                     ORDER BY schedule_rank
                     LIMIT {limit}""")
@@ -141,8 +142,12 @@ def fetch_scheduled_decision(limit: int = 8) -> list[dict]:
               SELECT week_end, percent_visits_combined,
                      (1.0 + (COALESCE(percent_visits_combined, 0) / 10.0)) * (
                        CASE
-                         WHEN 'Increasing' IN (ed_trends_covid, ed_trends_influenza, ed_trends_rsv) THEN 1.25
-                         WHEN 'Decreasing' IN (ed_trends_covid, ed_trends_influenza, ed_trends_rsv) THEN 0.95
+                         WHEN 'Increasing' IN (
+                           ed_trends_covid, ed_trends_influenza, ed_trends_rsv
+                         ) THEN 1.25
+                         WHEN 'Decreasing' IN (
+                           ed_trends_covid, ed_trends_influenza, ed_trends_rsv
+                         ) THEN 0.95
                          ELSE 1.0 END
                      ) AS disease_multiplier
               FROM {_table("disease_weekly")}
@@ -159,9 +164,18 @@ def fetch_scheduled_decision(limit: int = 8) -> list[dict]:
                 e.mean_pm,
                 ROUND(
                   (
-                    (COALESCE(b.pct_asthma, 0) * 1.5 + COALESCE(b.pct_copd, 0) * 1.5 + COALESCE(b.pct_diabetes, 0) * 0.5) * 0.35
-                    + (COALESCE(b.pct_uninsured, 0) * 0.5 + COALESCE(b.pct_no_vehicle, 0) * 0.5) * 0.30
-                    + (LEAST(COALESCE(a.extra_km_if_uninsured, a.km_to_safety_net, 0) * 2.0, 100)) * 0.20
+                    (
+                      COALESCE(b.pct_asthma, 0) * 1.5
+                      + COALESCE(b.pct_copd, 0) * 1.5
+                      + COALESCE(b.pct_diabetes, 0) * 0.5
+                    ) * 0.35
+                    + (
+                      COALESCE(b.pct_uninsured, 0) * 0.5
+                      + COALESCE(b.pct_no_vehicle, 0) * 0.5
+                    ) * 0.30
+                    + (
+                      LEAST(COALESCE(a.extra_km_if_uninsured, a.km_to_safety_net, 0) * 2.0, 100)
+                    ) * 0.20
                     + (COALESCE(e.mean_pm, 9.0) * 3.0) * 0.15
                   ) * COALESCE(d.disease_multiplier, 1.0),
                   2
@@ -179,10 +193,26 @@ def fetch_scheduled_decision(limit: int = 8) -> list[dict]:
             SELECT
               geo_id, schedule_rank,
               CONCAT('Week ', CAST(schedule_rank AS STRING), ' (Saturday)') AS scheduled_week,
-              FORMAT_DATE('%Y-%m-%d', DATE_ADD(DATE_ADD(CURRENT_DATE(), INTERVAL (7 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE())) DAY), INTERVAL (schedule_rank - 1) * 7 DAY)) AS target_saturday_date,
+              FORMAT_DATE(
+                '%Y-%m-%d',
+                DATE_ADD(
+                  DATE_ADD(
+                    CURRENT_DATE(),
+                    INTERVAL (7 - EXTRACT(DAYOFWEEK FROM CURRENT_DATE())) DAY
+                  ),
+                  INTERVAL (schedule_rank - 1) * 7 DAY
+                )
+              ) AS target_saturday_date,
               priority_score,
-              CONCAT('Prioritized for Saturday mobile deployment due to elevated asthma burden (', CAST(pct_asthma AS STRING), '%), ', CAST(pct_no_vehicle AS STRING), '% vehicle-less households, and ', CAST(ROUND(km_to_safety_net, 1) AS STRING), ' km distance to the nearest safety-net clinic.') AS resident_explanation,
-              total_pop, latitude, longitude, pct_asthma, pct_uninsured, pct_no_vehicle, km_to_safety_net, extra_km_if_uninsured
+              CONCAT(
+                'Prioritized for Saturday mobile deployment due to elevated asthma burden (',
+                CAST(pct_asthma AS STRING), '%), ',
+                CAST(pct_no_vehicle AS STRING), '% vehicle-less households, and ',
+                CAST(ROUND(km_to_safety_net, 1) AS STRING),
+                ' km distance to the nearest safety-net clinic.'
+              ) AS resident_explanation,
+              total_pop, latitude, longitude, pct_asthma, pct_uninsured,
+              pct_no_vehicle, km_to_safety_net, extra_km_if_uninsured
             FROM ranked_tracts
             ORDER BY schedule_rank ASC
             LIMIT {limit}""")
@@ -226,29 +256,94 @@ def fetch_worst_risk_areas(limit: int = 10) -> list[dict]:
 
 
 def fetch_patient_risk() -> dict | None:
-    """Urgent care risk analysis from the patient data agent."""
-    if "avg_pct_asthma" not in _columns("agent_pat_urgent_care_risk_analysis"):
+    """Urgent care risk summary from agent_pat_urgent_care_risk_analysis."""
+    try:
+        cols = _columns("agent_pat_urgent_care_risk_analysis")
+    except Exception:
         return None
-    rows = _rows(f"""
-        SELECT county, fips,
-               FORMAT_TIMESTAMP('%Y-%m-%d', week_end) AS week_end,
-               ROUND(avg_pct_asthma, 1) AS avg_pct_asthma,
-               ROUND(avg_pct_copd, 1) AS avg_pct_copd,
-               ROUND(avg_pct_diabetes, 1) AS avg_pct_diabetes,
-               ROUND(avg_pct_high_bp, 1) AS avg_pct_high_bp,
-               recent_weekly_visit_pct, urgent_care_risk_score
-        FROM {_table("agent_pat_urgent_care_risk_analysis")}
-        LIMIT 1""")
-    return rows[0] if rows else None
+    if "pct_asthma" in cols:
+        visit_col = (
+            "ANY_VALUE(county_weekly_visit_pct)"
+            if "county_weekly_visit_pct" in cols
+            else "CAST(NULL AS FLOAT64)"
+        )
+        rows = _rows(f"""
+            SELECT ANY_VALUE(county) AS county,
+                   ANY_VALUE(fips) AS fips,
+                   FORMAT_TIMESTAMP('%Y-%m-%d', MAX(week_end)) AS week_end,
+                   ROUND(AVG(pct_asthma), 2) AS avg_pct_asthma,
+                   ROUND(MAX(pct_asthma), 2) AS max_pct_asthma,
+                   ROUND(AVG(pct_copd), 2) AS avg_pct_copd,
+                   ROUND(AVG(pct_diabetes), 2) AS avg_pct_diabetes,
+                   ROUND(AVG(pct_high_bp), 2) AS avg_pct_high_bp,
+                   {visit_col} AS recent_weekly_visit_pct,
+                   ROUND(AVG(urgent_care_risk_score), 2) AS urgent_care_risk_score,
+                   ROUND(MAX(urgent_care_risk_score), 2) AS max_urgent_care_risk_score
+            FROM {_table("agent_pat_urgent_care_risk_analysis")}""")
+        return rows[0] if rows and rows[0].get("avg_pct_asthma") is not None else None
+    if "avg_pct_asthma" in cols:
+        rows = _rows(f"""
+            SELECT county, fips,
+                   FORMAT_TIMESTAMP('%Y-%m-%d', week_end) AS week_end,
+                   ROUND(avg_pct_asthma, 1) AS avg_pct_asthma,
+                   ROUND(avg_pct_copd, 1) AS avg_pct_copd,
+                   ROUND(avg_pct_diabetes, 1) AS avg_pct_diabetes,
+                   ROUND(avg_pct_high_bp, 1) AS avg_pct_high_bp,
+                   recent_weekly_visit_pct, urgent_care_risk_score
+            FROM {_table("agent_pat_urgent_care_risk_analysis")}
+            LIMIT 1""")
+        return rows[0] if rows else None
+    return None
+
+
+def fetch_urgent_care_risk_tracts(limit: int = 10) -> list[dict]:
+    """Top census tracts by urgent_care_risk_score from agent_pat_urgent_care_risk_analysis."""
+    try:
+        cols = _columns("agent_pat_urgent_care_risk_analysis")
+    except Exception:
+        return []
+    if "geo_id" not in cols or "urgent_care_risk_score" not in cols:
+        return []
+    transit = _transit_columns()
+    neigh_select = "t.nearest_nta_name AS neighborhood," if "nearest_nta_name" in transit else ""
+    neigh_join = (
+        f"LEFT JOIN {_table(config.TRANSIT_TABLE)} t USING (geo_id)"
+        if "nearest_nta_name" in transit
+        else ""
+    )
+    try:
+        return _rows(f"""
+            SELECT u.geo_id,
+                   {neigh_select}
+                   u.county,
+                   u.fips,
+                   FORMAT_TIMESTAMP('%Y-%m-%d', u.week_end) AS week_end,
+                   u.county_weekly_visit_pct,
+                   ROUND(u.pct_asthma, 1) AS pct_asthma,
+                   ROUND(u.pct_copd, 1) AS pct_copd,
+                   ROUND(u.pct_diabetes, 1) AS pct_diabetes,
+                   ROUND(u.pct_high_bp, 1) AS pct_high_bp,
+                   ROUND(u.urgent_care_risk_score, 2) AS urgent_care_risk_score
+            FROM {_table("agent_pat_urgent_care_risk_analysis")} u
+            {neigh_join}
+            ORDER BY u.urgent_care_risk_score DESC, u.geo_id ASC
+            LIMIT {limit}""")
+    except Exception:
+        return []
 
 
 def fetch_highest_clinic_distance_geolocation(county_fips: str | None = None) -> dict | None:
-    """Use agent_pat_tract_clinic_distances to determine what geolocation has the highest distance to a clinic."""
+    """Find the tract with the highest distance to a clinic (agent_pat_tract_clinic_distances)."""
     dataset = None
     if county_fips and county_fips in config.COUNTIES:
         dataset = config.COUNTIES[county_fips].dataset
-    tbl = f"{config.PROJECT}.{dataset}.agent_pat_tract_clinic_distances" if dataset else _table("agent_pat_tract_clinic_distances")
-    burden_tbl = f"{config.PROJECT}.{dataset}.burden_tracts" if dataset else _table("burden_tracts")
+    proj = _bq().project
+    tbl = (
+        f"`{proj}.{dataset}.agent_pat_tract_clinic_distances`"
+        if dataset
+        else _table("agent_pat_tract_clinic_distances")
+    )
+    burden_tbl = f"`{proj}.{dataset}.burden_tracts`" if dataset else _table("burden_tracts")
     try:
         rows = _rows(f"""
             SELECT
@@ -277,18 +372,27 @@ def fetch_highest_clinic_distance_geolocation(county_fips: str | None = None) ->
 
 
 def fetch_highest_asthma_county() -> dict:
-    """Use agent_pat_urgent_care_risk_analysis to find what county has the highest rate of asthma cases."""
+    """Compare counties on asthma rate using agent_pat_urgent_care_risk_analysis."""
     counties_summary = []
+    proj = _bq().project
     for fips, county_meta in config.COUNTIES.items():
-        ds = f"{config.PROJECT}.{county_meta.dataset}"
+        table_id = f"{proj}.{county_meta.dataset}.agent_pat_urgent_care_risk_analysis"
         try:
+            schema_cols = {f.name for f in _bq().get_table(table_id).schema}
+            asthma_col = (
+                "pct_asthma"
+                if "pct_asthma" in schema_cols
+                else ("avg_pct_asthma" if "avg_pct_asthma" in schema_cols else None)
+            )
+            if not asthma_col:
+                continue
             rows = _rows(f"""
                 SELECT
                   '{county_meta.name}' AS county_name,
                   '{fips}' AS county_fips,
-                  ROUND(AVG(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS avg_pct_asthma,
-                  ROUND(MAX(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS max_pct_asthma
-                FROM `{ds}.agent_pat_urgent_care_risk_analysis`
+                  ROUND(AVG({asthma_col}), 2) AS avg_pct_asthma,
+                  ROUND(MAX({asthma_col}), 2) AS max_pct_asthma
+                FROM `{table_id}`
             """)
             if rows and rows[0]["avg_pct_asthma"] is not None:
                 counties_summary.append(rows[0])
@@ -304,7 +408,7 @@ def fetch_highest_asthma_county() -> dict:
                       '{fips}' AS county_fips,
                       ROUND(AVG(pct_asthma), 2) AS avg_pct_asthma,
                       ROUND(MAX(pct_asthma), 2) AS max_pct_asthma
-                    FROM `{config.PROJECT}.{county_meta.dataset}.burden_tracts`
+                    FROM `{proj}.{county_meta.dataset}.burden_tracts`
                 """)
                 if rows and rows[0]["avg_pct_asthma"] is not None:
                     counties_summary.append(rows[0])
@@ -321,8 +425,10 @@ def fetch_highest_asthma_county() -> dict:
         "comparison": (
             f"{counties_summary[0]['county_name']} has the highest rate of asthma cases at "
             f"{counties_summary[0]['avg_pct_asthma']}% average, compared to "
-            f"{counties_summary[1]['county_name']} at {counties_summary[1]['avg_pct_asthma']}% average."
-            if len(counties_summary) >= 2 else "Bronx has the highest rate of asthma cases."
+            f"{counties_summary[1]['county_name']} at "
+            f"{counties_summary[1]['avg_pct_asthma']}% average."
+            if len(counties_summary) >= 2
+            else "Bronx has the highest rate of asthma cases."
         ),
     }
 
@@ -357,6 +463,7 @@ def fetch_context() -> dict:
     scheduled = fetch_scheduled_decision()
     worst_risk = fetch_worst_risk_areas()
     patient_risk = fetch_patient_risk()
+    urgent_care_tracts = fetch_urgent_care_risk_tracts()
     highest_clinic_distance = fetch_highest_clinic_distance_geolocation()
     highest_asthma_data = fetch_highest_asthma_county()
     return {
@@ -372,6 +479,7 @@ def fetch_context() -> dict:
         "worst_risk_areas": worst_risk,
         "worst_pollution_risk_areas": worst_risk,
         "patient_risk": patient_risk,
+        "urgent_care_risk_tracts": urgent_care_tracts,
         "highest_clinic_distance_geolocation": highest_clinic_distance,
         "highest_asthma_county": highest_asthma_data,
     }

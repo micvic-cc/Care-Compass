@@ -47,14 +47,16 @@ PLANNER_TOOLS = [
     "get_worst_pollution_risk_areas",
     "get_highest_clinic_distance_geolocation",
     "get_highest_asthma_county",
+    "get_scheduled_van_stops",
+    "get_urgent_care_risk_tracts",
 ]
 AUDIT_TOOLS = [
     "county_demographic_baseline",
     "audit_plan_demographics",
     "audit_unselected_high_need_tracts",
 ]
-# Transit, language and clinic details for stops already chosen. No race or ethnicity.
-OUTREACH_TOOLS = ["get_outreach_tract_brief"]
+# Transit, curb candidates, language and clinic details for chosen stops. No race or ethnicity.
+OUTREACH_TOOLS = ["get_outreach_tract_brief", "get_stop_parking_curbs"]
 
 # Both live inside the package, so `adk deploy` ships them with the agent.
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
