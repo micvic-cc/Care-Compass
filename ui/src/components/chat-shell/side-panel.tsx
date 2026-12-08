@@ -60,7 +60,7 @@ function formatToolCall(call: ToolCall): string {
 }
 
 function roleLabel(role: AgentRoleKey): string {
-  if (role === "planner") return "1 · Siting Planner";
+  if (role === "planner") return "1 · Placing Planner";
   if (role === "auditor") return "2 · Isolated Equity Auditor";
   return "3 · Bilingual Explainer";
 }

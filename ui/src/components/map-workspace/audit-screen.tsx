@@ -42,7 +42,7 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
             </div>
             <h1 className={styles.title}>Accountability &amp; Equity Audit</h1>
             <p className={styles.subtitle}>
-              Race is forbidden as a siting input and required as an independent audit of the output. The
+              Race is forbidden as a placing input and required as an independent audit of the output. The
               Auditor sees <code>a4i_audit.tract_demographics</code> outside the Planner’s context.
             </p>
           </div>
@@ -78,7 +78,7 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
         {/* Architectural Isolation Proof */}
         <section className={styles.architectureBar} aria-label="Agent isolation boundary">
           <div className={styles.archStep}>
-            <span className={styles.kicker}>Agent 1 · Siting Planner</span>
+            <span className={styles.kicker}>Agent 1 · Placing Planner</span>
             <strong>Denied race &amp; ethnicity</strong>
             <span className={styles.kpiHint}>
               Reads burden, care access &amp; transit only (<code>a4i_health_*</code>).
@@ -461,7 +461,7 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
                 <span className={styles.scaleBadge}>HRSA Designations</span>
                 <strong>Shortage Areas vs. Facilities</strong>
                 <p className={styles.prose}>
-                  <strong>{caveats.live_shortage_areas}</strong> designated shortage areas (siting signal) kept
+                  <strong>{caveats.live_shortage_areas}</strong> designated shortage areas (placing signal) kept
                   strictly separate from <strong>{caveats.shortage_facilities}</strong> shortage facilities
                   (where care already exists).
                 </p>

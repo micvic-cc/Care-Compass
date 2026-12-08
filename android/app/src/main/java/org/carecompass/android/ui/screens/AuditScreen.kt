@@ -74,7 +74,7 @@ fun AuditScreen(
                     color = CareCompassColors.Ink,
                 )
                 Text(
-                    text = "Race is excluded from siting inputs and evaluated separately by an isolated Equity Auditor agent.",
+                    text = "Race is excluded from placing inputs and evaluated separately by an isolated Equity Auditor agent.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = CareCompassColors.InkMuted,
                 )
@@ -122,7 +122,7 @@ fun AuditScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = CareCompassColors.InkMuted,
                     )
-                    ArchRow("1. Siting Planner", "Denied race/ethnicity; reads burden, access, and transit only.")
+                    ArchRow("1. Placing Planner", "Denied race/ethnicity; reads burden, access, and transit only.")
                     ArchRow("2. Equity Auditor", "Isolated context; audits selected stops against Census/SVI demographics.")
                     ArchRow("3. Outreach Writer", "Plain-language EN/ES flyers informed by limited-English & no-internet flags.")
                 }

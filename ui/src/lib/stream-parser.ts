@@ -496,7 +496,14 @@ export function extractTurnFromAdkEvent(event: RawAdkEvent, fallbackId: string):
 export function detectAgentRole(author: string | undefined): "planner" | "auditor" | "explainer" | null {
   if (!author) return null;
   const lower = author.toLowerCase();
-  if (lower.includes("plan") || lower.includes("siting")) return "planner";
+  if (
+    lower.includes("plan") ||
+    lower.includes("siting") ||
+    lower.includes("placing") ||
+    lower.includes("sitting")
+  ) {
+    return "planner";
+  }
   if (lower.includes("audit") || lower.includes("equity")) return "auditor";
   if (lower.includes("explain") || lower.includes("outreach") || lower.includes("flyer") || lower.includes("writer")) {
     return "explainer";

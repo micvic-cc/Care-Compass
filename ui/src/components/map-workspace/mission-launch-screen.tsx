@@ -45,7 +45,7 @@ export function MissionLaunchScreen({
             <div className={styles.heroText}>
               <span className={styles.kicker}>Care Compass · Step-by-Step Deployment Briefing</span>
               <h1 className={styles.heroTitle}>
-                Set your van’s clinical toolkit &amp; launch the 3-agent siting broker
+                Set your van’s clinical toolkit &amp; launch the 3-agent placing broker
               </h1>
               <p className={styles.heroSub}>
                 Tell the Orchestrator where your mobile van is deploying and which medical tools you have on board.
@@ -181,7 +181,7 @@ export function MissionLaunchScreen({
           <div className={styles.orchestratorBox}>
             <div className={styles.pipelineGrid}>
               <div className={styles.agentStageCard}>
-                <span className={styles.kicker}>Agent 1 · Siting Planner (No Race Input)</span>
+                <span className={styles.kicker}>Agent 1 · Placing Planner (No Race Input)</span>
                 <strong>Match tools to tract burden &amp; transit</strong>
                 <span className={styles.cardMeta}>
                   Scores {county === "fulton" ? "326" : "347"} tracts on{" "}

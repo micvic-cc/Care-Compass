@@ -170,7 +170,7 @@ export function TractInspector({
           {tract.mean_pm !== null && tract.mean_pm !== undefined && ` · Annual PM2.5: ${tract.mean_pm.toFixed(2)} µg/m³`}
           {tract.composite_bad_score !== null && tract.composite_bad_score !== undefined && ` · Risk Score: ${tract.composite_bad_score}`}
           <p style={{ marginTop: 4, marginBottom: 0, fontSize: "0.82rem", lineHeight: 1.4, color: "inherit" }}>
-            Identified by Siting & Location Agents from BigQuery (<code>agent_loc_worst_risk_areas</code>) as an area where particulate pollution intersects with respiratory vulnerability.
+            Identified by Placing & Location Agents from BigQuery (<code>agent_loc_worst_risk_areas</code>) as an area where particulate pollution intersects with respiratory vulnerability.
           </p>
         </div>
       )}

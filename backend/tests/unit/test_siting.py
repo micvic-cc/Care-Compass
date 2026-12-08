@@ -630,3 +630,16 @@ def test_get_highest_asthma_county_tool():
     assert result["highest_avg_pct_asthma"] == 11.94
 
 
+def test_placing_alias_package_and_prompt():
+    from agents import placing
+    assert hasattr(placing, "scoring")
+    assert hasattr(placing, "nodes")
+    assert hasattr(placing, "params")
+    assert hasattr(placing, "data")
+
+    prompt_path = pathlib.Path(__file__).resolve().parents[2] / "agents" / "planner" / "prompt.md"
+    prompt_text = prompt_path.read_text(encoding="utf-8")
+    assert "Placing" in prompt_text
+    assert "Placing and Location Agents" in prompt_text
+
+

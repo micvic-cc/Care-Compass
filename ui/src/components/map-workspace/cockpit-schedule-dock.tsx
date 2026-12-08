@@ -80,7 +80,7 @@ export function CockpitScheduleDock({
 
   const liveStageText =
     stages.planner === "running"
-      ? "1/3 Siting Planner querying BigQuery health & transit gaps…"
+      ? "1/3 Placing Planner querying BigQuery health & transit gaps…"
       : stages.auditor === "running"
         ? "2/3 Isolated Equity Auditor verifying demographic parity…"
         : "3/3 Outreach Writer drafting bilingual flyers & snapping street curbs…";

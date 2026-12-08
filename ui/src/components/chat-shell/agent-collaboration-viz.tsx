@@ -49,7 +49,7 @@ function FlowArrow({ active, color }: { active?: boolean; color?: string }) {
 /**
  * Interactive architecture visualization showing how the 3 supporting agents
  * collaborate across a strict data-isolation boundary:
- *   Parallel BigQuery Intake -> 1. Siting Planner (no race)
+ *   Parallel BigQuery Intake -> 1. Placing Planner (no race)
  *     -- [ISOLATION WALL] --> 2. Equity Auditor (+ a4i_audit.tract_demographics, revise loop)
  *     --> 3. Bilingual Explainer (EN/ES bus-stop flyers)
  */
@@ -125,7 +125,7 @@ export function AgentCollaborationViz({
         </span>
       </div>
 
-      {/* Agent 1: Siting Planner */}
+      {/* Agent 1: Placing Planner */}
       <button
         type="button"
         className={`${styles.node} ${nodeClass(stages.planner)}`}
@@ -134,7 +134,7 @@ export function AgentCollaborationViz({
         <div className={styles.nodeTop}>
           <span className={styles.nodeTitleGroup}>
             <span className={styles.stepDot} />
-            <span className={styles.nodeTitle}>1. Siting Planner</span>
+            <span className={styles.nodeTitle}>1. Placing Planner</span>
           </span>
           <span className={styles.nodeState}>{stateText(stages.planner, "planner")}</span>
         </div>

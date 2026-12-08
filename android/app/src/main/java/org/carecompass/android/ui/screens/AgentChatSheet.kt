@@ -296,7 +296,7 @@ fun AgentChatSheet(
                                                 contentColor = CareCompassColors.Ink,
                                             ),
                                         ) {
-                                            Text("Run 3-Agent Siting Plan", fontWeight = FontWeight.SemiBold)
+                                            Text("Run 3-Agent Placing Plan", fontWeight = FontWeight.SemiBold)
                                         }
                                     }
                                 }
@@ -378,7 +378,7 @@ fun AgentChatSheet(
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Text(
-                                            text = "Run a siting plan to generate the English & Spanish bus-stop flyer.",
+                                            text = "Run a placing plan to generate the English & Spanish bus-stop flyer.",
                                             style = MaterialTheme.typography.bodyMedium,
                                         )
                                         Button(

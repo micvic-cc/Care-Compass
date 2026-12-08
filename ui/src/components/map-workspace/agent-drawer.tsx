@@ -415,7 +415,7 @@ export function AgentDrawer({
                     onSendPrompt(DEMO_PROMPTS[county][0]);
                   }}
                 >
-                  Run 3-Agent Siting Plan for {countyName}
+                  Run 3-Agent Placing Plan for {countyName}
                 </button>
               </div>
             )}
@@ -559,7 +559,7 @@ export function AgentDrawer({
               </>
             ) : (
               <div className={styles.emptyState}>
-                <p>Run a siting plan first to generate the bilingual English &amp; Spanish resident flyer.</p>
+                <p>Run a placing plan first to generate the bilingual English &amp; Spanish resident flyer.</p>
                 <button
                   type="button"
                   className={styles.askTractBtn}

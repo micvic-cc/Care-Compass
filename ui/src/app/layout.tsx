@@ -11,7 +11,7 @@ const dmSans = DM_Sans({
 
 export const metadata: Metadata = {
   title: "Care Compass",
-  description: "Mobile clinic siting for Agents for Impact 2026, table 5",
+  description: "Mobile clinic placing for Agents for Impact 2026, table 5",
 };
 
 export const viewport: Viewport = {

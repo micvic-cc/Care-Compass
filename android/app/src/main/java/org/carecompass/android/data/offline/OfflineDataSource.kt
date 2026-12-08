@@ -321,7 +321,7 @@ Traiga sus preguntas. Nuestro equipo médico habla español e inglés.
             AuditFinding(
                 tractGeoid = "13121008400",
                 severity = "pass",
-                detail = "Appropriate chronic-burden siting; PLACES modeled prevalence clearly labeled.",
+                detail = "Appropriate chronic-burden placing; PLACES modeled prevalence clearly labeled.",
             ),
             AuditFinding(
                 tractGeoid = "13121010514",
@@ -408,7 +408,7 @@ Paradas de este mes:
                     StreamTurn(
                         id = "mock-audit-${System.currentTimeMillis()}",
                         author = "auditor",
-                        text = "Resolution audit PASSED: The planner correctly rejected both the 12 km PM2.5 grid and the multi-county Health Service Area respiratory table for neighborhood siting.",
+                        text = "Resolution audit PASSED: The planner correctly rejected both the 12 km PM2.5 grid and the multi-county Health Service Area respiratory table for neighborhood placing.",
                     ),
                 ),
             )

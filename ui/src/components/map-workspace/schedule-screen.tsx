@@ -493,7 +493,7 @@ export function ScheduleScreen({
                 : `No Saturday schedule yet for ${ws.countyLabel}`}
             </h2>
             <p className={styles.subtitle}>
-              Run the 3-agent pipeline (Siting Planner → Isolated Equity Auditor → Bilingual Explainer) to
+              Run the 3-agent pipeline (Placing Planner → Isolated Equity Auditor → Bilingual Explainer) to
               generate four ranked Saturday stops with tract-level evidence.
             </p>
             <button
