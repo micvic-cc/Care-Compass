@@ -82,6 +82,39 @@ import { Bear, BearAvatar } from "@/components/bear/bear";
 
 The `idle` and `map` animations loop. The `clipboard` animation plays once, holds the last frame and then calls `onFinish`. The bear pauses when it is off screen. When the user asks for reduced motion, the bear shows the first frame only. Open http://localhost:3000/bear to see all animations.
 
+## Motion
+
+All motion uses CSS transitions or keyframes on `transform` and `opacity`, with small React hooks. The app uses no animation library. The durations and easings are tokens in `src/app/globals.css`:
+
+| Token | Value | Use |
+|---|---|---|
+| `--motion-press` | 100 ms | Button press |
+| `--motion-fast` | 150 ms | Composer border, button colors |
+| `--motion-view` | 160 ms | Tab change |
+| `--motion-base` | 200 ms | Messages, words, notices, ranking rows |
+| `--motion-panel` | 240 ms | Side panel and bear cutout |
+| `--motion-card` | 260 ms | Cards in a turn |
+| `--motion-crossfade` | 400 ms | Steps of the loading line |
+| `--ease-out`, `--ease-in-out` | cubic-bezier curves | All motion |
+
+| Element | Motion |
+|---|---|
+| New user message | Fades in and rises 8 px. |
+| New agent turn | The avatar and label fade in. Then the words appear one by one, 18 ms apart. The full text takes at most 900 ms. |
+| Cards in a turn | Fade in, rise 12 px and scale from 0.98 to 1 after the text ends. |
+| Turns of one reply | Each turn starts when the turn before it ends. |
+| Loading line | "The cubs are working" with three pulsing dots. Under it, a step line crossfades to the next helper every 2.4 s. After 20 s, the slow text replaces the steps. |
+| Side panel | Slides 24 px and fades. Its column width changes with it, so the chat does not jump. |
+| Tab change | The new view fades in. |
+| Ranking reorder | Rows move to their new place with a FLIP (first, last, invert, play) animation. |
+| Error and status notices | Fade in. |
+| Buttons | Scale to 0.96 on press. Hover changes the background only on devices with a pointer. |
+| Composer | The border color changes on focus. |
+
+Only turns that arrive live animate. The thread clears the motion plan of a turn when its motion ends, so the turn does not animate again after a tab change. Screen readers get the full text of a turn at once.
+
+When the user asks for reduced motion, a rule in `globals.css` sets every duration and delay to almost zero. Everything then appears at once with no movement.
+
 ## Deploy to Cloud Run
 
 Run this from the `ui` folder. Cloud Run builds the app from source with Google Cloud buildpacks.
