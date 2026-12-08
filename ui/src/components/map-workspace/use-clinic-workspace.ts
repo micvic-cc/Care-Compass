@@ -9,12 +9,23 @@ import type {
   ChoroplethMetric,
   CountyKey,
   MapDataResponse,
+  ParkingSpot,
   PipelineStages,
   PlanStop,
   RankedLocation,
   StreamTurn,
+  StreetLineFeature,
   TractProperties,
 } from "@/lib/map-types";
+
+export type StreetFocusState = {
+  day: number;
+  geoid: string;
+  center: [number, number];
+  candidates: ParkingSpot[];
+  streets: StreetLineFeature[];
+  loading: boolean;
+};
 
 const IDLE_STAGES: PipelineStages = {
   planner: "idle",
@@ -27,12 +38,16 @@ export function useClinicWorkspace() {
   const [metric, setMetric] = useState<ChoroplethMetric>("pct_uninsured");
   const [showSubways, setShowSubways] = useState(true);
   const [showClinics, setShowClinics] = useState(true);
+  const [aerialView, setAerialView] = useState(false);
 
   const [mapData, setMapData] = useState<MapDataResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
   const [selectedTract, setSelectedTract] = useState<TractProperties | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ geoid: string; seq: number } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ geoid: string; seq: number; zoom?: number } | null>(null);
+  const [overviewSeq, setOverviewSeq] = useState(0);
+  const [streetFocus, setStreetFocus] = useState<StreetFocusState | null>(null);
+  const [droppingCustomPinDay, setDroppingCustomPinDay] = useState<number | null>(null);
 
   const [sessionId, setSessionId] = useState<string | undefined>(undefined);
   const [source, setSource] = useState<"agent" | "mock" | null>(null);
@@ -49,6 +64,7 @@ export function useClinicWorkspace() {
 
   const abortRef = useRef<AbortController | null>(null);
   const focusSeqRef = useRef(0);
+  const fetchedParkingTractsRef = useRef(new Set<string>());
 
   const mapLoading = mapData?.county !== county && mapError === null;
 
@@ -93,6 +109,9 @@ export function useClinicWorkspace() {
       setCounty(next);
       setMapError(null);
       setSelectedTract(null);
+      setStreetFocus(null);
+      setDroppingCustomPinDay(null);
+      fetchedParkingTractsRef.current.clear();
       if (next === "fulton" && (metric === "ada_subway_gap_m" || metric === "pct_lack_transport")) {
         setMetric("km_to_safety_net");
       }
@@ -198,6 +217,163 @@ export function useClinicWorkspace() {
       }
     },
     [county, pending, sessionId],
+  );
+
+  // Automatically attach #1 recommended street-level curb spot to any newly planned stop
+  useEffect(() => {
+    const stops = plan?.stops ?? [];
+    if (stops.length === 0) return;
+
+    const missing = stops.filter(
+      (s) => !s.parking && !fetchedParkingTractsRef.current.has(`${county}:${s.tract_geoid}`),
+    );
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    for (const s of missing) {
+      const cacheKey = `${county}:${s.tract_geoid}`;
+      fetchedParkingTractsRef.current.add(cacheKey);
+      fetch(`/api/street-parking?county=${county}&geoid=${encodeURIComponent(s.tract_geoid)}`)
+        .then((res) => res.json() as Promise<{ candidates?: ParkingSpot[] }>)
+        .then((json) => {
+          if (cancelled) return;
+          const topSpot = json.candidates?.[0];
+          if (!topSpot) return;
+          setPlan((prev) => {
+            if (!prev) return prev;
+            let changed = false;
+            const nextStops = prev.stops.map((item) => {
+              if (item.tract_geoid === s.tract_geoid && !item.parking) {
+                changed = true;
+                return { ...item, parking: topSpot };
+              }
+              return item;
+            });
+            return changed ? { ...prev, stops: nextStops } : prev;
+          });
+        })
+        .catch(() => {
+          fetchedParkingTractsRef.current.delete(cacheKey);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [county, plan]);
+
+  const openStreetDrilldown = useCallback(
+    async (day: number, geoid: string) => {
+      const tract = tractIndex.get(geoid);
+      const center: [number, number] =
+        tract && tract.latitude !== null && tract.longitude !== null
+          ? [tract.latitude, tract.longitude]
+          : mapData?.center ?? [40.8448, -73.835];
+
+      setSelectedTract(null);
+      setDroppingCustomPinDay(null);
+      setStreetFocus({
+        day,
+        geoid,
+        center,
+        candidates: [],
+        streets: [],
+        loading: true,
+      });
+      focusSeqRef.current += 1;
+      setFocusRequest({ geoid, seq: focusSeqRef.current, zoom: 17 });
+
+      try {
+        const res = await fetch(
+          `/api/street-parking?county=${county}&geoid=${encodeURIComponent(geoid)}`,
+        );
+        const json = (await res.json()) as {
+          center?: [number, number];
+          candidates?: ParkingSpot[];
+          streets?: { features?: StreetLineFeature[] };
+        };
+        const candidates = json.candidates ?? [];
+        const streets = json.streets?.features ?? [];
+        setStreetFocus((prev) =>
+          prev && prev.day === day && prev.geoid === geoid
+            ? {
+                day,
+                geoid,
+                center: json.center ?? center,
+                candidates,
+                streets,
+                loading: false,
+              }
+            : prev,
+        );
+        if (candidates[0]) {
+          setPlan((prev) => {
+            if (!prev) return prev;
+            const nextStops = prev.stops.map((s) =>
+              s.saturday === day && s.tract_geoid === geoid && !s.parking
+                ? { ...s, parking: candidates[0] }
+                : s,
+            );
+            return { ...prev, stops: nextStops };
+          });
+        }
+      } catch {
+        setStreetFocus((prev) => (prev ? { ...prev, loading: false } : null));
+      }
+    },
+    [county, mapData?.center, tractIndex],
+  );
+
+  const closeStreetDrilldown = useCallback(() => {
+    setStreetFocus(null);
+    setDroppingCustomPinDay(null);
+    setOverviewSeq((s) => s + 1);
+  }, []);
+
+  const selectParkingForDay = useCallback((day: number, spot: ParkingSpot) => {
+    setDroppingCustomPinDay(null);
+    setPlan((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        stops: prev.stops.map((s) => (s.saturday === day ? { ...s, parking: spot } : s)),
+      };
+    });
+  }, []);
+
+  const dropCustomCurbPin = useCallback(
+    async (day: number, lat: number, lon: number) => {
+      setDroppingCustomPinDay(null);
+      try {
+        const res = await fetch("/api/street-parking", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ county, lat, lon }),
+        });
+        const json = (await res.json()) as { ok?: boolean; spot?: ParkingSpot };
+        if (res.ok && json.ok && json.spot) {
+          const snapped = json.spot;
+          setPlan((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              stops: prev.stops.map((s) => (s.saturday === day ? { ...s, parking: snapped } : s)),
+            };
+          });
+          setStreetFocus((prev) =>
+            prev && prev.day === day
+              ? {
+                  ...prev,
+                  candidates: [snapped, ...prev.candidates.filter((c) => c.id !== snapped.id)],
+                }
+              : prev,
+          );
+        }
+      } catch {
+        // Non-fatal
+      }
+    },
+    [county],
   );
 
   const focusStop = useCallback(
@@ -372,6 +548,9 @@ export function useClinicWorkspace() {
     setAuditStale(false);
     setAuditingCustom(false);
     setFlyer(null);
+    setStreetFocus(null);
+    setDroppingCustomPinDay(null);
+    fetchedParkingTractsRef.current.clear();
     setTurns([]);
     setStages(IDLE_STAGES);
     setStreamError(null);
@@ -391,6 +570,8 @@ export function useClinicWorkspace() {
     setShowSubways,
     showClinics,
     setShowClinics,
+    aerialView,
+    setAerialView,
     mapData,
     mapLoading,
     mapError,
@@ -398,7 +579,15 @@ export function useClinicWorkspace() {
     selectedTract,
     setSelectedTract,
     focusRequest,
+    overviewSeq,
     focusStop,
+    streetFocus,
+    openStreetDrilldown,
+    closeStreetDrilldown,
+    selectParkingForDay,
+    droppingCustomPinDay,
+    setDroppingCustomPinDay,
+    dropCustomCurbPin,
     assignTractToDay,
     swapAlternateIntoDay,
     swapStopDays,

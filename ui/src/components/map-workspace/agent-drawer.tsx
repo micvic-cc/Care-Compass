@@ -40,6 +40,7 @@ type AgentDrawerProps = {
   tractIndex: Map<string, TractProperties>;
   selectedTractId: string | null;
   onFocusStop: (geoid: string) => void;
+  onDrillStreet?: (day: number, geoid: string) => void;
   onSwapDays?: (dayA: number, dayB: number) => void;
   onSwapAlternate: (day: number, alt: RankedLocation) => void;
   onReAuditCustom: () => void;
@@ -102,6 +103,7 @@ export function AgentDrawer({
   tractIndex,
   selectedTractId,
   onFocusStop,
+  onDrillStreet,
   onSwapDays,
   onSwapAlternate,
   onReAuditCustom,
@@ -357,10 +359,32 @@ export function AgentDrawer({
                           )}
                         </div>
                       </div>
-                      <div className={styles.stopBadgeRow}>
-                        <span className={styles.microLabel}>{stop.tract_geoid}</span>
-                        <span className={styles.resBadge}>Scale: {formatScale(stop.resolution)}</span>
+                      <div className={styles.stopBadgeRow} style={{ justifyContent: "space-between" }}>
+                        <div className={styles.stopBadgeRow}>
+                          <span className={styles.microLabel}>{stop.tract_geoid}</span>
+                          <span className={styles.resBadge}>Scale: {formatScale(stop.resolution)}</span>
+                        </div>
+                        {onDrillStreet && (
+                          <button
+                            type="button"
+                            className={styles.slotCurbBtn}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDrillStreet(stop.saturday, stop.tract_geoid);
+                            }}
+                          >
+                            Street &amp; Curb →
+                          </button>
+                        )}
                       </div>
+                      {stop.parking && (
+                        <div className={styles.curbInlineBox}>
+                          <strong>Park van at:</strong> {stop.parking.label}
+                          <div className={styles.microLabel} style={{ marginTop: 2 }}>
+                            {stop.parking.cornerOrBay}
+                          </div>
+                        </div>
+                      )}
                       <p className={styles.stopReason}>{stop.reason}</p>
                       {finding && (
                         <div

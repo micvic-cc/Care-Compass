@@ -8,9 +8,11 @@ import type {
   AgentPlan,
   ChoroplethMetric,
   MapDataResponse,
+  ParkingSpot,
   TractProperties,
 } from "@/lib/map-types";
 import { colorForMetric, getTractMetricValue, METRIC_SPECS } from "./metric-config";
+import type { StreetFocusState } from "./use-clinic-workspace";
 import styles from "./map-workspace.module.css";
 
 type LeafletMapProps = {
@@ -18,11 +20,17 @@ type LeafletMapProps = {
   metric: ChoroplethMetric;
   showSubways: boolean;
   showClinics: boolean;
+  aerialView: boolean;
   plan: AgentPlan | null;
   audit: AgentAudit | null;
   selectedTractId: string | null;
-  focusRequest: { geoid: string; seq: number } | null;
+  focusRequest: { geoid: string; seq: number; zoom?: number } | null;
+  overviewSeq: number;
+  streetFocus: StreetFocusState | null;
+  droppingCustomPin: boolean;
   onSelectTract: (props: TractProperties) => void;
+  onSelectParkingCandidate: (day: number, spot: ParkingSpot) => void;
+  onDropCustomPin: (lat: number, lon: number) => void;
 };
 
 function escapeHtml(raw: string): string {
@@ -45,23 +53,48 @@ export function LeafletMap({
   metric,
   showSubways,
   showClinics,
+  aerialView,
   plan,
   audit,
   selectedTractId,
   focusRequest,
+  overviewSeq,
+  streetFocus,
+  droppingCustomPin,
   onSelectTract,
+  onSelectParkingCandidate,
+  onDropCustomPin,
 }: LeafletMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const baseTileRef = useRef<L.TileLayer | null>(null);
   const tractsLayerRef = useRef<L.GeoJSON | null>(null);
   const subwaysLayerRef = useRef<L.LayerGroup | null>(null);
   const clinicsLayerRef = useRef<L.LayerGroup | null>(null);
   const stopsLayerRef = useRef<L.LayerGroup | null>(null);
+  const streetLayerRef = useRef<L.LayerGroup | null>(null);
   const lastCountyRef = useRef<string | null>(null);
+
   const onSelectRef = useRef(onSelectTract);
+  const onSelectParkingRef = useRef(onSelectParkingCandidate);
+  const onDropPinRef = useRef(onDropCustomPin);
+  const droppingPinRef = useRef(droppingCustomPin);
+
   useEffect(() => {
     onSelectRef.current = onSelectTract;
   }, [onSelectTract]);
+
+  useEffect(() => {
+    onSelectParkingRef.current = onSelectParkingCandidate;
+  }, [onSelectParkingCandidate]);
+
+  useEffect(() => {
+    onDropPinRef.current = onDropCustomPin;
+  }, [onDropCustomPin]);
+
+  useEffect(() => {
+    droppingPinRef.current = droppingCustomPin;
+  }, [droppingCustomPin]);
 
   // 1. Initialize Leaflet map once
   useEffect(() => {
@@ -75,11 +108,11 @@ export function LeafletMap({
       preferCanvas: true,
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", {
-      attribution: "Basemap: USGS The National Map (US Public Domain)",
-      maxNativeZoom: 16,
-      maxZoom: 19,
-    }).addTo(map);
+    map.on("click", (ev: L.LeafletMouseEvent) => {
+      if (droppingPinRef.current) {
+        onDropPinRef.current(ev.latlng.lat, ev.latlng.lng);
+      }
+    });
 
     mapRef.current = map;
     return () => {
@@ -88,7 +121,30 @@ export function LeafletMap({
     };
   }, []);
 
-  // 2. Render choropleth GeoJSON tracts whenever data, metric, or selection changes
+  // 1b. Swap between USGS Street/Topo and USGS Aerial Curb Orthoimagery (both 100% US Public Domain)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (baseTileRef.current) {
+      baseTileRef.current.remove();
+      baseTileRef.current = null;
+    }
+    const url = aerialView
+      ? "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"
+      : "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}";
+    const attribution = aerialView
+      ? "Aerial Orthoimagery: USGS The National Map (US Public Domain)"
+      : "Basemap: USGS The National Map (US Public Domain)";
+    const tile = L.tileLayer(url, {
+      attribution,
+      maxNativeZoom: 16,
+      maxZoom: 19,
+    });
+    tile.addTo(map);
+    baseTileRef.current = tile;
+  }, [aerialView]);
+
+  // 2. Render choropleth GeoJSON tracts (semi-transparent when zoomed into street-level curb view)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -108,14 +164,25 @@ export function LeafletMap({
 
     const spec = METRIC_SPECS[metric];
     const stopSet = new Set((plan?.stops ?? []).map((s) => s.tract_geoid));
+    const inStreetMode = Boolean(streetFocus);
+    const streetGeoid = streetFocus?.geoid ?? null;
 
     const isTouch = window.matchMedia("(hover: none)").matches;
     const layer = L.geoJSON(data.tracts as unknown as GeoJSON.GeoJsonObject, {
       style: (feature) => {
         const props = (feature?.properties ?? {}) as TractProperties;
         const val = getTractMetricValue(props, metric);
-        const isSelected = props.geo_id === selectedTractId;
+        const isSelected = props.geo_id === selectedTractId || props.geo_id === streetGeoid;
         const isPlanned = stopSet.has(props.geo_id);
+        if (inStreetMode) {
+          return {
+            fillColor: colorForMetric(metric, val),
+            fillOpacity: props.geo_id === streetGeoid ? 0.14 : 0.08,
+            color: props.geo_id === streetGeoid ? "#f5c400" : "#64748b",
+            weight: props.geo_id === streetGeoid ? 3 : 0.8,
+            dashArray: props.geo_id === streetGeoid ? "6 4" : undefined,
+          };
+        }
         return {
           fillColor: colorForMetric(metric, val),
           fillOpacity: isSelected ? 0.85 : isPlanned ? 0.78 : 0.62,
@@ -125,7 +192,7 @@ export function LeafletMap({
       },
       onEachFeature: (feature, featureLayer) => {
         const props = (feature.properties ?? {}) as TractProperties;
-        if (!isTouch) {
+        if (!isTouch && !inStreetMode) {
           const val = getTractMetricValue(props, metric);
           const valStr = val !== null ? spec.format(val) : "N/A";
           const title = props.neighborhood || props.tract_name || `Tract ${props.geo_id}`;
@@ -136,7 +203,12 @@ export function LeafletMap({
             { sticky: true, direction: "top", opacity: 0.96 },
           );
         }
-        featureLayer.on("click", () => {
+        featureLayer.on("click", (ev: L.LeafletMouseEvent) => {
+          if (droppingPinRef.current) {
+            L.DomEvent.stopPropagation(ev);
+            onDropPinRef.current(ev.latlng.lat, ev.latlng.lng);
+            return;
+          }
           onSelectRef.current(props);
         });
       },
@@ -144,7 +216,7 @@ export function LeafletMap({
 
     layer.addTo(map);
     tractsLayerRef.current = layer;
-  }, [data, metric, selectedTractId, plan]);
+  }, [data, metric, selectedTractId, plan, streetFocus]);
 
   // 3. Render Bronx ADA vs. non-ADA subway stations
   useEffect(() => {
@@ -184,7 +256,7 @@ export function LeafletMap({
     subwaysLayerRef.current = group;
   }, [data, showSubways]);
 
-  // 4. Render Federal Care Sites (FQHCs & HRSA Health Centers vs. Hospitals)
+  // 4. Render Federal Care Sites
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -229,7 +301,7 @@ export function LeafletMap({
     clinicsLayerRef.current = group;
   }, [data, showClinics]);
 
-  // 5. Render the 4 Saturday Van Stop numbered pins with Audit verdict rings
+  // 5. Render the 4 Saturday Van Stop numbered pins (positioned at exact street parking coordinates when chosen!)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -257,32 +329,40 @@ export function LeafletMap({
     const group = L.layerGroup();
     for (const stop of plan.stops) {
       const props = tractById.get(stop.tract_geoid);
-      if (!props || props.latitude === null || props.longitude === null) {
-        continue;
-      }
+      if (!props) continue;
+      const lat = stop.parking?.latitude ?? props.latitude;
+      const lon = stop.parking?.longitude ?? props.longitude;
+      if (lat === null || lon === null) continue;
+
       const finding = findingByTract.get(stop.tract_geoid);
       const ringColor = severityRingColor(finding?.severity);
+      const isFocusedDay = streetFocus?.day === stop.saturday;
       const icon = L.divIcon({
         className: "",
-        iconSize: [pinSize, pinSize],
-        iconAnchor: [halfPin, halfPin],
-        html:
-          `<div style="width:${pinSize}px;height:${pinSize}px;border-radius:50%;` +
-          `background:#f5c400;border:4px solid ${ringColor};` +
-          `box-shadow:0 2px 8px rgba(0,0,0,0.35);` +
-          `display:flex;align-items:center;justify-content:center;` +
-          `font-weight:800;font-size:${coarsePointer ? 15 : 14}px;color:#15171c;cursor:pointer;">` +
-          `${stop.saturday}` +
-          `</div>`,
+        iconSize: isFocusedDay ? [64, 32] : [pinSize, pinSize],
+        iconAnchor: isFocusedDay ? [32, 16] : [halfPin, halfPin],
+        html: isFocusedDay
+          ? `<div style="padding:4px 9px;border-radius:999px;background:#f5c400;border:3px solid #15171c;` +
+            `box-shadow:0 3px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;` +
+            `font-weight:900;font-size:12px;letter-spacing:0.04em;color:#15171c;white-space:nowrap;">` +
+            `VAN · D${stop.saturday}</div>`
+          : `<div style="width:${pinSize}px;height:${pinSize}px;border-radius:50%;` +
+            `background:#f5c400;border:4px solid ${ringColor};` +
+            `box-shadow:0 2px 8px rgba(0,0,0,0.35);` +
+            `display:flex;align-items:center;justify-content:center;` +
+            `font-weight:800;font-size:${coarsePointer ? 15 : 14}px;color:#15171c;cursor:pointer;">` +
+            `${stop.saturday}` +
+            `</div>`,
       });
-      const marker = L.marker([props.latitude, props.longitude], { icon, zIndexOffset: 1000 });
+      const marker = L.marker([lat, lon], { icon, zIndexOffset: isFocusedDay ? 2000 : 1000 });
       marker.on("click", () => {
         onSelectRef.current(props);
       });
       const hood = props.neighborhood || props.tract_name || stop.tract_geoid;
       const sevText = finding ? finding.severity.toUpperCase() : "PENDING AUDIT";
+      const curbLine = stop.parking ? `<br/>Park: <strong>${escapeHtml(stop.parking.label)}</strong>` : "";
       marker.bindTooltip(
-        `<strong>Saturday ${stop.saturday} · ${escapeHtml(hood)}</strong><br/>` +
+        `<strong>Day ${stop.saturday} · ${escapeHtml(hood)}</strong>${curbLine}<br/>` +
           `Audit: <strong>${escapeHtml(sevText)}</strong>`,
         { direction: "top", offset: [0, -16] },
       );
@@ -290,19 +370,113 @@ export function LeafletMap({
     }
     group.addTo(map);
     stopsLayerRef.current = group;
-  }, [data, plan, audit]);
+  }, [data, plan, audit, streetFocus?.day]);
 
-  // 6. Fly to tract when requested from a Saturday card
+  // 6. Render Street-Level TIGERweb Named Roads + Candidate Curb Markers (`P1`..`P8`)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (streetLayerRef.current) {
+      streetLayerRef.current.remove();
+      streetLayerRef.current = null;
+    }
+    if (!streetFocus) return;
+
+    const group = L.layerGroup();
+
+    if (streetFocus.streets.length > 0) {
+      const roadGeo = L.geoJSON(
+        {
+          type: "FeatureCollection",
+          features: streetFocus.streets,
+        } as unknown as GeoJSON.GeoJsonObject,
+        {
+          style: (feature) => {
+            const cls = feature?.properties?.roadClass;
+            const isMajor = cls === "primary" || cls === "secondary";
+            return {
+              color: aerialView ? "#fde047" : "#1e293b",
+              weight: isMajor ? 3.5 : 2,
+              opacity: aerialView ? 0.75 : 0.55,
+            };
+          },
+          onEachFeature: (feature, roadLayer) => {
+            const name = feature.properties?.name;
+            if (name && name !== "Local street") {
+              roadLayer.bindTooltip(`<strong>${escapeHtml(String(name))}</strong>`, {
+                sticky: true,
+                direction: "top",
+              });
+            }
+          },
+        },
+      );
+      roadGeo.addTo(group);
+    }
+
+    const activeStop = plan?.stops.find((s) => s.saturday === streetFocus.day);
+    const activeSpotId = activeStop?.parking?.id ?? null;
+
+    streetFocus.candidates.forEach((cand, idx) => {
+      const isActive = cand.id === activeSpotId;
+      const bg = isActive ? "#15171c" : cand.kind === "partner_facility" ? "#0284c7" : "#15803d";
+      const fg = "#ffffff";
+      const border = isActive ? "2.5px solid #f5c400" : "2px solid #ffffff";
+      const icon = L.divIcon({
+        className: "",
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        html:
+          `<div style="width:28px;height:28px;border-radius:8px;background:${bg};color:${fg};` +
+          `border:${border};box-shadow:0 2px 6px rgba(0,0,0,0.4);` +
+          `display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;cursor:pointer;">` +
+          `P${idx + 1}</div>`,
+      });
+      const m = L.marker([cand.latitude, cand.longitude], { icon, zIndexOffset: 1500 });
+      m.bindTooltip(
+        `<strong>P${idx + 1} · ${escapeHtml(cand.label)}</strong><br/>` +
+          `<span>${escapeHtml(cand.cornerOrBay)}</span>`,
+        { direction: "top", offset: [0, -12] },
+      );
+      m.on("click", () => {
+        onSelectParkingRef.current(streetFocus.day, cand);
+      });
+      m.addTo(group);
+    });
+
+    group.addTo(map);
+    streetLayerRef.current = group;
+  }, [streetFocus, aerialView, plan]);
+
+  // 7. Fly to tract or street-level curb zoom when requested
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !data || !focusRequest) return;
+    const stopForFocus = plan?.stops.find((s) => s.tract_geoid === focusRequest.geoid);
     const match = data.tracts.features.find((f) => f.properties.geo_id === focusRequest.geoid);
-    if (match && match.properties.latitude !== null && match.properties.longitude !== null) {
-      map.flyTo([match.properties.latitude, match.properties.longitude], Math.max(map.getZoom(), 14), {
-        duration: 0.7,
-      });
+    const targetLat = stopForFocus?.parking?.latitude ?? match?.properties.latitude ?? null;
+    const targetLon = stopForFocus?.parking?.longitude ?? match?.properties.longitude ?? null;
+    if (targetLat !== null && targetLon !== null) {
+      const targetZoom = focusRequest.zoom ?? Math.max(map.getZoom(), 14);
+      map.flyTo([targetLat, targetLon], targetZoom, { duration: 0.75 });
     }
-  }, [data, focusRequest]);
+  }, [data, focusRequest, plan]);
 
-  return <div ref={containerRef} className={styles.mapCanvas} aria-label="Interactive public health equity map" />;
+  // 8. Return smoothly to full county overview when exiting Street Drill-Down
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !data || overviewSeq === 0) return;
+    map.flyTo(data.center, data.zoom, { duration: 0.65 });
+  }, [data, overviewSeq]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`${styles.mapCanvas} ${aerialView ? styles.mapCanvasAerial : ""} ${
+        droppingCustomPin ? styles.mapCanvasCrosshair : ""
+      }`}
+      aria-label="Interactive public health equity and street parking map"
+    />
+  );
 }

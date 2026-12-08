@@ -18,10 +18,23 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
       ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
       : "Plan 4 Saturday mobile clinic stops in The Bronx.";
 
+  const stopsWithParking = (ws.plan?.stops ?? []).filter((s) => Boolean(s.parking));
+  const primaryParkingAddress = stopsWithParking[0]?.parking
+    ? `${stopsWithParking[0].parking.label} (${stopsWithParking[0].parking.streetAddress})`
+    : null;
+
+  function fillPlaceTokens(text: string): string {
+    if (!primaryParkingAddress) return text;
+    return text.replaceAll("[place]", primaryParkingAddress).replaceAll("[lugar]", primaryParkingAddress);
+  }
+
+  const englishFlyerText = ws.flyer ? fillPlaceTokens(ws.flyer.english) : "";
+  const spanishFlyerText = ws.flyer ? fillPlaceTokens(ws.flyer.spanish) : "";
+
   async function copy(lang: "en" | "es") {
     if (!ws.flyer) return;
     try {
-      await navigator.clipboard.writeText(lang === "es" ? ws.flyer.spanish : ws.flyer.english);
+      await navigator.clipboard.writeText(lang === "es" ? spanishFlyerText : englishFlyerText);
       setCopiedLang(lang);
       setTimeout(() => setCopiedLang(null), 1800);
     } catch {
@@ -91,6 +104,29 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
           </div>
         </header>
 
+        {stopsWithParking.length > 0 && (
+          <section className={styles.panel} aria-label="Confirmed street-level parking locations for flyers">
+            <div>
+              <span className={styles.kicker}>Confirmed Street-Level Van Curb Locations (9:00 AM – 2:00 PM)</span>
+              <h2 className={styles.panelTitle}>Where Neighbors Find the Mobile Van</h2>
+            </div>
+            <div className={styles.caveatGrid}>
+              {stopsWithParking.map((s) => {
+                const t = ws.tractIndex.get(s.tract_geoid);
+                const hood = t?.neighborhood || t?.tract_name || `Tract ${s.tract_geoid}`;
+                return (
+                  <div key={`${s.saturday}-${s.tract_geoid}`} className={styles.caveatCard}>
+                    <span className={styles.satNumber}>Day {s.saturday} · Saturday {s.saturday}</span>
+                    <strong>{hood}</strong>
+                    <span className={styles.prose}>📍 {s.parking!.label}</span>
+                    <span className={styles.kpiHint}>{s.parking!.cornerOrBay}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {ws.flyer ? (
           <>
             <div className={styles.mobileLangBar} role="group" aria-label="Flyer language filter">
@@ -128,7 +164,7 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
                     {copiedLang === "en" ? "Copied!" : "Copy English"}
                   </button>
                 </div>
-                <div className={styles.flyerText}>{ws.flyer.english}</div>
+                <div className={styles.flyerText}>{englishFlyerText}</div>
               </article>
 
               <article
@@ -142,7 +178,7 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
                     {copiedLang === "es" ? "¡Copiado!" : "Copy Español"}
                   </button>
                 </div>
-                <div className={styles.flyerText}>{ws.flyer.spanish}</div>
+                <div className={styles.flyerText}>{spanishFlyerText}</div>
               </article>
             </section>
           </>

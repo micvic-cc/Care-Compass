@@ -11,6 +11,7 @@ type TractInspectorProps = {
   pending: boolean;
   onClose: () => void;
   onAssignToDay: (day: number, tract: TractProperties) => void;
+  onDrillStreet?: (day: number, geoid: string) => void;
   onViewInPlan: () => void;
   onReplanAroundTract: (tract: TractProperties) => void;
 };
@@ -37,6 +38,7 @@ export function TractInspector({
   pending,
   onClose,
   onAssignToDay,
+  onDrillStreet,
   onViewInPlan,
   onReplanAroundTract,
 }: TractInspectorProps) {
@@ -171,9 +173,20 @@ export function TractInspector({
       )}
 
       {stop ? (
-        <button type="button" className={styles.askTractBtn} onClick={onViewInPlan}>
-          View Saturday {stop.saturday} details &amp; audit →
-        </button>
+        <div className={styles.actionRow} style={{ flexWrap: "wrap" }}>
+          {onDrillStreet && (
+            <button
+              type="button"
+              className={styles.askTractBtn}
+              onClick={() => onDrillStreet(stop.saturday, tract.geo_id)}
+            >
+              Zoom to Street Level &amp; Pick Exact Van Curb →
+            </button>
+          )}
+          <button type="button" className={styles.smallBtn} style={{ width: "100%" }} onClick={onViewInPlan}>
+            View Day {stop.saturday} schedule &amp; audit details
+          </button>
+        </div>
       ) : (
         <button
           type="button"

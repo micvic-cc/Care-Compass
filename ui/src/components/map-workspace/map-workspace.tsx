@@ -6,6 +6,7 @@ import type { ChoroplethMetric, TractProperties } from "@/lib/map-types";
 import { AgentDrawer, type DrawerTab } from "./agent-drawer";
 import { CockpitScheduleDock } from "./cockpit-schedule-dock";
 import { METRIC_ORDER, METRIC_SPECS } from "./metric-config";
+import { StreetParkingPanel } from "./street-parking-panel";
 import { TractInspector } from "./tract-inspector";
 import type { ClinicWorkspaceState } from "./use-clinic-workspace";
 import styles from "./map-workspace.module.css";
@@ -76,6 +77,13 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
     setDrawerTab("plan");
   }
 
+  function handleDrillStreet(day: number, geoid: string) {
+    setPickingDay(null);
+    if (!isDesktop) {
+      setDrawerOpen(false);
+    }
+    void ws.openStreetDrilldown(day, geoid);
+  }
   function handleFocusStop(geoid: string) {
     setPickingDay(null);
     ws.focusStop(geoid);
@@ -134,11 +142,21 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
         metric={ws.metric}
         showSubways={ws.showSubways && ws.county === "bronx"}
         showClinics={ws.showClinics}
+        aerialView={ws.aerialView}
         plan={ws.plan}
         audit={ws.audit}
         selectedTractId={ws.selectedTract?.geo_id ?? null}
         focusRequest={ws.focusRequest}
+        overviewSeq={ws.overviewSeq}
+        streetFocus={ws.streetFocus}
+        droppingCustomPin={ws.droppingCustomPinDay !== null}
         onSelectTract={handleSelectTract}
+        onSelectParkingCandidate={ws.selectParkingForDay}
+        onDropCustomPin={(lat, lon) => {
+          if (ws.droppingCustomPinDay !== null) {
+            void ws.dropCustomCurbPin(ws.droppingCustomPinDay, lat, lon);
+          }
+        }}
       />
 
       {/* Top Floating Controls */}
@@ -215,6 +233,16 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
 
             <button
               type="button"
+              className={`${styles.layerToggle} ${ws.aerialView ? styles.layerToggleActive : ""}`}
+              aria-pressed={ws.aerialView}
+              onClick={() => ws.setAerialView((v) => !v)}
+              title="Toggle USGS Public Domain high-resolution aerial curb orthoimagery"
+            >
+              Aerial Curb
+            </button>
+
+            <button
+              type="button"
               className={`${styles.layerToggle} ${legendOpen ? styles.layerToggleActive : ""}`}
               aria-pressed={legendOpen}
               onClick={() => setLegendOverride(!legendOpen)}
@@ -234,6 +262,26 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           </button>
         )}
       </div>
+
+      {/* Armed Custom Curb Pin Banner */}
+      {ws.droppingCustomPinDay !== null && (
+        <div
+          className={`${styles.pickingBanner} ${drawerOpen ? styles.pickingBannerWithDrawer : ""}`}
+          role="status"
+        >
+          <span>
+            <strong>Pinning exact van curb for Day {ws.droppingCustomPinDay}:</strong> Click any street corner,
+            shelter curb, or parking lot on the map to snap its cross-streets.
+          </span>
+          <button
+            type="button"
+            className={styles.pickingCancelBtn}
+            onClick={() => ws.setDroppingCustomPinDay(null)}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {/* Armed Day-Picking Banner */}
       {pickingDay !== null && (
@@ -265,10 +313,30 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
         </div>
       )}
 
-      {/* Bottom-left Stack: Tract Inspector or Collapsible Legend (positioned above Cockpit Dock) */}
-      {(ws.selectedTract || showLegendCard) && (
+      {/* Bottom-left Stack: Street-Level Parking Selector, Tract Inspector, or Collapsible Legend */}
+      {(ws.streetFocus || ws.selectedTract || showLegendCard) && (
         <div className={styles.bottomLeft}>
-          {ws.selectedTract && (
+          {ws.streetFocus && (
+            <StreetParkingPanel
+              streetFocus={ws.streetFocus}
+              tract={ws.tractIndex.get(ws.streetFocus.geoid)}
+              activeSpot={
+                ws.plan?.stops.find((s) => s.saturday === ws.streetFocus?.day)?.parking ?? null
+              }
+              aerialView={ws.aerialView}
+              droppingCustomPin={ws.droppingCustomPinDay === ws.streetFocus.day}
+              onToggleAerial={() => ws.setAerialView((v) => !v)}
+              onToggleDropPin={() =>
+                ws.setDroppingCustomPinDay(
+                  ws.droppingCustomPinDay === ws.streetFocus?.day ? null : (ws.streetFocus?.day ?? null),
+                )
+              }
+              onSelectSpot={(spot) => ws.selectParkingForDay(ws.streetFocus!.day, spot)}
+              onClose={ws.closeStreetDrilldown}
+            />
+          )}
+
+          {!ws.streetFocus && ws.selectedTract && (
             <TractInspector
               tract={ws.selectedTract}
               plan={ws.plan}
@@ -277,12 +345,13 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
               pending={ws.pending}
               onClose={() => ws.setSelectedTract(null)}
               onAssignToDay={ws.assignTractToDay}
+              onDrillStreet={handleDrillStreet}
               onViewInPlan={handleViewStopInPlan}
               onReplanAroundTract={handleReplanAroundTract}
             />
           )}
 
-          {showLegendCard && (
+          {!ws.streetFocus && showLegendCard && (
             <section className={styles.legendCard} aria-label="Map legend and spatial scale">
               <div className={styles.legendHeader}>
                 <span className={styles.microLabel}>{activeMetricSpec.label}</span>
@@ -321,8 +390,8 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
         </div>
       )}
 
-      {/* Persistent 4-Day Schedule Cockpit Dock (hidden on mobile only while TractInspector is open) */}
-      {(isDesktop || !ws.selectedTract) && (
+      {/* Persistent 4-Day Schedule Cockpit Dock (hidden on mobile only while TractInspector or StreetParkingPanel is open) */}
+      {(isDesktop || (!ws.selectedTract && !ws.streetFocus)) && (
         <CockpitScheduleDock
           countyName={ws.countyLabel}
           plan={ws.plan}
@@ -338,10 +407,12 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
             setPickingDay(day);
             if (day !== null) {
               ws.setSelectedTract(null);
+              ws.closeStreetDrilldown();
               if (!isDesktop) setDrawerOpen(false);
             }
           }}
           onFocusStop={handleFocusStop}
+          onDrillStreet={handleDrillStreet}
           onSwapDays={ws.swapStopDays}
           onClearDay={ws.removeStopForDay}
           onAutoPlan={handleAutoPlan}
@@ -384,6 +455,7 @@ export function MapWorkspace({ ws, onOpenSchedule, onOpenAudit }: MapWorkspacePr
           tractIndex={ws.tractIndex}
           selectedTractId={ws.selectedTract?.geo_id ?? null}
           onFocusStop={handleFocusStop}
+          onDrillStreet={handleDrillStreet}
           onSwapDays={ws.swapStopDays}
           onSwapAlternate={ws.swapAlternateIntoDay}
           onReAuditCustom={() => void ws.reAuditCustomStops()}

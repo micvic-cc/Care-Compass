@@ -305,6 +305,22 @@
   color: var(--ink);
 }
 
+.parkingDispatchBox {
+  padding: 12px 14px;
+  background: #fffdf0;
+  border: 1.5px solid var(--ink);
+  border-left: 4px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.parkingTitle {
+  font-size: var(--step-0);
+  line-height: 1.3;
+  color: var(--ink);
+}
+
 .stopFooter {
   display: flex;
   align-items: center;

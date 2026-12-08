@@ -97,6 +97,11 @@ export function Chat() {
     }
   }
 
+  function drillStreetOnMap(day: number, geoid: string) {
+    setTab("map");
+    void ws.openStreetDrilldown(day, geoid);
+  }
+
   // Derive supporting-agent trace & live collaboration stages for the Chat Audit Drawer
   const { supportingAgents, chatStages } = useMemo(() => {
     const entries: SupportingAgentEntry[] = [];
@@ -268,6 +273,7 @@ export function Chat() {
             <ScheduleScreen
               ws={syncedWs}
               onInspectOnMap={inspectStopOnMap}
+              onDrillStreetOnMap={drillStreetOnMap}
               onOpenAudit={() => setTab("check")}
               onOpenFlyers={() => setTab("flyers")}
             />

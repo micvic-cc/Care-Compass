@@ -23,6 +23,7 @@ type CockpitScheduleDockProps = {
   drawerOpen: boolean;
   onSelectPickingDay: (day: number | null) => void;
   onFocusStop: (geoid: string) => void;
+  onDrillStreet: (day: number, geoid: string) => void;
   onSwapDays: (dayA: number, dayB: number) => void;
   onClearDay: (day: number) => void;
   onAutoPlan: () => void;
@@ -45,6 +46,7 @@ export function CockpitScheduleDock({
   drawerOpen,
   onSelectPickingDay,
   onFocusStop,
+  onDrillStreet,
   onSwapDays,
   onClearDay,
   onAutoPlan,
@@ -172,19 +174,21 @@ export function CockpitScheduleDock({
                 )}
               </div>
 
-              {/* Row 2: Selected Neighborhood + Key Stats */}
+              {/* Row 2: Selected Neighborhood + Exact Street Curb */}
               {stop ? (
                 <button
                   type="button"
                   className={styles.slotPlaceBtn}
                   onClick={() => onFocusStop(stop.tract_geoid)}
+                  title={stop.parking ? `Curb: ${stop.parking.label} — click Curb below to adjust street spot` : "Click to focus tract on map"}
                 >
                   <span className={styles.slotPlaceName}>{placeName}</span>
                   <span className={styles.slotPlaceMeta}>
-                    {tract?.pct_uninsured !== null && tract?.pct_uninsured !== undefined
-                      ? `${tract.pct_uninsured.toFixed(0)}% unins`
-                      : `Tract ${stop.tract_geoid.slice(-6)}`}
-                    {tract?.total_pop ? ` · ${tract.total_pop.toLocaleString("en-US")} pop` : ""}
+                    {stop.parking
+                      ? `📍 ${stop.parking.label}`
+                      : tract?.pct_uninsured !== null && tract?.pct_uninsured !== undefined
+                        ? `${tract.pct_uninsured.toFixed(0)}% unins · Pick curb`
+                        : `Tract ${stop.tract_geoid.slice(-6)}`}
                   </span>
                 </button>
               ) : (
@@ -223,15 +227,27 @@ export function CockpitScheduleDock({
                     </button>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className={`${styles.slotPickMini} ${isArmed ? styles.slotPickMiniActive : ""}`}
-                  aria-pressed={isArmed}
-                  title={isArmed ? "Cancel map pick" : `Pick Day ${day} location on map`}
-                  onClick={() => onSelectPickingDay(isArmed ? null : day)}
-                >
-                  {isArmed ? "Cancel" : stop ? "Change" : "+ Pick"}
-                </button>
+                <div className={styles.slotRightBtns}>
+                  {stop && (
+                    <button
+                      type="button"
+                      className={styles.slotCurbBtn}
+                      title={`Zoom to street level & pick exact parking curb for Day ${day}`}
+                      onClick={() => onDrillStreet(day, stop.tract_geoid)}
+                    >
+                      Curb
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={`${styles.slotPickMini} ${isArmed ? styles.slotPickMiniActive : ""}`}
+                    aria-pressed={isArmed}
+                    title={isArmed ? "Cancel map pick" : `Pick Day ${day} neighborhood on map`}
+                    onClick={() => onSelectPickingDay(isArmed ? null : day)}
+                  >
+                    {isArmed ? "Cancel" : stop ? "Tract" : "+ Pick"}
+                  </button>
+                </div>
               </div>
             </div>
           );

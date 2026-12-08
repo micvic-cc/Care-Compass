@@ -10,11 +10,48 @@ export type ChoroplethMetric =
 
 export type ResolutionScale = "tract" | "grid_12km" | "facility" | "health_service_area";
 
+export type ParkingSpotKind =
+  | "sheltered_curb"
+  | "ada_transit_plaza"
+  | "transit_entrance"
+  | "transit_corridor_curb"
+  | "partner_facility"
+  | "custom_curb";
+
+export type ParkingSpot = {
+  id: string;
+  kind: ParkingSpotKind;
+  label: string;
+  streetAddress: string;
+  crossStreet: string;
+  cornerOrBay: string;
+  adaAccessible: boolean;
+  distanceMeters: number | null;
+  vanClearanceNote: string;
+  permitNote: string;
+  latitude: number;
+  longitude: number;
+  source: string;
+};
+
+export type StreetLineFeature = {
+  type: "Feature";
+  properties: {
+    name: string;
+    roadClass: "primary" | "secondary" | "local";
+  };
+  geometry: {
+    type: "LineString" | "MultiLineString";
+    coordinates: unknown;
+  };
+};
+
 export type PlanStop = {
   saturday: number;
   tract_geoid: string;
   reason: string;
   resolution: ResolutionScale;
+  parking?: ParkingSpot | null;
 };
 
 export type RankedLocation = {

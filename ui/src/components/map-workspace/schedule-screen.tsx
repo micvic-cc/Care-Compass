@@ -7,6 +7,7 @@ import styles from "./screens.module.css";
 type ScheduleScreenProps = {
   ws: ClinicWorkspaceState;
   onInspectOnMap: (geoid: string) => void;
+  onDrillStreetOnMap: (day: number, geoid: string) => void;
   onOpenAudit: () => void;
   onOpenFlyers: () => void;
 };
@@ -29,6 +30,7 @@ function formatScale(scale: string): string {
 export function ScheduleScreen({
   ws,
   onInspectOnMap,
+  onDrillStreetOnMap,
   onOpenAudit,
   onOpenFlyers,
 }: ScheduleScreenProps) {
@@ -260,6 +262,64 @@ export function ScheduleScreen({
                       </div>
 
                       <p className={styles.prose}>{stop.reason}</p>
+
+                      {/* Street-Level Van Parking & Driver Dispatch Block */}
+                      <div className={styles.parkingDispatchBox}>
+                        <div className={styles.panelHeaderRow}>
+                          <span className={styles.kicker}>Exact Street Parking &amp; Driver Dispatch</span>
+                          {stop.parking && (
+                            <span className={styles.scaleBadge}>
+                              {stop.parking.adaAccessible ? "ADA Curb Boarding" : "Verify Curb Ramp"}
+                            </span>
+                          )}
+                        </div>
+                        {stop.parking ? (
+                          <>
+                            <strong className={styles.parkingTitle}>📍 {stop.parking.label}</strong>
+                            <p className={styles.prose}>{stop.parking.cornerOrBay}</p>
+                            <p className={styles.kpiHint}>
+                              <strong>Van spec:</strong> {stop.parking.vanClearanceNote}
+                            </p>
+                            <p className={styles.kpiHint}>
+                              <strong>Permit:</strong> {stop.parking.permitNote} · <strong>GPS:</strong>{" "}
+                              {stop.parking.latitude.toFixed(5)}, {stop.parking.longitude.toFixed(5)}
+                            </p>
+                            <div className={styles.badgeRow} style={{ marginTop: 4 }}>
+                              <button
+                                type="button"
+                                className={styles.primaryBtn}
+                                style={{ padding: "6px 12px", minHeight: 34 }}
+                                onClick={() => onDrillStreetOnMap(stop.saturday, stop.tract_geoid)}
+                              >
+                                Adjust Street Curb on Map →
+                              </button>
+                              <a
+                                className={styles.secondaryBtn}
+                                style={{ padding: "6px 12px", minHeight: 34, textDecoration: "none" }}
+                                href={`https://www.google.com/maps/search/?api=1&query=${stop.parking.latitude},${stop.parking.longitude}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Google Maps ↗
+                              </a>
+                            </div>
+                          </>
+                        ) : (
+                          <div className={styles.panelHeaderRow}>
+                            <span className={styles.kpiHint}>
+                              Scanning nearby sheltered curbs &amp; transit plazas…
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.primaryBtn}
+                              style={{ padding: "6px 12px", minHeight: 34 }}
+                              onClick={() => onDrillStreetOnMap(stop.saturday, stop.tract_geoid)}
+                            >
+                              Pick Exact Street Curb →
+                            </button>
+                          </div>
+                        )}
+                      </div>
 
                       {tract?.nearest_subway_name && (
                         <div className={styles.transitStrip}>
