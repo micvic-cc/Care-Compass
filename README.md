@@ -38,7 +38,7 @@ and tells her what the data cannot support.
 
 ## What it produces: the Clinic Plan
 
-One message in, a four-part Clinic Plan out, in 60 to 110 seconds.
+One message in, a four-part Clinic Plan out, in about 90 to 140 seconds.
 
 1. Where the van goes, and why. Eight tracts in rank order. The first four are suggested
    for the four Saturdays. The other four are alternates to swap in.
@@ -111,7 +111,7 @@ between agents are in [backend/agents/siting/nodes.py](backend/agents/siting/nod
 |---|---|---|---|
 | `planner` | Chooses between four rankings, exact about evidence | `score_and_rank_tracts` (ours), MCP Toolbox planning lookups | `candidates`, `draft_plan` |
 | `auditor` | Skeptical, cites and qualifies | `run_equity_audit` (ours), MCP Toolbox audit tools | `audit_numbers`, `audit_report`, `audit_status` |
-| `explainer` | Warm, plain, sixth-grade, no hedging | `get_outreach_tract_brief` | `outreach_materials` |
+| `explainer` | Warm, plain, sixth-grade, no hedging | MCP Toolbox: `get_outreach_tract_brief`, `get_stop_parking_curbs` | `outreach_materials` |
 
 The rule the design rests on: race and ethnicity are never a ranking input and always
 an audit of the output. Each agent sees only the input its step gives it
@@ -186,7 +186,11 @@ sources: [backend/docs/deck-lines.md](backend/docs/deck-lines.md).
 - The planner's first choice varies between runs. The audit result does not, because
   code computes it.
 - Fulton has place names but no transit figures.
-- The flyer leaves place, date and cost blank, because no data confirms them.
+- The agents leave place, date and cost blank in every flyer, because no data confirms
+  them. The web app's Flyers screen then fills in the place with its top curb candidate
+  for each stop: a bus shelter, transit stop or station plaza from public transit data,
+  or a federal clinic site or street corner where there is none nearby. Nobody has
+  confirmed that a van may park there, so treat it as a suggestion.
 - The eval cases in `backend/tests/eval/` were not re-run after the last prompt and
   tool changes.
 
