@@ -366,11 +366,11 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
                 </button>
               </div>
               <div className={styles.caveatGrid}>
-                {audit.findings.map((f) => {
+                {audit.findings.map((f, idx) => {
                   const t = ws.tractIndex.get(f.tract_geoid);
                   const hood = t?.neighborhood || t?.tract_name || `Tract ${f.tract_geoid}`;
                   return (
-                    <article key={f.tract_geoid} className={styles.caveatCard}>
+                    <article key={`${f.tract_geoid}-${idx}`} className={styles.caveatCard}>
                       <div className={styles.badgeRow} style={{ justifyContent: "space-between" }}>
                         <strong>{hood}</strong>
                         <span

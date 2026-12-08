@@ -65,6 +65,10 @@ export function AgentCollaborationViz({
   explainerTools = [],
   onSelectAgent,
 }: AgentCollaborationVizProps) {
+  const uniquePlannerTools = Array.from(new Set(plannerTools));
+  const uniqueAuditorTools = Array.from(new Set(auditorTools));
+  const uniqueExplainerTools = Array.from(new Set(explainerTools));
+
   const hasRevise =
     stages.auditor === "revise" ||
     audit?.verdict === "revise" ||
@@ -141,8 +145,8 @@ export function AgentCollaborationViz({
         </p>
         <div className={styles.tagRow}>
           <span className={styles.guardTag}>Denied Race Input</span>
-          {plannerTools.slice(0, 3).map((tool) => (
-            <code key={tool} className={styles.toolMini}>
+          {uniquePlannerTools.slice(0, 3).map((tool, idx) => (
+            <code key={`${tool}-${idx}`} className={styles.toolMini}>
               {tool}()
             </code>
           ))}
@@ -175,8 +179,8 @@ export function AgentCollaborationViz({
         </p>
         <div className={styles.tagRow}>
           <span className={styles.auditSourceTag}>+ a4i_audit.tract_demographics</span>
-          {auditorTools.slice(0, 2).map((tool) => (
-            <code key={tool} className={styles.toolMini}>
+          {uniqueAuditorTools.slice(0, 2).map((tool, idx) => (
+            <code key={`${tool}-${idx}`} className={styles.toolMini}>
               {tool}()
             </code>
           ))}
@@ -241,8 +245,8 @@ export function AgentCollaborationViz({
         </p>
         <div className={styles.tagRow}>
           <span className={styles.guardTag}>EN / ES · Zero Jargon</span>
-          {explainerTools.slice(0, 2).map((tool) => (
-            <code key={tool} className={styles.toolMini}>
+          {uniqueExplainerTools.slice(0, 2).map((tool, idx) => (
+            <code key={`${tool}-${idx}`} className={styles.toolMini}>
               {tool}()
             </code>
           ))}
