@@ -24,6 +24,39 @@
   background: var(--ink-wash);
 }
 
+.clear {
+  align-self: center;
+  margin-top: auto;
+  padding: 10px 20px;
+  font: inherit;
+  font-size: var(--step--1);
+  line-height: 20px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-rest);
+  cursor: pointer;
+  transition:
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-press) var(--ease-out);
+}
+
+.clear:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.clear:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .clear:hover:not(:disabled) {
+    box-shadow: var(--shadow-raised);
+  }
+}
+
 .profile {
   display: flex;
   flex-direction: column;

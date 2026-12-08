@@ -94,7 +94,9 @@ export function Chat() {
         schedule={latestOfKind(chat.items, "schedule")}
         pending={chat.pending}
         bearMood={bearMood}
+        canClear={chat.items.length > 0 && !chat.pending}
         onBearDone={finishBear}
+        onClear={chat.clearChat}
         onClose={() => setPanelOpen(false)}
       />
       <BottomNav tab={tab} onTab={setTab} />

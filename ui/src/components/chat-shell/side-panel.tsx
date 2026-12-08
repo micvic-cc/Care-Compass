@@ -12,7 +12,9 @@ type SidePanelProps = {
   schedule?: ScheduleComponent;
   pending: boolean;
   bearMood: BearMood;
+  canClear: boolean;
   onBearDone: () => void;
+  onClear: () => void;
   onClose: () => void;
 };
 
@@ -71,12 +73,14 @@ function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "sched
  * Shows the bear, its status and the current plan beside the chat on
  * wide screens. When the panel is open, the bear moves here from the top
  * center of the chat and keeps its working and done animations. Clicking
- * the bear closes the panel and sends it back to the chat.
+ * the bear closes the panel and sends it back to the chat. The button at
+ * the bottom clears the chat. It is off while the chat is empty or a
+ * reply is on its way.
  * The schedule wins over the ranking, because it is the later step. The
  * panel stays in the page when it is closed, so it can slide out. A
  * closed panel is inert, so focus and screen readers skip it.
  */
-export function SidePanel({ open, ranking, schedule, pending, bearMood, onBearDone, onClose }: SidePanelProps) {
+export function SidePanel({ open, ranking, schedule, pending, bearMood, canClear, onBearDone, onClear, onClose }: SidePanelProps) {
   return (
     <div className={open ? `${styles.slot} ${styles.slotOpen}` : styles.slot} inert={!open}>
       <aside id={planPanelId} className={styles.panel} aria-label="Current plan">
@@ -94,6 +98,9 @@ export function SidePanel({ open, ranking, schedule, pending, bearMood, onBearDo
           </p>
         </div>
         <PlanList ranking={ranking} schedule={schedule} />
+        <button type="button" className={styles.clear} disabled={!canClear} onClick={onClear}>
+          Clear chat
+        </button>
       </aside>
     </div>
   );

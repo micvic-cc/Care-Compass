@@ -113,6 +113,18 @@ export function useChatSession(online: boolean) {
     );
   }
 
+  /**
+   * Empties the one running chat and forgets the agent session, so the
+   * next message starts a new session. The draft stays, because the user
+   * may be typing the next question.
+   */
+  function clearChat() {
+    setItems([]);
+    setComposerError(undefined);
+    setSessionId(undefined);
+    setSource(undefined);
+  }
+
   function changeDraft(value: string) {
     setDraft(value);
     setComposerError(undefined);
@@ -131,5 +143,6 @@ export function useChatSession(online: boolean) {
     retry,
     changeDraft,
     markRevealed,
+    clearChat,
   };
 }
