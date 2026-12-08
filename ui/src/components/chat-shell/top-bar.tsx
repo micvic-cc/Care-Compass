@@ -20,7 +20,7 @@ function sourceLabel(source?: ChatSource, sessionId?: string): string {
   if (source === "agent") {
     return sessionId ? `Live agent, session ${sessionId.slice(0, 8)}` : "Live agent";
   }
-  return "Clinic plan";
+  return "Care Compass";
 }
 
 /**

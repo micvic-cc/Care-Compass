@@ -1,6 +1,6 @@
 # ui
 
-The Next.js front end for the Table 5 Clinic Plan.
+The Next.js front end for Care Compass, the Table 5 app.
 
 ## Run locally
 

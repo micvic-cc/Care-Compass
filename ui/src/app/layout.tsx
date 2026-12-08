@@ -10,7 +10,7 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Table 5 Clinic Plan",
+  title: "Care Compass",
   description: "Mobile clinic siting for Agents for Impact 2026, table 5",
 };
 
