@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Bear, BearAvatar } from "@/components/bear/bear";
 import type { ChatResponse, ChatTurn, ToolCall } from "@/lib/chat-types";
 import styles from "./chat.module.css";
 
@@ -82,7 +83,14 @@ export function Chat() {
         )}
         {turns.map((turn) => (
           <li key={turn.id} className={turn.author === "you" ? styles.userTurn : styles.agentTurn}>
-            <span className={styles.label}>{turn.author}</span>
+            {turn.author === "you" ? (
+              <span className={styles.label}>{turn.author}</span>
+            ) : (
+              <span className={styles.speaker}>
+                <BearAvatar />
+                <span className={styles.label}>{turn.author}</span>
+              </span>
+            )}
             {turn.toolCalls.map((call, index) => (
               <code key={index} className={styles.tool}>
                 {formatToolCall(call)}
@@ -91,7 +99,11 @@ export function Chat() {
             {turn.text && <p className={styles.text}>{turn.text}</p>}
           </li>
         ))}
-        {pending && <li className={styles.label}>Agents are working</li>}
+        {pending && (
+          <li>
+            <Bear animation="map" size={96} />
+          </li>
+        )}
       </ol>
 
       {error && <p className={styles.error}>{error}</p>}

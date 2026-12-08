@@ -58,6 +58,12 @@
   gap: 0.375rem;
 }
 
+.speaker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .userTurn {
   padding-left: 1rem;
   border-left: 2px solid var(--accent);
