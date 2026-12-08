@@ -47,22 +47,15 @@ The bear shows only at the top center of the chat, so no notice has an avatar. T
 | `session_lost` | 502 | E6 |
 | `empty_reply` | 502 | E9 |
 
-## How to make each state in mock mode
+## How to make each state
 
-Run the UI without `AGENT_URL`. Then send these messages:
+The chat route has no mock mode, so most states come only from a real failure of the agent server. Open `/states` to see each one with mock data.
 
-| State | Message or action |
+| State | How to make it with the running app |
 |-------|-------------------|
-| E1 | `hello #fail:agent_unreachable` |
-| E2 | `plan #slow` (the reply comes after 25 s) |
-| E3 | `hello #fail:timeout` |
+| E1 | Run the UI without `AGENT_URL`, or stop the agent server, and send a message. |
 | E4 | Turn off the network, for example with the offline mode of the browser tools. |
-| E5 | `plan #badcard` |
-| E6 | `hello #fail:session_lost` |
-| E7 | Ask for a plan, then type `1, 1, 2` |
-| E8 | Ask for a plan, then send `2 1 3 4 #unsaved` |
-| E9 | `hello #fail:empty_reply` |
-| E10 | Press Send with an empty composer, or send `x #fail:bad_request` |
+| E10 | Press Send with an empty composer. |
 | E11 | Block the mic for the site in the browser settings, then click the mic button. |
 | E12 | Click the mic button and say nothing. |
 

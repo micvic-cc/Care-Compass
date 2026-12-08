@@ -47,18 +47,9 @@ A tool response can show a card in the chat. The route reads `functionResponse` 
 
 The types are in `src/lib/chat-types.ts`. A payload with the wrong shape shows a fallback card and not the data.
 
-### Mock test hooks
+### No mock mode
 
-In mock mode, put a hook in a message to test a state without a broken agent:
-
-| Hook | Result |
-|---|---|
-| `#fail:<code>` | The route returns this error code. Codes: `bad_request`, `agent_unreachable`, `agent_error`, `timeout`, `session_lost`, `empty_reply`. |
-| `#slow` | The route waits 25 seconds before it answers. |
-| `#badcard` | The planner sends a map with bad data. |
-| `#unsaved` | With an order such as `2 1 3 4 #unsaved`, the schedule is not saved. |
-
-A message that holds only stop numbers, or that starts with `Use this order:`, returns a schedule. The message `Save the schedule again.` returns a saved schedule in the first order. Open http://localhost:3000/states to see all cards and error states at once. The full list of error states is in `docs/error-states.md`.
+The chat route answers only from the agent server. Without `AGENT_URL`, every message returns `agent_unreachable`, so no invented plan reaches the screen. Open http://localhost:3000/states to see all cards and error states with mock data. The full list of error states is in `docs/error-states.md`.
 
 ## Voice input
 

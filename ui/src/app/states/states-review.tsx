@@ -134,8 +134,7 @@ export function StatesReview() {
       <header className={styles.header}>
         <h1 className={styles.title}>Chat cards and error states</h1>
         <p className={styles.subtitle}>
-          Each failure keeps the user&apos;s message and gives one next step. Test any of them in mock mode by typing
-          #fail:&lt;code&gt; or #slow.
+          Each failure keeps the user&apos;s message and gives one next step. The cards here use mock data.
         </p>
       </header>
 
