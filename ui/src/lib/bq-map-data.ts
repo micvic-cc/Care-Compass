@@ -31,7 +31,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     name: "The Bronx, NY",
     fips: "36005",
     dataset: process.env.A4I_BRONX_DATASET ?? "a4i_health_bronx",
-    center: [40.8448, -73.8648],
+    center: [40.8448, -73.835],
     zoom: 12,
     hasTransitLayer: true,
     hasLackTransportCol: true,

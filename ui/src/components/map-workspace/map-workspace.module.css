@@ -15,6 +15,10 @@
   z-index: 1;
 }
 
+.mapCanvas :global(.leaflet-tile-pane) {
+  filter: grayscale(100%) contrast(0.88) brightness(1.06);
+}
+
 /* Top-left floating control stack */
 .topControls {
   position: absolute;

@@ -6,6 +6,9 @@ import {
   extractTurnFromAdkEvent,
   parseAgentAudit,
   parseAgentPlan,
+  parseWorkflowAudit,
+  parseWorkflowFlyer,
+  parseWorkflowPlan,
   splitBilingualFlyer,
   type RawAdkEvent,
 } from "@/lib/stream-parser";
@@ -130,6 +133,52 @@ export async function POST(request: Request) {
         let sawAudit = false;
         let sawExplanation = false;
         let activeRole: "planner" | "auditor" | "explainer" = "planner";
+        const mergedState: Record<string, unknown> = {};
+
+        const emitStructuredFromState = (stateObj: Record<string, unknown>, forceReconcile = false) => {
+          // 1. Workflow or simple-schema Plan
+          if (forceReconcile || stateObj.draft_plan || stateObj.final_plan || stateObj.plan) {
+            const wfPlan = parseWorkflowPlan(mergedState);
+            const simplePlan = stateObj.plan ? parseAgentPlan(stateObj.plan) : null;
+            const resolvedPlan = wfPlan ?? simplePlan;
+            if (resolvedPlan) {
+              sawPlan = true;
+              send({ type: "plan", plan: resolvedPlan });
+              send({ type: "stage", agent: "planner", state: "done" });
+            }
+          }
+
+          // 2. Workflow or simple-schema Audit
+          if (forceReconcile || stateObj.audit_report || stateObj.audit) {
+            const wfAudit = parseWorkflowAudit(mergedState);
+            const simpleAudit = stateObj.audit ? parseAgentAudit(stateObj.audit) : null;
+            const resolvedAudit = wfAudit ?? simpleAudit;
+            if (resolvedAudit) {
+              sawAudit = true;
+              send({ type: "audit", audit: resolvedAudit });
+              send({
+                type: "stage",
+                agent: "auditor",
+                state: resolvedAudit.verdict === "revise" ? "revise" : "done",
+              });
+            }
+          }
+
+          // 3. Workflow outreach_materials or plain explanation
+          if (forceReconcile || stateObj.outreach_materials || stateObj.explanation) {
+            const wfFlyer = parseWorkflowFlyer(mergedState.outreach_materials);
+            const plainFlyer =
+              !wfFlyer && typeof mergedState.explanation === "string" && mergedState.explanation.trim()
+                ? splitBilingualFlyer(mergedState.explanation)
+                : null;
+            const resolvedFlyer = wfFlyer ?? plainFlyer;
+            if (resolvedFlyer) {
+              sawExplanation = true;
+              send({ type: "explanation", flyer: resolvedFlyer });
+              send({ type: "stage", agent: "explainer", state: "done" });
+            }
+          }
+        };
 
         const handleAdkPayload = (rawJson: string) => {
           let adkEvent: RawAdkEvent;
@@ -158,19 +207,22 @@ export async function POST(request: Request) {
           }
 
           const delta = adkEvent.actions?.stateDelta ?? {};
-          const planCandidate = delta.plan ?? (role === "planner" ? turn?.text : null);
-          if (planCandidate) {
-            const parsedPlan = parseAgentPlan(planCandidate);
+          if (Object.keys(delta).length > 0) {
+            Object.assign(mergedState, delta);
+            emitStructuredFromState(delta);
+          }
+
+          // Fallback text parsing for simple-schema agents without stateDelta
+          if (!sawPlan && role === "planner" && turn?.text) {
+            const parsedPlan = parseAgentPlan(turn.text);
             if (parsedPlan) {
               sawPlan = true;
               send({ type: "plan", plan: parsedPlan });
               send({ type: "stage", agent: "planner", state: "done" });
             }
           }
-
-          const auditCandidate = delta.audit ?? (role === "auditor" ? turn?.text : null);
-          if (auditCandidate) {
-            const parsedAudit = parseAgentAudit(auditCandidate);
+          if (!sawAudit && role === "auditor" && turn?.text) {
+            const parsedAudit = parseAgentAudit(turn.text);
             if (parsedAudit) {
               sawAudit = true;
               send({ type: "audit", audit: parsedAudit });
@@ -181,16 +233,9 @@ export async function POST(request: Request) {
               });
             }
           }
-
-          const explanationCandidate =
-            typeof delta.explanation === "string"
-              ? delta.explanation
-              : role === "explainer" && turn?.text
-                ? turn.text
-                : null;
-          if (explanationCandidate) {
+          if (!sawExplanation && role === "explainer" && turn?.text) {
             sawExplanation = true;
-            send({ type: "explanation", flyer: splitBilingualFlyer(explanationCandidate) });
+            send({ type: "explanation", flyer: splitBilingualFlyer(turn.text) });
             send({ type: "stage", agent: "explainer", state: "done" });
           }
         };
@@ -212,36 +257,12 @@ export async function POST(request: Request) {
           }
         }
 
-        // Reconcile final session.state in case ADK persisted output_key silently
-        if (!sawPlan || !sawAudit || !sawExplanation) {
-          const state = await fetchSessionState(config, sessionId, signal);
-          if (state) {
-            if (!sawPlan && state.plan) {
-              const parsedPlan = parseAgentPlan(state.plan);
-              if (parsedPlan) {
-                sawPlan = true;
-                send({ type: "plan", plan: parsedPlan });
-                send({ type: "stage", agent: "planner", state: "done" });
-              }
-            }
-            if (!sawAudit && state.audit) {
-              const parsedAudit = parseAgentAudit(state.audit);
-              if (parsedAudit) {
-                sawAudit = true;
-                send({ type: "audit", audit: parsedAudit });
-                send({
-                  type: "stage",
-                  agent: "auditor",
-                  state: parsedAudit.verdict === "revise" ? "revise" : "done",
-                });
-              }
-            }
-            if (!sawExplanation && typeof state.explanation === "string" && state.explanation.trim()) {
-              sawExplanation = true;
-              send({ type: "explanation", flyer: splitBilingualFlyer(state.explanation) });
-              send({ type: "stage", agent: "explainer", state: "done" });
-            }
-          }
+        // Always reconcile final session.state so full 4-stop outreach_materials,
+        // final_plan, and audit_report are captured even if omitted from SSE deltas
+        const state = await fetchSessionState(config, sessionId, signal);
+        if (state) {
+          Object.assign(mergedState, state);
+          emitStructuredFromState(state, true);
         }
 
         send({ type: "done" });

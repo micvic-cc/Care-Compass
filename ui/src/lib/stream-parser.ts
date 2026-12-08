@@ -73,9 +73,10 @@ export function parseAgentPlan(raw: unknown): AgentPlan | null {
     const sat = Number(s.saturday);
     const geoid = typeof s.tract_geoid === "string" ? s.tract_geoid.trim() : "";
     const reason = typeof s.reason === "string" ? s.reason.trim() : "";
-    const res = typeof s.resolution === "string" && VALID_SCALES.has(s.resolution as ResolutionScale)
-      ? (s.resolution as ResolutionScale)
-      : "tract";
+    const res =
+      typeof s.resolution === "string" && VALID_SCALES.has(s.resolution as ResolutionScale)
+        ? (s.resolution as ResolutionScale)
+        : "tract";
     if (Number.isInteger(sat) && sat >= 1 && sat <= 4 && /^\d{11}$/.test(geoid) && reason) {
       stops.push({ saturday: sat, tract_geoid: geoid, reason, resolution: res });
     }
@@ -85,6 +86,86 @@ export function parseAgentPlan(raw: unknown): AgentPlan | null {
     county_fips: record.county_fips,
     stops: stops.sort((a, b) => a.saturday - b.saturday),
     problem: typeof record.problem === "string" ? record.problem : null,
+  };
+}
+
+/**
+ * Parses the live ADK Workflow state (`draft_plan` / `final_plan` + `candidates`)
+ * produced by `clinic_plan/siting/nodes.py`.
+ */
+export function parseWorkflowPlan(state: Record<string, unknown>): AgentPlan | null {
+  const rawPlan = (state.final_plan ?? state.draft_plan) as Record<string, unknown> | null | undefined;
+  if (!rawPlan || typeof rawPlan !== "object") {
+    return null;
+  }
+  const stopIds = Array.isArray(rawPlan.stops)
+    ? rawPlan.stops.filter((x): x is string => typeof x === "string" && /^\d{11}$/.test(x))
+    : [];
+  if (stopIds.length === 0) {
+    return null;
+  }
+
+  const rankingId = typeof rawPlan.ranking_id === "string" ? rawPlan.ranking_id : "";
+  const rankingLabel = typeof rawPlan.ranking_label === "string" ? rawPlan.ranking_label : "Selected ranking";
+  const choiceReason = typeof rawPlan.choice_reason === "string" ? rawPlan.choice_reason.trim() : "";
+  const reasonsMap =
+    rawPlan.reasons && typeof rawPlan.reasons === "object"
+      ? ((rawPlan.reasons as Record<string, unknown>)[rankingId] as Record<string, unknown> | undefined)
+      : undefined;
+
+  // Optionally enrich reasons from candidates.candidates[*].stops[*].facts
+  const factsByGeoid = new Map<string, string>();
+  const candsRoot = state.candidates as { candidates?: Array<Record<string, unknown>> } | null | undefined;
+  if (candsRoot && Array.isArray(candsRoot.candidates)) {
+    const matchedCand =
+      candsRoot.candidates.find((c) => c.id === rankingId) ?? candsRoot.candidates[0];
+    if (matchedCand && Array.isArray(matchedCand.stops)) {
+      for (const s of matchedCand.stops as Array<Record<string, unknown>>) {
+        const gid = typeof s.geo_id === "string" ? s.geo_id : "";
+        const facts = Array.isArray(s.facts) ? (s.facts as Array<Record<string, unknown>>) : [];
+        const parts = facts
+          .filter((f) => f.value !== null && f.value !== undefined)
+          .slice(0, 4)
+          .map((f) => {
+            const unit = typeof f.unit === "string" && f.unit === "%" ? "%" : f.unit ? ` ${f.unit}` : "";
+            return `${f.label}: ${f.value}${unit}`;
+          });
+        if (gid && parts.length > 0) {
+          factsByGeoid.set(gid, parts.join(" · "));
+        }
+      }
+    }
+  }
+
+  const stops: PlanStop[] = stopIds.slice(0, 4).map((geoid, idx) => {
+    const specificReason =
+      reasonsMap && typeof reasonsMap[geoid] === "string" ? String(reasonsMap[geoid]).trim() : "";
+    const factLine = factsByGeoid.get(geoid) ?? "";
+    const combined = [
+      specificReason || `Selected under "${rankingLabel}".`,
+      factLine,
+      idx === 0 && choiceReason && !specificReason ? choiceReason : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return {
+      saturday: idx + 1,
+      tract_geoid: geoid,
+      reason: combined,
+      resolution: "tract",
+    };
+  });
+
+  const fips =
+    typeof state.county_fips === "string" && state.county_fips
+      ? state.county_fips
+      : stopIds[0].slice(0, 5);
+
+  return {
+    status: "planned",
+    county_fips: fips,
+    stops,
+    problem: null,
   };
 }
 
@@ -105,15 +186,146 @@ export function parseAgentAudit(raw: unknown): AgentAudit | null {
     if (!item || typeof item !== "object") continue;
     const f = item as Record<string, unknown>;
     const geoid = typeof f.tract_geoid === "string" ? f.tract_geoid.trim() : "";
-    const sev = typeof f.severity === "string" && VALID_SEVERITIES.has(f.severity as AuditFinding["severity"])
-      ? (f.severity as AuditFinding["severity"])
-      : "warn";
+    const sev =
+      typeof f.severity === "string" && VALID_SEVERITIES.has(f.severity as AuditFinding["severity"])
+        ? (f.severity as AuditFinding["severity"])
+        : "warn";
     const detail = typeof f.detail === "string" ? f.detail.trim() : "";
     if (geoid && detail) {
       findings.push({ tract_geoid: geoid, severity: sev, detail });
     }
   }
   return { verdict: record.verdict, findings };
+}
+
+/**
+ * Parses the live ADK Workflow `audit_report` list + `audit_status`
+ * produced by `clinic_plan/siting/nodes.py` (`route_on_audit`).
+ */
+export function parseWorkflowAudit(state: Record<string, unknown>): AgentAudit | null {
+  const reportList = state.audit_report;
+  if (!Array.isArray(reportList) || reportList.length === 0) {
+    return null;
+  }
+  const latest = reportList[reportList.length - 1] as Record<string, unknown>;
+  if (!latest || typeof latest !== "object") {
+    return null;
+  }
+
+  const auditStatus = typeof state.audit_status === "string" ? state.audit_status : "";
+  const rejectedEarlier = reportList.some(
+    (entry) => entry && typeof entry === "object" && (entry as Record<string, unknown>).verdict === "reject",
+  );
+  const latestRejected = latest.verdict === "reject";
+  const verdict: "approve" | "revise" =
+    latestRejected || auditStatus === "REVISE" ? "revise" : "approve";
+
+  const numbers = (latest.numbers ?? {}) as Record<string, unknown>;
+  const guide = (numbers.guide ?? {}) as Record<string, unknown>;
+  const groups = Array.isArray(numbers.groups) ? (numbers.groups as Array<Record<string, unknown>>) : [];
+  const comm = (numbers.communication ?? {}) as Record<string, unknown>;
+  const stopIds = Array.isArray(numbers.stops)
+    ? numbers.stops.filter((x): x is string => typeof x === "string")
+    : [];
+
+  const groupMetrics = groups
+    .filter((g) => g.judged && typeof g.representation === "number")
+    .map((g) => `${g.group}: ${Number(g.representation).toFixed(2)}×`)
+    .join(", ");
+
+  const coveragePct =
+    typeof numbers.overall_coverage === "number"
+      ? `${(numbers.overall_coverage * 100).toFixed(1)}% of high-need residents`
+      : "";
+  const langNote =
+    typeof comm.pct_limited_english_near_stops === "number"
+      ? `Limited English near stops: ${comm.pct_limited_english_near_stops}% (no internet: ${comm.pct_no_internet_near_stops ?? "—"}%).`
+      : "";
+  const rejectedNote =
+    rejectedEarlier && !latestRejected
+      ? `Auditor rejected an earlier draft (${reportList.length} attempts total) before accepting "${String(latest.label ?? "")}". `
+      : "";
+
+  const findingSummary = [
+    rejectedNote + (typeof latest.finding === "string" ? latest.finding.trim() : ""),
+    coveragePct ? `Catchment reach: ${coveragePct}.` : "",
+    groupMetrics ? `Representation ratios: ${groupMetrics}.` : "",
+    langNote,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const breached = Boolean(guide.breached);
+  const severity: "pass" | "warn" | "fail" = latestRejected
+    ? "fail"
+    : breached || rejectedEarlier
+      ? "warn"
+      : "pass";
+
+  const findings: AuditFinding[] = stopIds.map((geoid) => ({
+    tract_geoid: geoid,
+    severity,
+    detail: findingSummary || `Audit of "${String(latest.label ?? "plan")}": ${verdict.toUpperCase()}.`,
+  }));
+
+  return { verdict, findings };
+}
+
+/**
+ * Parses `outreach_materials` from `clinic_plan/siting/nodes.py` (`assemble_clinic_plan`),
+ * formatting all 4 stops cleanly into English and Spanish sections.
+ */
+export function parseWorkflowFlyer(raw: unknown): BilingualFlyer | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const stops = (raw as { stops?: unknown }).stops;
+  if (!Array.isArray(stops) || stops.length === 0) {
+    return null;
+  }
+
+  const enBlocks: string[] = [];
+  const esBlocks: string[] = [];
+
+  for (let i = 0; i < stops.length; i += 1) {
+    const s = stops[i] as Record<string, unknown>;
+    if (!s || typeof s !== "object") continue;
+    const sat = Number(s.saturday) || i + 1;
+    const headerEn = `SATURDAY ${sat}`;
+    const headerEs = `SÁBADO ${sat}`;
+
+    const enParts = [
+      headerEn,
+      typeof s.english === "string" ? s.english.trim() : "",
+      typeof s.sms_english === "string" && s.sms_english.trim() ? `SMS: ${s.sms_english.trim()}` : "",
+      typeof s.why_here_english === "string" && s.why_here_english.trim()
+        ? `Why here: ${s.why_here_english.trim()}`
+        : "",
+    ].filter(Boolean);
+
+    const esParts = [
+      headerEs,
+      typeof s.spanish === "string" ? s.spanish.trim() : "",
+      typeof s.sms_spanish === "string" && s.sms_spanish.trim() ? `SMS: ${s.sms_spanish.trim()}` : "",
+      typeof s.why_here_spanish === "string" && s.why_here_spanish.trim()
+        ? `Por qué aquí: ${s.why_here_spanish.trim()}`
+        : "",
+    ].filter(Boolean);
+
+    if (enParts.length > 1) enBlocks.push(enParts.join("\n\n"));
+    if (esParts.length > 1) esBlocks.push(esParts.join("\n\n"));
+  }
+
+  if (enBlocks.length === 0 && esBlocks.length === 0) {
+    return null;
+  }
+  const english = enBlocks.join("\n\n────────────────────────\n\n");
+  const spanish = (esBlocks.length > 0 ? esBlocks : enBlocks).join("\n\n────────────────────────\n\n");
+  return {
+    english,
+    spanish,
+    raw: `${english}\n\n---\n\n${spanish}`,
+  };
 }
 
 export function splitBilingualFlyer(rawText: string): BilingualFlyer {
@@ -170,6 +382,8 @@ export function detectAgentRole(author: string | undefined): "planner" | "audito
   const lower = author.toLowerCase();
   if (lower.includes("plan") || lower.includes("siting")) return "planner";
   if (lower.includes("audit") || lower.includes("equity")) return "auditor";
-  if (lower.includes("explain") || lower.includes("outreach") || lower.includes("flyer")) return "explainer";
+  if (lower.includes("explain") || lower.includes("outreach") || lower.includes("flyer") || lower.includes("writer")) {
+    return "explainer";
+  }
   return null;
 }
