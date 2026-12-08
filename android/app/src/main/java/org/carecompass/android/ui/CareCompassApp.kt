@@ -143,11 +143,17 @@ fun CareCompassApp(
                 onSelectMetric = viewModel::selectMetric,
                 onToggleSubways = viewModel::toggleSubways,
                 onToggleClinics = viewModel::toggleClinics,
-                onToggleBasemap = viewModel::toggleBasemap,
+                onCycleBasemap = viewModel::cycleBasemap,
+                onToggleAerial = viewModel::toggleAerialView,
                 onSelectTractId = viewModel::selectTractById,
                 onCloseTract = { viewModel.selectTract(null) },
                 onPointCallout = viewModel::showPointCallout,
                 onAssignToDay = viewModel::assignTractToDay,
+                onDrillStreet = viewModel::openStreetDrilldown,
+                onCloseStreet = viewModel::closeStreetDrilldown,
+                onSelectParking = viewModel::selectParkingForDay,
+                onToggleDropPin = viewModel::toggleDropCustomPin,
+                onDropCustomPin = viewModel::dropCustomCurbPin,
                 onReplanAroundTract = { tract ->
                     val label = tract.displayTitle
                     val prompt = "Plan 4 Saturday mobile clinic stops in ${state.countyLabel} and evaluate whether census tract ${tract.geoId} ($label) belongs in the schedule."
@@ -179,6 +185,10 @@ fun CareCompassApp(
                             onSwapDays = viewModel::swapStopDays,
                             onInspectOnMap = { geoid ->
                                 viewModel.focusStop(geoid)
+                                currentTab = MainDestination.MAP
+                            },
+                            onDrillStreet = { day, geoid ->
+                                viewModel.openStreetDrilldown(day, geoid)
                                 currentTab = MainDestination.MAP
                             },
                             onOpenAudit = { currentTab = MainDestination.AUDIT },

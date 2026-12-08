@@ -22,8 +22,10 @@ import org.carecompass.android.data.model.BilingualFlyer
 import org.carecompass.android.data.model.ChatStreamEvent
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MapDataResponse
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.StageState
 import org.carecompass.android.data.model.StreamTurn
+import org.carecompass.android.data.model.StreetParkingResponse
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -32,6 +34,19 @@ private data class StreamRequestBody(
     val sessionId: String? = null,
     val message: String,
     val county: String,
+)
+
+@Serializable
+private data class PinCurbRequestBody(
+    val county: String,
+    val lat: Double,
+    val lon: Double,
+)
+
+@Serializable
+private data class PinCurbResponse(
+    val ok: Boolean = true,
+    val spot: ParkingSpot,
 )
 
 class CareCompassApiClient(
@@ -61,6 +76,61 @@ class CareCompassApiClient(
                 throw IOException("Map API returned HTTP ${response.code}")
             }
             json.decodeFromString<MapDataResponse>(body)
+        }
+    }
+
+    suspend fun fetchStreetParking(
+        baseUrl: String,
+        county: CountyKey,
+        geoid: String,
+        lat: Double? = null,
+        lon: Double? = null,
+    ): StreetParkingResponse = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrl.trim().trimEnd('/')
+        val params = buildList {
+            add("county=${county.apiValue}")
+            if (geoid.isNotBlank()) add("geoid=$geoid")
+            if (lat != null && lon != null) {
+                add("lat=$lat")
+                add("lon=$lon")
+            }
+        }.joinToString("&")
+        val request = Request.Builder()
+            .url("$cleanBase/api/street-parking?$params")
+            .get()
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string() ?: throw IOException("Empty street-parking response")
+            if (!response.isSuccessful) {
+                throw IOException("Street parking API returned HTTP ${response.code}")
+            }
+            json.decodeFromString<StreetParkingResponse>(body)
+        }
+    }
+
+    suspend fun pinCustomCurb(
+        baseUrl: String,
+        county: CountyKey,
+        lat: Double,
+        lon: Double,
+    ): ParkingSpot = withContext(Dispatchers.IO) {
+        val cleanBase = baseUrl.trim().trimEnd('/')
+        val payload = json.encodeToString(
+            PinCurbRequestBody.serializer(),
+            PinCurbRequestBody(county = county.apiValue, lat = lat, lon = lon),
+        )
+        val request = Request.Builder()
+            .url("$cleanBase/api/street-parking")
+            .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string() ?: throw IOException("Empty custom-curb response")
+            if (!response.isSuccessful) {
+                throw IOException("Pin curb API returned HTTP ${response.code}")
+            }
+            json.decodeFromString<PinCurbResponse>(body).spot
         }
     }
 

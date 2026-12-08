@@ -52,6 +52,7 @@ fun TractInspectorCard(
     pending: Boolean,
     onClose: () -> Unit,
     onAssignToDay: (Int, TractProperties) -> Unit,
+    onDrillStreet: (Int, String) -> Unit,
     onViewInPlan: () -> Unit,
     onReplanAroundTract: (TractProperties) -> Unit,
     modifier: Modifier = Modifier,
@@ -228,32 +229,75 @@ fun TractInspectorCard(
             }
 
             if (stop != null) {
-                Button(
-                    onClick = onViewInPlan,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CareCompassColors.Accent,
-                        contentColor = CareCompassColors.Ink,
-                    ),
-                ) {
-                    Text("View Saturday ${stop.saturday} details & audit →", fontWeight = FontWeight.SemiBold)
+                stop.parking?.let { curb ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = CareCompassColors.AccentSoft,
+                        border = BorderStroke(1.dp, CareCompassColors.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "SELECTED VAN CURB · ${kindBadgeLabel(curb.kind).uppercase()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CareCompassColors.InkMuted,
+                            )
+                            Text(
+                                text = curb.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = CareCompassColors.Ink,
+                            )
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { onDrillStreet(stop.saturday, tract.geoId) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CareCompassColors.Accent,
+                            contentColor = CareCompassColors.Ink,
+                        ),
+                    ) {
+                        Text("Zoom to Street Level & Pick Van Curb →", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = onViewInPlan,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, CareCompassColors.InkBorder),
+                    ) {
+                        Text("View Day ${stop.saturday} schedule & audit details", color = CareCompassColors.Ink)
+                    }
                 }
             } else {
-                Button(
-                    onClick = { onReplanAroundTract(tract) },
-                    enabled = !pending,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CareCompassColors.Accent,
-                        contentColor = CareCompassColors.Ink,
-                    ),
-                ) {
-                    Text(
-                        if (pending) "Agents Working…" else "Re-run 4-Saturday plan prioritizing this area",
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = { onDrillStreet(0, tract.geoId) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CareCompassColors.Accent,
+                            contentColor = CareCompassColors.Ink,
+                        ),
+                    ) {
+                        Text("Zoom to Street Level & Street Addresses →", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = { onReplanAroundTract(tract) },
+                        enabled = !pending,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, CareCompassColors.InkBorder),
+                    ) {
+                        Text(
+                            if (pending) "Agents Working…" else "Re-run 4-Saturday plan prioritizing this area",
+                            color = CareCompassColors.Ink,
+                        )
+                    }
                 }
             }
         }

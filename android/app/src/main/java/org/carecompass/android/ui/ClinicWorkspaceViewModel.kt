@@ -12,16 +12,19 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.carecompass.android.data.model.AgentAudit
 import org.carecompass.android.data.model.AgentPlan
+import org.carecompass.android.data.model.BasemapMode
 import org.carecompass.android.data.model.BilingualFlyer
 import org.carecompass.android.data.model.ChatStreamEvent
 import org.carecompass.android.data.model.ChoroplethMetric
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MapDataResponse
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.PipelineStages
 import org.carecompass.android.data.model.PlanStop
 import org.carecompass.android.data.model.ServerConfig
 import org.carecompass.android.data.model.StageState
 import org.carecompass.android.data.model.StreamTurn
+import org.carecompass.android.data.model.StreetLineFeature
 import org.carecompass.android.data.model.TractProperties
 import org.carecompass.android.data.offline.OfflineSnapshotLoader
 import org.carecompass.android.data.remote.CareCompassApiClient
@@ -32,6 +35,19 @@ import java.util.Locale
 data class FocusRequest(
     val geoid: String,
     val seq: Int,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val zoom: Double = 13.6,
+)
+
+data class StreetFocusState(
+    val day: Int,
+    val geoid: String,
+    val loading: Boolean = true,
+    val candidates: List<ParkingSpot> = emptyList(),
+    val streets: List<StreetLineFeature> = emptyList(),
+    val previewSpot: ParkingSpot? = null,
+    val error: String? = null,
 )
 
 data class MapPointCallout(
@@ -46,7 +62,7 @@ data class ClinicWorkspaceUiState(
     val metric: ChoroplethMetric = ChoroplethMetric.PCT_UNINSURED,
     val showSubways: Boolean = true,
     val showClinics: Boolean = true,
-    val useOsmBasemap: Boolean = false,
+    val basemapMode: BasemapMode = BasemapMode.USGS_TOPO,
     val mapData: MapDataResponse? = null,
     val mapLoading: Boolean = true,
     val mapFromLiveServer: Boolean = false,
@@ -56,6 +72,10 @@ data class ClinicWorkspaceUiState(
     val selectedTract: TractProperties? = null,
     val pointCallout: MapPointCallout? = null,
     val focusRequest: FocusRequest? = null,
+    val overviewSeq: Int = 0,
+    val streetFocus: StreetFocusState? = null,
+    val droppingCustomPin: Boolean = false,
+    val pinningCurb: Boolean = false,
     val sessionId: String? = null,
     val streamSource: String? = null, // "agent" | "mock"
     val pending: Boolean = false,
@@ -70,6 +90,16 @@ data class ClinicWorkspaceUiState(
 ) {
     val countyLabel: String
         get() = mapData?.countyName ?: county.displayName
+
+    val activeStreetSpot: ParkingSpot?
+        get() {
+            val sf = streetFocus ?: return null
+            if (sf.day in 1..4) {
+                return plan?.stops?.find { it.saturday == sf.day }?.parking
+                    ?: sf.candidates.firstOrNull()
+            }
+            return sf.previewSpot ?: sf.candidates.firstOrNull()
+        }
 }
 
 class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(application) {
@@ -88,6 +118,7 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
     private var mapJob: Job? = null
     private var streamJob: Job? = null
     private var timerJob: Job? = null
+    private var streetJob: Job? = null
     private var focusSeq = 0
 
     init {
@@ -115,6 +146,10 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
                 metric = adjustedMetric,
                 selectedTract = null,
                 pointCallout = null,
+                streetFocus = null,
+                droppingCustomPin = false,
+                pinningCurb = false,
+                basemapMode = if (it.basemapMode == BasemapMode.USGS_AERIAL) BasemapMode.USGS_TOPO else it.basemapMode,
                 plan = null,
                 audit = null,
                 flyer = null,
@@ -129,6 +164,7 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
                 mapError = null,
             )
         }
+        streetJob?.cancel()
         loadCountyData(next)
     }
 
@@ -179,8 +215,209 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
         _uiState.update { it.copy(showClinics = !it.showClinics) }
     }
 
-    fun toggleBasemap() {
-        _uiState.update { it.copy(useOsmBasemap = !it.useOsmBasemap) }
+    fun cycleBasemap() {
+        _uiState.update { state ->
+            val next = when (state.basemapMode) {
+                BasemapMode.USGS_TOPO -> BasemapMode.USGS_AERIAL
+                BasemapMode.USGS_AERIAL -> BasemapMode.OSM
+                BasemapMode.OSM -> BasemapMode.USGS_TOPO
+            }
+            state.copy(basemapMode = next)
+        }
+    }
+
+    fun toggleAerialView() {
+        _uiState.update { state ->
+            val next = if (state.basemapMode == BasemapMode.USGS_AERIAL) {
+                BasemapMode.USGS_TOPO
+            } else {
+                BasemapMode.USGS_AERIAL
+            }
+            state.copy(basemapMode = next)
+        }
+    }
+
+    fun openStreetDrilldown(day: Int, geoid: String) {
+        val state = _uiState.value
+        val tract = state.tractIndex[geoid]
+        val existingSpot = state.plan?.stops?.find { it.saturday == day }?.parking
+        val targetLat = existingSpot?.latitude ?: tract?.latitude
+        val targetLon = existingSpot?.longitude ?: tract?.longitude
+        focusSeq += 1
+
+        _uiState.update {
+            it.copy(
+                selectedTract = null,
+                pointCallout = null,
+                droppingCustomPin = false,
+                streetFocus = StreetFocusState(day = day, geoid = geoid, loading = true),
+                focusRequest = FocusRequest(
+                    geoid = geoid,
+                    seq = focusSeq,
+                    lat = targetLat,
+                    lon = targetLon,
+                    zoom = 16.0,
+                ),
+            )
+        }
+
+        streetJob?.cancel()
+        streetJob = viewModelScope.launch {
+            runCatching {
+                repository.loadStreetParking(
+                    county = state.county,
+                    geoid = geoid,
+                    tract = tract,
+                    config = state.serverConfig,
+                )
+            }.onSuccess { resp ->
+                _uiState.update { cur ->
+                    val currentStop = cur.plan?.stops?.find { it.saturday == day }
+                    val topSpot = currentStop?.parking ?: resp.candidates.firstOrNull()
+                    val updatedPlan = if (currentStop != null && currentStop.parking == null && topSpot != null) {
+                        cur.plan.copy(
+                            stops = cur.plan.stops.map { s ->
+                                if (s.saturday == day) s.copy(parking = topSpot) else s
+                            },
+                        )
+                    } else {
+                        cur.plan
+                    }
+                    focusSeq += 1
+                    cur.copy(
+                        plan = updatedPlan,
+                        streetFocus = StreetFocusState(
+                            day = day,
+                            geoid = geoid,
+                            loading = false,
+                            candidates = resp.candidates,
+                            streets = resp.streets.features,
+                        ),
+                        focusRequest = if (topSpot != null) {
+                            FocusRequest(
+                                geoid = geoid,
+                                seq = focusSeq,
+                                lat = topSpot.latitude,
+                                lon = topSpot.longitude,
+                                zoom = 16.4,
+                            )
+                        } else {
+                            cur.focusRequest
+                        },
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { cur ->
+                    cur.copy(
+                        streetFocus = cur.streetFocus?.copy(
+                            loading = false,
+                            error = err.message ?: "Failed to load street curbs",
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun closeStreetDrilldown() {
+        streetJob?.cancel()
+        _uiState.update {
+            it.copy(
+                streetFocus = null,
+                droppingCustomPin = false,
+                pinningCurb = false,
+                basemapMode = if (it.basemapMode == BasemapMode.USGS_AERIAL) BasemapMode.USGS_TOPO else it.basemapMode,
+                overviewSeq = it.overviewSeq + 1,
+            )
+        }
+    }
+
+    fun selectParkingForDay(day: Int, spot: ParkingSpot) {
+        focusSeq += 1
+        _uiState.update { state ->
+            val updatedPlan = if (day in 1..4) {
+                state.plan?.copy(
+                    stops = state.plan.stops.map { s ->
+                        if (s.saturday == day) s.copy(parking = spot) else s
+                    },
+                )
+            } else {
+                state.plan
+            }
+            state.copy(
+                plan = updatedPlan,
+                streetFocus = state.streetFocus?.copy(previewSpot = spot),
+                droppingCustomPin = false,
+                focusRequest = FocusRequest(
+                    geoid = state.streetFocus?.geoid.orEmpty(),
+                    seq = focusSeq,
+                    lat = spot.latitude,
+                    lon = spot.longitude,
+                    zoom = 16.8,
+                ),
+            )
+        }
+    }
+
+    fun toggleDropCustomPin() {
+        _uiState.update { it.copy(droppingCustomPin = !it.droppingCustomPin) }
+    }
+
+    fun dropCustomCurbPin(lat: Double, lon: Double) {
+        val state = _uiState.value
+        val sf = state.streetFocus ?: return
+        if (state.pinningCurb) return
+        _uiState.update { it.copy(droppingCustomPin = false, pinningCurb = true) }
+
+        viewModelScope.launch {
+            runCatching {
+                repository.pinCustomCurb(
+                    county = state.county,
+                    lat = lat,
+                    lon = lon,
+                    config = state.serverConfig,
+                )
+            }.onSuccess { spot ->
+                focusSeq += 1
+                _uiState.update { cur ->
+                    val updatedPlan = if (sf.day in 1..4) {
+                        cur.plan?.copy(
+                            stops = cur.plan.stops.map { s ->
+                                if (s.saturday == sf.day) s.copy(parking = spot) else s
+                            },
+                        )
+                    } else {
+                        cur.plan
+                    }
+                    val mergedCandidates = listOf(spot) + cur.streetFocus?.candidates.orEmpty().filterNot { it.id == spot.id }
+                    cur.copy(
+                        plan = updatedPlan,
+                        pinningCurb = false,
+                        streetFocus = cur.streetFocus?.copy(
+                            candidates = mergedCandidates,
+                            previewSpot = spot,
+                            error = null,
+                        ),
+                        focusRequest = FocusRequest(
+                            geoid = sf.geoid,
+                            seq = focusSeq,
+                            lat = spot.latitude,
+                            lon = spot.longitude,
+                            zoom = 17.0,
+                        ),
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { cur ->
+                    cur.copy(
+                        pinningCurb = false,
+                        streetFocus = cur.streetFocus?.copy(
+                            error = "Could not snap curb pin: ${err.message ?: "error"}",
+                        ),
+                    )
+                }
+            }
+        }
     }
 
     fun selectTract(tract: TractProperties?) {
@@ -350,6 +587,7 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
     fun resetSession() {
         streamJob?.cancel()
         timerJob?.cancel()
+        streetJob?.cancel()
         _uiState.update {
             it.copy(
                 sessionId = null,
@@ -357,6 +595,9 @@ class ClinicWorkspaceViewModel(application: Application) : AndroidViewModel(appl
                 plan = null,
                 audit = null,
                 flyer = null,
+                streetFocus = null,
+                droppingCustomPin = false,
+                pinningCurb = false,
                 turns = emptyList(),
                 stages = PipelineStages(),
                 streamError = null,

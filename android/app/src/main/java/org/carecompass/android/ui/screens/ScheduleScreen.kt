@@ -52,6 +52,7 @@ fun ScheduleScreen(
     onRunPlan: (String) -> Unit,
     onSwapDays: (Int, Int) -> Unit,
     onInspectOnMap: (String) -> Unit,
+    onDrillStreet: (Int, String) -> Unit,
     onOpenAudit: () -> Unit,
     onOpenFlyers: () -> Unit,
     modifier: Modifier = Modifier,
@@ -197,6 +198,7 @@ fun ScheduleScreen(
                     onSwapNext = if (stop.saturday < 4) {
                         { onSwapDays(stop.saturday, stop.saturday + 1) }
                     } else null,
+                    onDrillStreet = { onDrillStreet(stop.saturday, stop.tractGeoid) },
                     onInspectOnMap = { onInspectOnMap(stop.tractGeoid) },
                 )
             }
@@ -239,6 +241,7 @@ private fun ScheduleStopCard(
     findingSeverity: String?,
     onSwapPrev: (() -> Unit)?,
     onSwapNext: (() -> Unit)?,
+    onDrillStreet: () -> Unit,
     onInspectOnMap: () -> Unit,
 ) {
     val borderColor = if (findingSeverity == "fail") CareCompassColors.FailRed else CareCompassColors.InkLine
@@ -327,6 +330,36 @@ private fun ScheduleStopCard(
                 color = CareCompassColors.Ink,
             )
 
+            stop.parking?.let { curb ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = CareCompassColors.AccentSoft,
+                    border = BorderStroke(1.dp, CareCompassColors.Accent),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "VAN CURB ADDRESS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CareCompassColors.InkMuted,
+                        )
+                        Text(
+                            text = curb.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = CareCompassColors.Ink,
+                        )
+                        if (curb.cornerOrBay.isNotBlank()) {
+                            Text(
+                                text = curb.cornerOrBay,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CareCompassColors.InkMuted,
+                            )
+                        }
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -350,12 +383,20 @@ private fun ScheduleStopCard(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(
-                    onClick = onInspectOnMap,
+                Button(
+                    onClick = onDrillStreet,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     shape = RoundedCornerShape(999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CareCompassColors.Accent,
+                        contentColor = CareCompassColors.Ink,
+                    ),
                 ) {
-                    Text("View on Map →", style = MaterialTheme.typography.labelMedium, color = CareCompassColors.Ink)
+                    Text(
+                        text = if (stop.parking != null) "Street Curb →" else "Pick Curb →",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }

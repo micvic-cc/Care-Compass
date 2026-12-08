@@ -6,7 +6,10 @@ import kotlinx.coroutines.flow.flow
 import org.carecompass.android.data.model.ChatStreamEvent
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MapDataResponse
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.ServerConfig
+import org.carecompass.android.data.model.StreetParkingResponse
+import org.carecompass.android.data.model.TractProperties
 import org.carecompass.android.data.offline.MockSseStreamGenerator
 import org.carecompass.android.data.offline.OfflineSnapshotLoader
 import org.carecompass.android.data.remote.CareCompassApiClient
@@ -91,5 +94,82 @@ class CareCompassRepository(
                 emit(ev)
             }
         }
+    }
+
+    suspend fun loadStreetParking(
+        county: CountyKey,
+        geoid: String,
+        tract: TractProperties?,
+        config: ServerConfig,
+    ): StreetParkingResponse {
+        if (config.hasLiveServer) {
+            return apiClient.fetchStreetParking(
+                baseUrl = config.normalizedBaseUrl,
+                county = county,
+                geoid = geoid,
+                lat = tract?.latitude,
+                lon = tract?.longitude,
+            )
+        }
+        val lat = tract?.latitude ?: county.defaultLat
+        val lon = tract?.longitude ?: county.defaultLon
+        val label = tract?.displayTitle ?: "Tract $geoid"
+        return StreetParkingResponse(
+            county = county.apiValue,
+            geoid = geoid,
+            center = listOf(lat, lon),
+            candidates = listOf(
+                ParkingSpot(
+                    id = "offline-$geoid-1",
+                    kind = "sheltered_curb",
+                    label = "$label — Primary Curb",
+                    streetAddress = "$label (${county.displayName})",
+                    cornerOrBay = "Offline fallback pin — connect to live server for exact TIGERweb & BigQuery curbs",
+                    adaAccessible = true,
+                    distanceMeters = 0,
+                    permitNote = if (county == CountyKey.FULTON) {
+                        "Coordinate City of Atlanta / Fulton County mobile clinic permit."
+                    } else {
+                        "Requires NYC DOT Street Activity / Mobile Health Unit Curb Permit."
+                    },
+                    latitude = lat,
+                    longitude = lon,
+                    source = "Offline fallback",
+                ),
+            ),
+        )
+    }
+
+    suspend fun pinCustomCurb(
+        county: CountyKey,
+        lat: Double,
+        lon: Double,
+        config: ServerConfig,
+    ): ParkingSpot {
+        if (config.hasLiveServer) {
+            return apiClient.pinCustomCurb(
+                baseUrl = config.normalizedBaseUrl,
+                county = county,
+                lat = lat,
+                lon = lon,
+            )
+        }
+        return ParkingSpot(
+            id = "custom-${"%.5f".format(lat)}-${"%.5f".format(lon)}",
+            kind = "custom_curb",
+            label = "Custom Curb Pin",
+            streetAddress = "${"%.5f".format(lat)}, ${"%.5f".format(lon)} (${county.displayName})",
+            cornerOrBay = "Operator-pinned curb · verify 45-ft van clearance",
+            adaAccessible = true,
+            distanceMeters = 0,
+            permitNote = if (county == CountyKey.FULTON) {
+                "Coordinate City of Atlanta / Fulton County right-of-way permit."
+            } else {
+                "Requires NYC DOT Street Activity / Mobile Health Unit Curb Permit."
+            },
+            latitude = lat,
+            longitude = lon,
+            source = "Operator Pin",
+        )
     }
 }

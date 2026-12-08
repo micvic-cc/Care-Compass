@@ -51,12 +51,58 @@ enum class ChoroplethMetric(val key: String) {
     MEAN_PM("mean_pm"),
 }
 
+enum class BasemapMode(val label: String) {
+    USGS_TOPO("USGS Topo"),
+    USGS_AERIAL("Aerial"),
+    OSM("OSM Map"),
+}
+
+@Serializable
+data class ParkingSpot(
+    val id: String,
+    val kind: String = "sheltered_curb",
+    val label: String,
+    val streetAddress: String = "",
+    val crossStreet: String = "",
+    val cornerOrBay: String = "",
+    val adaAccessible: Boolean = true,
+    val distanceMeters: Int? = null,
+    val vanClearanceNote: String = "",
+    val permitNote: String = "",
+    val latitude: Double,
+    val longitude: Double,
+    val source: String = "",
+)
+
+@Serializable
+data class StreetLineFeature(
+    val type: String = "Feature",
+    val geometry: JsonObject,
+    val properties: JsonObject,
+)
+
+@Serializable
+data class StreetFeatureCollection(
+    val type: String = "FeatureCollection",
+    val features: List<StreetLineFeature> = emptyList(),
+)
+
+@Serializable
+data class StreetParkingResponse(
+    val county: String,
+    val geoid: String = "",
+    val center: List<Double> = emptyList(),
+    val candidates: List<ParkingSpot> = emptyList(),
+    val streets: StreetFeatureCollection = StreetFeatureCollection(),
+)
+
 @Serializable
 data class PlanStop(
     val saturday: Int,
     @SerialName("tract_geoid") val tractGeoid: String,
     val reason: String,
     val resolution: String = "tract",
+    val parking: ParkingSpot? = null,
 )
 
 @Serializable

@@ -55,8 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.carecompass.android.data.model.BasemapMode
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MetricConfig
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.TractProperties
 import org.carecompass.android.ui.ClinicWorkspaceUiState
 import org.carecompass.android.ui.MapPointCallout
@@ -69,11 +71,17 @@ fun MapWorkspaceScreen(
     onSelectMetric: (org.carecompass.android.data.model.ChoroplethMetric) -> Unit,
     onToggleSubways: () -> Unit,
     onToggleClinics: () -> Unit,
-    onToggleBasemap: () -> Unit,
+    onCycleBasemap: () -> Unit,
+    onToggleAerial: () -> Unit,
     onSelectTractId: (String) -> Unit,
     onCloseTract: () -> Unit,
     onPointCallout: (MapPointCallout?) -> Unit,
     onAssignToDay: (Int, TractProperties) -> Unit,
+    onDrillStreet: (Int, String) -> Unit,
+    onCloseStreet: () -> Unit,
+    onSelectParking: (Int, ParkingSpot) -> Unit,
+    onToggleDropPin: () -> Unit,
+    onDropCustomPin: (Double, Double) -> Unit,
     onReplanAroundTract: (TractProperties) -> Unit,
     onOpenAgentSheet: (openPlanTab: Boolean) -> Unit,
     onOpenSettings: () -> Unit,
@@ -106,20 +114,30 @@ fun MapWorkspaceScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Full-bleed native MapLibre GL Choropleth Canvas
+        // Full-bleed native MapLibre GL Choropleth & Street Drill-Down Canvas
         MapLibreChoroplethView(
             county = state.county,
             data = state.mapData,
             metric = state.metric,
             showSubways = state.showSubways,
             showClinics = state.showClinics,
-            useOsmBasemap = state.useOsmBasemap,
+            basemapMode = state.basemapMode,
             plan = state.plan,
             audit = state.audit,
             tractIndex = state.tractIndex,
             selectedTractId = state.selectedTract?.geoId,
+            streetFocus = state.streetFocus,
+            activeStreetSpot = state.activeStreetSpot,
+            droppingCustomPin = state.droppingCustomPin,
             focusRequest = state.focusRequest,
+            overviewSeq = state.overviewSeq,
             onSelectTractId = onSelectTractId,
+            onSelectParkingCandidate = { candId ->
+                val sf = state.streetFocus ?: return@MapLibreChoroplethView
+                val match = sf.candidates.find { it.id == candId } ?: return@MapLibreChoroplethView
+                onSelectParking(sf.day, match)
+            },
+            onDropCustomPin = onDropCustomPin,
             onPointCallout = onPointCallout,
             modifier = Modifier.fillMaxSize(),
         )
@@ -257,11 +275,11 @@ fun MapWorkspaceScreen(
                     onClick = { showLegend = !showLegend },
                 )
                 LayerChip(
-                    label = if (state.useOsmBasemap) "OSM Map" else "USGS Topo",
+                    label = state.basemapMode.label,
                     dotColor = null,
-                    active = state.useOsmBasemap,
+                    active = state.basemapMode != BasemapMode.USGS_TOPO,
                     enabled = true,
-                    onClick = onToggleBasemap,
+                    onClick = onCycleBasemap,
                 )
                 Surface(
                     shape = RoundedCornerShape(999.dp),
@@ -287,6 +305,24 @@ fun MapWorkspaceScreen(
                             color = if (state.mapFromLiveServer) CareCompassColors.PassGreen else CareCompassColors.InkMuted,
                         )
                     }
+                }
+            }
+
+            if (state.droppingCustomPin) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CareCompassColors.Accent,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.5.dp, CareCompassColors.Ink),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Tap any street or curb on the map to snap a custom van pin.",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = CareCompassColors.Ink,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
                 }
             }
 
@@ -330,7 +366,7 @@ fun MapWorkspaceScreen(
             }
         }
 
-        // Bottom Overlay: Tract Inspector OR Legend Card + Floating Agents FAB
+        // Bottom Overlay: Street Parking Drill-Down OR Tract Inspector OR Legend Card + Floating Agents FAB
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -339,7 +375,30 @@ fun MapWorkspaceScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AnimatedVisibility(
-                visible = state.selectedTract != null,
+                visible = state.streetFocus != null,
+                enter = slideInVertically { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut(),
+            ) {
+                val sf = state.streetFocus
+                if (sf != null) {
+                    StreetParkingPanel(
+                        streetFocus = sf,
+                        tract = state.tractIndex[sf.geoid],
+                        activeSpot = state.activeStreetSpot,
+                        aerialView = state.basemapMode == BasemapMode.USGS_AERIAL,
+                        droppingCustomPin = state.droppingCustomPin,
+                        pinningCurb = state.pinningCurb,
+                        onToggleAerial = onToggleAerial,
+                        onToggleDropPin = onToggleDropPin,
+                        onSelectSpot = { spot -> onSelectParking(sf.day, spot) },
+                        onClose = onCloseStreet,
+                        modifier = Modifier.heightIn(max = 390.dp),
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = state.selectedTract != null && state.streetFocus == null,
                 enter = slideInVertically { it / 2 } + fadeIn(),
                 exit = slideOutVertically { it / 2 } + fadeOut(),
             ) {
@@ -353,15 +412,16 @@ fun MapWorkspaceScreen(
                         pending = state.pending,
                         onClose = onCloseTract,
                         onAssignToDay = onAssignToDay,
+                        onDrillStreet = onDrillStreet,
                         onViewInPlan = { onOpenAgentSheet(true) },
                         onReplanAroundTract = onReplanAroundTract,
-                        modifier = Modifier.heightIn(max = 410.dp),
+                        modifier = Modifier.heightIn(max = 430.dp),
                     )
                 }
             }
 
             AnimatedVisibility(
-                visible = showLegend && state.selectedTract == null,
+                visible = showLegend && state.selectedTract == null && state.streetFocus == null,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -373,7 +433,7 @@ fun MapWorkspaceScreen(
                 )
             }
 
-            if (state.selectedTract == null) {
+            if (state.selectedTract == null && state.streetFocus == null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,

@@ -23,12 +23,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.carecompass.android.data.model.AgentAudit
 import org.carecompass.android.data.model.AgentPlan
+import org.carecompass.android.data.model.BasemapMode
 import org.carecompass.android.data.model.ChoroplethMetric
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MapDataResponse
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.TractProperties
 import org.carecompass.android.ui.FocusRequest
 import org.carecompass.android.ui.MapPointCallout
+import org.carecompass.android.ui.StreetFocusState
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -45,14 +48,18 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 
 private const val SRC_TRACTS = "tracts-source"
+private const val SRC_STREET_LINES = "street-lines-source"
 private const val SRC_CARE_SITES = "care-sites-source"
 private const val SRC_SUBWAYS = "subways-source"
+private const val SRC_PARKING_CANDIDATES = "parking-candidates-source"
 private const val SRC_STOPS = "stops-source"
 
 private const val LAYER_TRACTS_FILL = "tracts-fill"
 private const val LAYER_TRACTS_OUTLINE = "tracts-outline"
+private const val LAYER_STREET_LINES = "street-lines-layer"
 private const val LAYER_CARE_SITES = "care-sites-layer"
 private const val LAYER_SUBWAYS = "subways-layer"
+private const val LAYER_PARKING_CANDIDATES = "parking-candidates-layer"
 private const val LAYER_STOPS = "stops-layer"
 
 @Composable
@@ -62,13 +69,19 @@ fun MapLibreChoroplethView(
     metric: ChoroplethMetric,
     showSubways: Boolean,
     showClinics: Boolean,
-    useOsmBasemap: Boolean,
+    basemapMode: BasemapMode,
     plan: AgentPlan?,
     audit: AgentAudit?,
     tractIndex: Map<String, TractProperties>,
     selectedTractId: String?,
+    streetFocus: StreetFocusState?,
+    activeStreetSpot: ParkingSpot?,
+    droppingCustomPin: Boolean,
     focusRequest: FocusRequest?,
+    overviewSeq: Int,
     onSelectTractId: (String) -> Unit,
+    onSelectParkingCandidate: (String) -> Unit,
+    onDropCustomPin: (Double, Double) -> Unit,
     onPointCallout: (MapPointCallout?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -76,7 +89,10 @@ fun MapLibreChoroplethView(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val currentOnSelectTractId by rememberUpdatedState(onSelectTractId)
+    val currentOnSelectParking by rememberUpdatedState(onSelectParkingCandidate)
+    val currentOnDropPin by rememberUpdatedState(onDropCustomPin)
     val currentOnPointCallout by rememberUpdatedState(onPointCallout)
+    val currentDroppingPin by rememberUpdatedState(droppingCustomPin)
 
     val mapView = remember {
         MapView(context).apply {
@@ -132,11 +148,27 @@ fun MapLibreChoroplethView(
             lastCameraCounty = county
 
             map.addOnMapClickListener { latLng ->
+                // 0. Custom Curb Pin drop mode takes top priority
+                if (currentDroppingPin) {
+                    currentOnDropPin(latLng.latitude, latLng.longitude)
+                    return@addOnMapClickListener true
+                }
+
                 val screenPt = map.projection.toScreenLocation(latLng)
-                val pinBox = RectF(screenPt.x - 28f, screenPt.y - 28f, screenPt.x + 28f, screenPt.y + 28f)
+                val pinBox = RectF(screenPt.x - 30f, screenPt.y - 30f, screenPt.x + 30f, screenPt.y + 30f)
                 val dotBox = RectF(screenPt.x - 18f, screenPt.y - 18f, screenPt.x + 18f, screenPt.y + 18f)
 
-                // 1. Check Saturday stop pins first
+                // 1. Check P1..P4 street curb candidate markers
+                val curbHits = map.queryRenderedFeatures(pinBox, LAYER_PARKING_CANDIDATES)
+                if (curbHits.isNotEmpty()) {
+                    val candId = curbHits.first().getStringProperty("candidateId")
+                    if (!candId.isNullOrBlank()) {
+                        currentOnSelectParking(candId)
+                        return@addOnMapClickListener true
+                    }
+                }
+
+                // 2. Check Saturday stop pins
                 val stopHits = map.queryRenderedFeatures(pinBox, LAYER_STOPS)
                 if (stopHits.isNotEmpty()) {
                     val geoid = stopHits.first().getStringProperty("geo_id")
@@ -146,7 +178,7 @@ fun MapLibreChoroplethView(
                     }
                 }
 
-                // 2. Check Subway stations (Bronx)
+                // 3. Check Subway stations (Bronx)
                 val subwayHits = map.queryRenderedFeatures(dotBox, LAYER_SUBWAYS)
                 if (subwayHits.isNotEmpty()) {
                     val f = subwayHits.first()
@@ -164,7 +196,7 @@ fun MapLibreChoroplethView(
                     return@addOnMapClickListener true
                 }
 
-                // 3. Check Federal Care Sites
+                // 4. Check Federal Care Sites
                 val careHits = map.queryRenderedFeatures(dotBox, LAYER_CARE_SITES)
                 if (careHits.isNotEmpty()) {
                     val f = careHits.first()
@@ -184,7 +216,7 @@ fun MapLibreChoroplethView(
                     return@addOnMapClickListener true
                 }
 
-                // 4. Check Census Tract polygons
+                // 5. Check Census Tract polygons
                 val tractHits = map.queryRenderedFeatures(screenPt, LAYER_TRACTS_FILL)
                 if (tractHits.isNotEmpty()) {
                     val geoid = tractHits.first().getStringProperty("geo_id")
@@ -202,10 +234,10 @@ fun MapLibreChoroplethView(
         }
     }
 
-    // Load or reload style when basemap preference changes
-    LaunchedEffect(mapInstance, useOsmBasemap) {
+    // Load or reload style when basemap mode changes
+    LaunchedEffect(mapInstance, basemapMode) {
         val map = mapInstance ?: return@LaunchedEffect
-        val styleJson = MapGeoJsonBuilder.buildBaseStyleJson(useOsmBasemap)
+        val styleJson = MapGeoJsonBuilder.buildBaseStyleJson(basemapMode)
         map.setStyle(Style.Builder().fromJson(styleJson)) { style ->
             installCareCompassLayers(context, style)
             styleReadyVersion += 1
@@ -216,14 +248,13 @@ fun MapLibreChoroplethView(
     LaunchedEffect(mapInstance, county, data?.county) {
         val map = mapInstance ?: return@LaunchedEffect
         if (lastCameraCounty != county) {
-            val targetLat = data?.center?.getOrNull(0) ?: county.defaultLat
-            val targetLon = data?.center?.getOrNull(1) ?: county.defaultLon
-            val targetZoom = county.defaultZoom
+            val targetLat = if (county == CountyKey.BRONX) county.defaultLat else (data?.center?.getOrNull(0) ?: county.defaultLat)
+            val targetLon = if (county == CountyKey.BRONX) county.defaultLon else (data?.center?.getOrNull(1) ?: county.defaultLon)
             map.animateCamera(
                 CameraUpdateFactory.newCameraPosition(
                     CameraPosition.Builder()
                         .target(LatLng(targetLat, targetLon))
-                        .zoom(targetZoom)
+                        .zoom(county.defaultZoom)
                         .build(),
                 ),
                 600,
@@ -232,53 +263,98 @@ fun MapLibreChoroplethView(
         }
     }
 
-    // Update tracts choropleth source whenever data, metric, plan, or selection changes
-    LaunchedEffect(mapInstance, styleReadyVersion, data, metric, plan, selectedTractId) {
+    // Return to county overview when exiting Street Drill-Down
+    LaunchedEffect(mapInstance, overviewSeq) {
+        if (overviewSeq == 0) return@LaunchedEffect
+        val map = mapInstance ?: return@LaunchedEffect
+        map.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder()
+                    .target(LatLng(county.defaultLat, county.defaultLon))
+                    .zoom(county.defaultZoom)
+                    .build(),
+            ),
+            650,
+        )
+    }
+
+    // Update tracts choropleth source
+    LaunchedEffect(mapInstance, styleReadyVersion, data, metric, plan, selectedTractId, streetFocus?.geoid, basemapMode) {
         val style = mapInstance?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
-        val geoJson = MapGeoJsonBuilder.buildTractsGeoJson(data, metric, plan, selectedTractId)
+        val geoJson = MapGeoJsonBuilder.buildTractsGeoJson(
+            data = data,
+            metric = metric,
+            plan = plan,
+            selectedTractId = selectedTractId,
+            streetFocusGeoid = streetFocus?.geoid,
+            aerialMode = basemapMode == BasemapMode.USGS_AERIAL,
+        )
         style.getSourceAs<GeoJsonSource>(SRC_TRACTS)?.setGeoJson(geoJson)
     }
 
-    // Update Care Sites & Subways sources + visibility
-    LaunchedEffect(mapInstance, styleReadyVersion, data, showClinics, showSubways, county) {
+    // Update Care Sites & Subways sources + visibility (auto-dimmed during street drill-down)
+    LaunchedEffect(mapInstance, styleReadyVersion, data, showClinics, showSubways, county, streetFocus != null) {
         val style = mapInstance?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
 
         val careGeoJson = MapGeoJsonBuilder.buildCareSitesGeoJson(data?.careSites.orEmpty())
         style.getSourceAs<GeoJsonSource>(SRC_CARE_SITES)?.setGeoJson(careGeoJson)
         style.getLayer(LAYER_CARE_SITES)?.setProperties(
-            PropertyFactory.visibility(if (showClinics) Property.VISIBLE else Property.NONE),
+            PropertyFactory.visibility(if (showClinics && streetFocus == null) Property.VISIBLE else Property.NONE),
         )
 
         val subwayGeoJson = MapGeoJsonBuilder.buildSubwaysGeoJson(data?.subwayStations.orEmpty())
         style.getSourceAs<GeoJsonSource>(SRC_SUBWAYS)?.setGeoJson(subwayGeoJson)
-        val subwaysVisible = showSubways && county == CountyKey.BRONX
+        val subwaysVisible = showSubways && county == CountyKey.BRONX && streetFocus == null
         style.getLayer(LAYER_SUBWAYS)?.setProperties(
             PropertyFactory.visibility(if (subwaysVisible) Property.VISIBLE else Property.NONE),
         )
     }
 
-    // Update Saturday Stop Pins
-    LaunchedEffect(mapInstance, styleReadyVersion, plan, audit, tractIndex) {
+    // Update TIGERweb street lines & P1..P4 curb candidate pins
+    LaunchedEffect(mapInstance, styleReadyVersion, streetFocus, activeStreetSpot?.id, basemapMode) {
         val style = mapInstance?.style ?: return@LaunchedEffect
         if (!style.isFullyLoaded) return@LaunchedEffect
-        val stopsGeoJson = MapGeoJsonBuilder.buildStopsGeoJson(plan, audit, tractIndex)
+
+        val streetsGeoJson = MapGeoJsonBuilder.buildStreetLinesGeoJson(
+            streets = streetFocus?.streets.orEmpty(),
+            aerialMode = basemapMode == BasemapMode.USGS_AERIAL,
+        )
+        style.getSourceAs<GeoJsonSource>(SRC_STREET_LINES)?.setGeoJson(streetsGeoJson)
+
+        val candidatesGeoJson = MapGeoJsonBuilder.buildParkingCandidatesGeoJson(
+            candidates = streetFocus?.candidates.orEmpty(),
+            activeSpotId = activeStreetSpot?.id,
+        )
+        style.getSourceAs<GeoJsonSource>(SRC_PARKING_CANDIDATES)?.setGeoJson(candidatesGeoJson)
+    }
+
+    // Update Saturday Stop Pins (including VAN · D# pill on active street curb)
+    LaunchedEffect(mapInstance, styleReadyVersion, plan, audit, tractIndex, streetFocus?.day) {
+        val style = mapInstance?.style ?: return@LaunchedEffect
+        if (!style.isFullyLoaded) return@LaunchedEffect
+        val stopsGeoJson = MapGeoJsonBuilder.buildStopsGeoJson(
+            plan = plan,
+            audit = audit,
+            tractIndex = tractIndex,
+            focusedDay = streetFocus?.day,
+        )
         style.getSourceAs<GeoJsonSource>(SRC_STOPS)?.setGeoJson(stopsGeoJson)
     }
 
-    // Smooth camera focus when user taps a stop in Schedule or Audit
+    // Smooth camera focus when jumping to a stop or zooming into street curb level
     LaunchedEffect(mapInstance, focusRequest) {
         val req = focusRequest ?: return@LaunchedEffect
         val map = mapInstance ?: return@LaunchedEffect
-        val tract = tractIndex[req.geoid] ?: return@LaunchedEffect
-        val lat = tract.latitude ?: return@LaunchedEffect
-        val lon = tract.longitude ?: return@LaunchedEffect
+        val tract = tractIndex[req.geoid]
+        val lat = req.lat ?: tract?.latitude ?: return@LaunchedEffect
+        val lon = req.lon ?: tract?.longitude ?: return@LaunchedEffect
         map.animateCamera(
             CameraUpdateFactory.newCameraPosition(
                 CameraPosition.Builder()
                     .target(LatLng(lat, lon))
-                    .zoom(13.6)
+                    .zoom(req.zoom)
                     .build(),
             ),
             650,
@@ -292,9 +368,9 @@ fun MapLibreChoroplethView(
 }
 
 private fun installCareCompassLayers(context: Context, style: Style) {
-    // Register crisp numbered Saturday stop badges (days 1..4 × pass/warn/fail/none)
-    val severities = listOf("none", "pass", "warn", "fail")
     val density = context.resources.displayMetrics.density
+    val severities = listOf("none", "pass", "warn", "fail")
+
     for (day in 1..4) {
         for (sev in severities) {
             val id = MapGeoJsonBuilder.stopIconId(day, sev)
@@ -302,19 +378,22 @@ private fun installCareCompassLayers(context: Context, style: Style) {
                 style.addImage(id, createStopBadgeBitmap(day, sev, density))
             }
         }
+        val pillId = MapGeoJsonBuilder.vanPillIconId(day)
+        if (style.getImage(pillId) == null) {
+            style.addImage(pillId, createVanPillBitmap(day, density))
+        }
+        for (isPartner in listOf(false, true)) {
+            val candId = MapGeoJsonBuilder.candidatePinIconId(day, isPartner)
+            if (style.getImage(candId) == null) {
+                style.addImage(candId, createCandidatePinBitmap(day, isPartner, density))
+            }
+        }
     }
 
-    if (style.getSource(SRC_TRACTS) == null) {
-        style.addSource(GeoJsonSource(SRC_TRACTS, MapGeoJsonBuilder.EMPTY_FEATURE_COLLECTION))
-    }
-    if (style.getSource(SRC_CARE_SITES) == null) {
-        style.addSource(GeoJsonSource(SRC_CARE_SITES, MapGeoJsonBuilder.EMPTY_FEATURE_COLLECTION))
-    }
-    if (style.getSource(SRC_SUBWAYS) == null) {
-        style.addSource(GeoJsonSource(SRC_SUBWAYS, MapGeoJsonBuilder.EMPTY_FEATURE_COLLECTION))
-    }
-    if (style.getSource(SRC_STOPS) == null) {
-        style.addSource(GeoJsonSource(SRC_STOPS, MapGeoJsonBuilder.EMPTY_FEATURE_COLLECTION))
+    listOf(SRC_TRACTS, SRC_STREET_LINES, SRC_CARE_SITES, SRC_SUBWAYS, SRC_PARKING_CANDIDATES, SRC_STOPS).forEach { src ->
+        if (style.getSource(src) == null) {
+            style.addSource(GeoJsonSource(src, MapGeoJsonBuilder.EMPTY_FEATURE_COLLECTION))
+        }
     }
 
     if (style.getLayer(LAYER_TRACTS_FILL) == null) {
@@ -331,6 +410,16 @@ private fun installCareCompassLayers(context: Context, style: Style) {
             LineLayer(LAYER_TRACTS_OUTLINE, SRC_TRACTS).withProperties(
                 PropertyFactory.lineColor(Expression.get("_strokeColor")),
                 PropertyFactory.lineWidth(Expression.get("_strokeWidth")),
+            ),
+        )
+    }
+
+    if (style.getLayer(LAYER_STREET_LINES) == null) {
+        style.addLayer(
+            LineLayer(LAYER_STREET_LINES, SRC_STREET_LINES).withProperties(
+                PropertyFactory.lineColor(Expression.get("_color")),
+                PropertyFactory.lineWidth(Expression.get("_width")),
+                PropertyFactory.lineOpacity(Expression.get("_opacity")),
             ),
         )
     }
@@ -353,6 +442,16 @@ private fun installCareCompassLayers(context: Context, style: Style) {
                 PropertyFactory.circleRadius(4.6f),
                 PropertyFactory.circleStrokeColor("#ffffff"),
                 PropertyFactory.circleStrokeWidth(1.5f),
+            ),
+        )
+    }
+
+    if (style.getLayer(LAYER_PARKING_CANDIDATES) == null) {
+        style.addLayer(
+            SymbolLayer(LAYER_PARKING_CANDIDATES, SRC_PARKING_CANDIDATES).withProperties(
+                PropertyFactory.iconImage(Expression.get("iconId")),
+                PropertyFactory.iconAllowOverlap(true),
+                PropertyFactory.iconIgnorePlacement(true),
             ),
         )
     }
@@ -383,30 +482,18 @@ private fun createStopBadgeBitmap(day: Int, severity: String, density: Float): B
         "pass" -> Color.parseColor("#15803D")
         else -> Color.parseColor("#15171C")
     }
-    val fillColor = if (severity == "fail") {
-        Color.parseColor("#FEE2E2")
-    } else {
-        Color.parseColor("#F5C400")
-    }
+    val fillColor = if (severity == "fail") Color.parseColor("#FEE2E2") else Color.parseColor("#F5C400")
 
-    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(65, 21, 23, 28)
-    }
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(65, 21, 23, 28) }
     canvas.drawCircle(cx, cy + density * 1.5f, outerRadius, shadowPaint)
 
-    val whiteHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-    }
+    val whiteHalo = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     canvas.drawCircle(cx, cy, outerRadius, whiteHalo)
 
-    val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = ringColor
-    }
+    val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ringColor }
     canvas.drawCircle(cx, cy, outerRadius - density * 1.6f, ringPaint)
 
-    val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = fillColor
-    }
+    val centerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
     canvas.drawCircle(cx, cy, innerRadius, centerPaint)
 
     val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -417,6 +504,62 @@ private fun createStopBadgeBitmap(day: Int, severity: String, density: Float): B
     }
     val baseline = cy - (textPaint.descent() + textPaint.ascent()) / 2f
     canvas.drawText(day.toString(), cx, baseline, textPaint)
+    return bitmap
+}
 
+private fun createVanPillBitmap(day: Int, density: Float): Bitmap {
+    val widthPx = (78f * density).toInt().coerceAtLeast(140)
+    val heightPx = (34f * density).toInt().coerceAtLeast(64)
+    val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val pad = density * 2.5f
+    val rect = RectF(pad, pad, widthPx - pad, heightPx - pad)
+    val radius = heightPx / 2f
+
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#15171C") }
+    canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+    val innerPad = pad + density * 2.5f
+    val innerRect = RectF(innerPad, innerPad, widthPx - innerPad, heightPx - innerPad)
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F5C400") }
+    canvas.drawRoundRect(innerRect, radius, radius, fillPaint)
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#15171C")
+        textSize = heightPx * 0.39f
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val cy = heightPx / 2f
+    val baseline = cy - (textPaint.descent() + textPaint.ascent()) / 2f
+    canvas.drawText("VAN · D$day", widthPx / 2f, baseline, textPaint)
+    return bitmap
+}
+
+private fun createCandidatePinBitmap(index: Int, isPartner: Boolean, density: Float): Bitmap {
+    val sizePx = (28f * density).toInt().coerceAtLeast(52)
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = sizePx / 2f
+    val cy = sizePx / 2f
+    val outer = sizePx * 0.45f
+    val inner = sizePx * 0.37f
+
+    val whitePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    canvas.drawCircle(cx, cy, outer, whitePaint)
+
+    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor(if (isPartner) "#0284C7" else "#15803D")
+    }
+    canvas.drawCircle(cx, cy, inner, bgPaint)
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = sizePx * 0.36f
+        textAlign = Paint.Align.CENTER
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val baseline = cy - (textPaint.descent() + textPaint.ascent()) / 2f
+    canvas.drawText("P$index", cx, baseline, textPaint)
     return bitmap
 }

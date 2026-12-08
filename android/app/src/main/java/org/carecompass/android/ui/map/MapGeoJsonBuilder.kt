@@ -5,30 +5,46 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.carecompass.android.data.model.AgentAudit
 import org.carecompass.android.data.model.AgentPlan
+import org.carecompass.android.data.model.BasemapMode
 import org.carecompass.android.data.model.CareSitePoint
 import org.carecompass.android.data.model.ChoroplethMetric
 import org.carecompass.android.data.model.MapDataResponse
 import org.carecompass.android.data.model.MetricConfig
+import org.carecompass.android.data.model.ParkingSpot
+import org.carecompass.android.data.model.StreetLineFeature
 import org.carecompass.android.data.model.SubwayStationPoint
 import org.carecompass.android.data.model.TractProperties
 
 object MapGeoJsonBuilder {
 
-    fun buildBaseStyleJson(useOsm: Boolean): String {
-        val tileUrl = if (useOsm) {
-            "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        } else {
-            "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}"
+    fun buildBaseStyleJson(mode: BasemapMode): String {
+        val (tileUrl, attribution, maxZoom, saturation, opacity) = when (mode) {
+            BasemapMode.USGS_AERIAL -> StyleParams(
+                url = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",
+                attribution = "Aerial Orthoimagery: USGS The National Map (US Public Domain)",
+                maxZoom = 16,
+                saturation = -0.10,
+                opacity = 1.0,
+            )
+            BasemapMode.OSM -> StyleParams(
+                url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                attribution = "© OpenStreetMap contributors",
+                maxZoom = 18,
+                saturation = -0.45,
+                opacity = 0.92,
+            )
+            BasemapMode.USGS_TOPO -> StyleParams(
+                url = "https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}",
+                attribution = "USGS The National Map (US Public Domain)",
+                maxZoom = 16,
+                saturation = -0.55,
+                opacity = 0.90,
+            )
         }
-        val attribution = if (useOsm) {
-            "© OpenStreetMap contributors"
-        } else {
-            "USGS The National Map (US Public Domain)"
-        }
-        val maxZoom = if (useOsm) 18 else 16
         return """
             {
               "version": 8,
@@ -53,8 +69,8 @@ object MapGeoJsonBuilder {
                   "type": "raster",
                   "source": "basemap",
                   "paint": {
-                    "raster-saturation": -0.55,
-                    "raster-opacity": 0.90
+                    "raster-saturation": $saturation,
+                    "raster-opacity": $opacity
                   }
                 }
               ]
@@ -62,36 +78,55 @@ object MapGeoJsonBuilder {
         """.trimIndent()
     }
 
+    private data class StyleParams(
+        val url: String,
+        val attribution: String,
+        val maxZoom: Int,
+        val saturation: Double,
+        val opacity: Double,
+    )
+
     fun buildTractsGeoJson(
         data: MapDataResponse?,
         metric: ChoroplethMetric,
         plan: AgentPlan?,
         selectedTractId: String?,
+        streetFocusGeoid: String? = null,
+        aerialMode: Boolean = false,
     ): String {
         if (data == null || data.tracts.features.isEmpty()) {
             return EMPTY_FEATURE_COLLECTION
         }
         val plannedIds = plan?.stops?.map { it.tractGeoid }?.toSet().orEmpty()
+        val inStreetMode = !streetFocusGeoid.isNullOrBlank()
         val features = buildJsonArray {
             for (feat in data.tracts.features) {
                 val props = feat.properties
                 val value = MetricConfig.metricValue(props, metric)
                 val fillColor = MetricConfig.colorHexFor(metric, value)
                 val isSelected = props.geoId == selectedTractId
+                val isFocusedStreet = props.geoId == streetFocusGeoid
                 val isPlanned = props.geoId in plannedIds
+
                 val fillOpacity = when {
+                    inStreetMode && isFocusedStreet -> if (aerialMode) 0.14 else 0.22
+                    inStreetMode -> 0.06
                     isSelected -> 0.80
                     isPlanned -> 0.74
                     else -> 0.56
                 }
                 val strokeColor = when {
+                    isFocusedStreet -> "#f5c400"
                     isSelected -> "#15171c"
                     isPlanned -> "#15171c"
+                    inStreetMode -> if (aerialMode) "#ffffff" else "#94a3b8"
                     else -> "#57534e"
                 }
                 val strokeWidth = when {
+                    isFocusedStreet -> 3.0
                     isSelected -> 3.0
                     isPlanned -> 2.1
+                    inStreetMode -> 0.5
                     else -> 0.7
                 }
                 add(
@@ -168,6 +203,7 @@ object MapGeoJsonBuilder {
         plan: AgentPlan?,
         audit: AgentAudit?,
         tractIndex: Map<String, TractProperties>,
+        focusedDay: Int? = null,
     ): String {
         val stops = plan?.stops.orEmpty()
         if (stops.isEmpty()) return EMPTY_FEATURE_COLLECTION
@@ -175,11 +211,15 @@ object MapGeoJsonBuilder {
 
         val features = buildJsonArray {
             for (stop in stops) {
-                val tract = tractIndex[stop.tractGeoid] ?: continue
-                val lat = tract.latitude ?: continue
-                val lon = tract.longitude ?: continue
+                val tract = tractIndex[stop.tractGeoid]
+                val lat = stop.parking?.latitude ?: tract?.latitude ?: continue
+                val lon = stop.parking?.longitude ?: tract?.longitude ?: continue
                 val severity = findingByTract[stop.tractGeoid]?.severity ?: "none"
-                val iconId = stopIconId(stop.saturday, severity)
+                val iconId = if (focusedDay == stop.saturday) {
+                    vanPillIconId(stop.saturday)
+                } else {
+                    stopIconId(stop.saturday, severity)
+                }
                 add(
                     buildJsonObject {
                         put("type", "Feature")
@@ -200,6 +240,63 @@ object MapGeoJsonBuilder {
         return buildFeatureCollection(features).toString()
     }
 
+    fun buildStreetLinesGeoJson(
+        streets: List<StreetLineFeature>,
+        aerialMode: Boolean,
+    ): String {
+        if (streets.isEmpty()) return EMPTY_FEATURE_COLLECTION
+        val lineColor = if (aerialMode) "#ffffff" else "#1e293b"
+        val features = buildJsonArray {
+            for (road in streets) {
+                val roadClass = road.properties["roadClass"]?.jsonPrimitive?.content.orEmpty()
+                val isMajor = roadClass == "primary" || roadClass == "secondary"
+                add(
+                    buildJsonObject {
+                        put("type", "Feature")
+                        put("geometry", road.geometry)
+                        put(
+                            "properties",
+                            buildJsonObject {
+                                put("_color", lineColor)
+                                put("_width", if (isMajor) 2.4 else 1.3)
+                                put("_opacity", if (aerialMode) 0.42 else 0.30)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        return buildFeatureCollection(features).toString()
+    }
+
+    fun buildParkingCandidatesGeoJson(
+        candidates: List<ParkingSpot>,
+        activeSpotId: String?,
+    ): String {
+        if (candidates.isEmpty()) return EMPTY_FEATURE_COLLECTION
+        val features = buildJsonArray {
+            candidates.take(4).forEachIndexed { idx, spot ->
+                if (spot.id == activeSpotId) return@forEachIndexed
+                val isPartner = spot.kind == "partner_facility"
+                add(
+                    buildJsonObject {
+                        put("type", "Feature")
+                        put("geometry", pointGeometry(spot.longitude, spot.latitude))
+                        put(
+                            "properties",
+                            buildJsonObject {
+                                put("candidateId", spot.id)
+                                put("label", spot.label)
+                                put("iconId", candidatePinIconId(idx + 1, isPartner))
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        return buildFeatureCollection(features).toString()
+    }
+
     fun stopIconId(saturday: Int, severity: String): String {
         val normalized = when (severity) {
             "pass", "warn", "fail" -> severity
@@ -207,6 +304,11 @@ object MapGeoJsonBuilder {
         }
         return "stop-pin-$saturday-$normalized"
     }
+
+    fun vanPillIconId(saturday: Int): String = "van-pill-$saturday"
+
+    fun candidatePinIconId(index: Int, isPartner: Boolean): String =
+        if (isPartner) "curb-p$index-blue" else "curb-p$index-green"
 
     private fun pointGeometry(lon: Double, lat: Double): JsonObject = buildJsonObject {
         put("type", "Point")

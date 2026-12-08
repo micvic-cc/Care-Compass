@@ -16,8 +16,10 @@ import org.carecompass.android.data.model.ChoroplethMetric
 import org.carecompass.android.data.model.CountyKey
 import org.carecompass.android.data.model.MapDataResponse
 import org.carecompass.android.data.model.MetricConfig
+import org.carecompass.android.data.model.ParkingSpot
 import org.carecompass.android.data.model.PlanStop
 import org.carecompass.android.data.model.StageState
+import org.carecompass.android.data.model.StreetParkingResponse
 import org.carecompass.android.data.model.TractFeature
 import org.carecompass.android.data.model.TractFeatureCollection
 import org.carecompass.android.data.model.TractProperties
@@ -176,5 +178,69 @@ class CareCompassUnitTests {
             selectedTractId = "13121010214",
         )
         assertTrue(fultonTractsGeoJson.contains("13121010214"))
+    }
+
+    @Test
+    fun streetParkingResponseAndCurbPinsBuildCleanly() {
+        val sampleJson = """
+            {
+              "county": "bronx",
+              "geoid": "36005022000",
+              "center": [40.8433, -73.8724],
+              "candidates": [
+                {
+                  "id": "shelter-BX03390",
+                  "kind": "sheltered_curb",
+                  "label": "Morris Park Av & Melville St (NE corner)",
+                  "streetAddress": "Morris Park Av at Melville St",
+                  "crossStreet": "Melville St",
+                  "cornerOrBay": "NE corner · Shelter #BX03390",
+                  "adaAccessible": true,
+                  "distanceMeters": 121,
+                  "latitude": 40.8442,
+                  "longitude": -73.8719
+                },
+                {
+                  "id": "partner-bronx-1",
+                  "kind": "partner_facility",
+                  "label": "Bronx Health Center Frontage",
+                  "streetAddress": "1800 E Tremont Ave",
+                  "adaAccessible": true,
+                  "distanceMeters": 340,
+                  "latitude": 40.8419,
+                  "longitude": -73.8701
+                }
+              ],
+              "streets": {"type": "FeatureCollection", "features": []}
+            }
+        """.trimIndent()
+
+        val parsed = CareCompassApiClient.DefaultJson.decodeFromString<StreetParkingResponse>(sampleJson)
+        assertEquals(2, parsed.candidates.size)
+        assertEquals("Morris Park Av & Melville St (NE corner)", parsed.candidates.first().label)
+
+        val candGeo = Json.parseToJsonElement(
+            MapGeoJsonBuilder.buildParkingCandidatesGeoJson(parsed.candidates, activeSpotId = "shelter-BX03390"),
+        ).jsonObject
+        assertEquals(1, candGeo["features"]!!.jsonArray.size)
+        val p2Props = candGeo["features"]!!.jsonArray.first().jsonObject["properties"]!!.jsonObject
+        assertEquals("curb-p2-blue", p2Props["iconId"]!!.jsonPrimitive.content)
+
+        val stopWithCurb = PlanStop(
+            saturday = 1,
+            tractGeoid = "36005022000",
+            reason = "West Farms",
+            parking = parsed.candidates.first(),
+        )
+        val stopsJson = Json.parseToJsonElement(
+            MapGeoJsonBuilder.buildStopsGeoJson(
+                plan = AgentPlan(countyFips = "36005", stops = listOf(stopWithCurb)),
+                audit = null,
+                tractIndex = emptyMap(),
+                focusedDay = 1,
+            ),
+        ).jsonObject
+        val vanProps = stopsJson["features"]!!.jsonArray.first().jsonObject["properties"]!!.jsonObject
+        assertEquals("van-pill-1", vanProps["iconId"]!!.jsonPrimitive.content)
     }
 }
