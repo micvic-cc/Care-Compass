@@ -20,6 +20,7 @@ type CountyMeta = {
   dataset: string;
   center: [number, number];
   zoom: number;
+  transitView: string | null;
   hasTransitLayer: boolean;
   hasLackTransportCol: boolean;
   hasShortageGeoId: boolean;
@@ -33,6 +34,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     dataset: process.env.A4I_BRONX_DATASET ?? "a4i_health_bronx",
     center: [40.8448, -73.835],
     zoom: 12,
+    transitView: "tract_transit",
     hasTransitLayer: true,
     hasLackTransportCol: true,
     hasShortageGeoId: true,
@@ -44,9 +46,10 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     dataset: process.env.A4I_FULTON_DATASET ?? "a4i_health_fulton",
     center: [33.7903, -84.4277],
     zoom: 10,
+    transitView: "tract_transit",
     hasTransitLayer: false,
-    hasLackTransportCol: false,
-    hasShortageGeoId: false,
+    hasLackTransportCol: true,
+    hasShortageGeoId: true,
   },
 };
 
@@ -202,6 +205,7 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
       WITH hpsa AS (
         SELECT GEO_ID AS geo_id, MAX(HPSA_SCORE) AS max_hpsa_score
         FROM ${ds}.\`shortage_areas\`
+        WHERE HPSA_STATUS_DESC = 'Designated' AND LENGTH(GEO_ID) = 11
         GROUP BY GEO_ID
       )
     `
@@ -212,7 +216,7 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
     ? "ROUND(b.pct_lack_transport, 1) AS pct_lack_transport"
     : "CAST(NULL AS FLOAT64) AS pct_lack_transport";
 
-  const transitSelect = meta.hasTransitLayer
+  const transitSelect = meta.transitView
     ? `
       t.nearest_nta_name AS neighborhood,
       ROUND(t.pct_hh_no_vehicle_acs2024, 1) AS pct_no_vehicle_acs2024,
@@ -241,8 +245,8 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
       CAST(NULL AS FLOAT64) AS pct_commute_public_transit,
       CAST(NULL AS FLOAT64) AS pct_commute_60_plus_min
     `;
-  const transitJoin = meta.hasTransitLayer
-    ? `LEFT JOIN ${ds}.\`bronx_tract_transit\` AS t USING (geo_id)`
+  const transitJoin = meta.transitView
+    ? `LEFT JOIN ${ds}.\`${meta.transitView}\` AS t USING (geo_id)`
     : "";
 
   return `
