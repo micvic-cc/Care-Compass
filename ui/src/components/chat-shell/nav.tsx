@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import { PanelIcon } from "@/components/icons/icons";
 import styles from "./nav.module.css";
-import { railTabs, tabs, type TabId } from "./tabs";
+import { railTabs, type TabId } from "./tabs";
 
 type TabNavProps = {
   tab: TabId;
@@ -55,16 +55,19 @@ export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) 
  * motion.
  */
 export function BottomNav({ tab, onTab }: TabNavProps) {
-  const selectedIndex = tabs.findIndex(({ id }) => id === tab);
+  const selectedIndex = railTabs.findIndex(({ id }) => id === tab);
   return (
     <nav className={styles.bottom} aria-label="Main">
-      <div className={styles.bar} style={{ "--tab-index": selectedIndex, "--tab-count": tabs.length } as CSSProperties}>
+      <div
+        className={styles.bar}
+        style={{ "--tab-index": selectedIndex, "--tab-count": railTabs.length } as CSSProperties}
+      >
         {selectedIndex >= 0 && (
           <span className={styles.indicatorTrack} aria-hidden="true">
             <span className={styles.indicator} />
           </span>
         )}
-        {tabs.map(({ id, label, Icon }) => (
+        {railTabs.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"

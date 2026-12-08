@@ -144,10 +144,10 @@ export function ScheduleScreen({
                   <button
                     type="button"
                     className={styles.secondaryBtn}
-                    style={{ marginTop: 4, padding: "4px 10px" }}
+                    style={{ marginTop: 6, width: "100%", minHeight: 36, padding: "6px 10px" }}
                     onClick={onOpenAudit}
                   >
-                    Open Full Equity Audit →
+                    Open Audit →
                   </button>
                 </span>
               </div>
@@ -266,7 +266,7 @@ export function ScheduleScreen({
               })}
             </section>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
+            <div className={styles.footerActions}>
               <button type="button" className={styles.secondaryBtn} onClick={onOpenAudit}>
                 Review Equity Audit →
               </button>

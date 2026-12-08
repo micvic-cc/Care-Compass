@@ -140,6 +140,9 @@ export function AgentDrawer({
 
   return (
     <aside className={styles.drawer} aria-label="Three-agent clinic planning drawer">
+      <div className={styles.sheetHandleRow} aria-hidden="true">
+        <span className={styles.sheetHandle} />
+      </div>
       <header className={styles.drawerHeader}>
         <div className={styles.drawerBrand}>
           <BearAvatar size={38} />
@@ -172,21 +175,30 @@ export function AgentDrawer({
             <span className={styles.stageDot} />
             1. Planner
           </div>
-          <span className={styles.stageSub}>No race input · {stageLabel(stages.planner)}</span>
+          <span className={styles.stageSub}>
+            <span className={styles.stagePrefix}>No race input · </span>
+            {stageLabel(stages.planner)}
+          </span>
         </div>
         <div className={`${styles.stage} ${stageClass(stages.auditor)}`}>
           <div className={styles.stageTop}>
             <span className={styles.stageDot} />
             2. Auditor
           </div>
-          <span className={styles.stageSub}>Equity check · {stageLabel(stages.auditor)}</span>
+          <span className={styles.stageSub}>
+            <span className={styles.stagePrefix}>Equity check · </span>
+            {stageLabel(stages.auditor)}
+          </span>
         </div>
         <div className={`${styles.stage} ${stageClass(stages.explainer)}`}>
           <div className={styles.stageTop}>
             <span className={styles.stageDot} />
             3. Explainer
           </div>
-          <span className={styles.stageSub}>EN/ES flyer · {stageLabel(stages.explainer)}</span>
+          <span className={styles.stageSub}>
+            <span className={styles.stagePrefix}>EN/ES flyer · </span>
+            {stageLabel(stages.explainer)}
+          </span>
         </div>
       </div>
 

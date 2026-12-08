@@ -12,6 +12,7 @@ type FlyerScreenProps = {
 
 export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
   const [copiedLang, setCopiedLang] = useState<"en" | "es" | null>(null);
+  const [mobileLang, setMobileLang] = useState<"en" | "es" | "both">("en");
   const defaultPrompt =
     ws.county === "fulton"
       ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
@@ -75,27 +76,60 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
         </header>
 
         {ws.flyer ? (
-          <section className={styles.flyerSplit} aria-label="English and Spanish bus-stop flyers">
-            <article className={styles.flyerCard}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className={styles.satNumber}>English</span>
-                <button type="button" className={styles.secondaryBtn} onClick={() => void copy("en")}>
-                  {copiedLang === "en" ? "Copied!" : "Copy English"}
-                </button>
-              </div>
-              <div className={styles.flyerText}>{ws.flyer.english}</div>
-            </article>
+          <>
+            <div className={styles.mobileLangBar} role="group" aria-label="Flyer language filter">
+              <button
+                type="button"
+                className={`${styles.segBtn} ${mobileLang === "en" ? styles.segBtnActive : ""}`}
+                onClick={() => setMobileLang("en")}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                className={`${styles.segBtn} ${mobileLang === "es" ? styles.segBtnActive : ""}`}
+                onClick={() => setMobileLang("es")}
+              >
+                Español
+              </button>
+              <button
+                type="button"
+                className={`${styles.segBtn} ${mobileLang === "both" ? styles.segBtnActive : ""}`}
+                onClick={() => setMobileLang("both")}
+              >
+                Both
+              </button>
+            </div>
+            <section className={styles.flyerSplit} aria-label="English and Spanish bus-stop flyers">
+              <article
+                className={`${styles.flyerCard} ${
+                  mobileLang === "es" ? styles.flyerCardHiddenMobile : ""
+                }`}
+              >
+                <div className={styles.panelHeaderRow}>
+                  <span className={styles.satNumber}>English</span>
+                  <button type="button" className={styles.secondaryBtn} onClick={() => void copy("en")}>
+                    {copiedLang === "en" ? "Copied!" : "Copy English"}
+                  </button>
+                </div>
+                <div className={styles.flyerText}>{ws.flyer.english}</div>
+              </article>
 
-            <article className={styles.flyerCard}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span className={styles.satNumber}>Español</span>
-                <button type="button" className={styles.secondaryBtn} onClick={() => void copy("es")}>
-                  {copiedLang === "es" ? "¡Copiado!" : "Copy Español"}
-                </button>
-              </div>
-              <div className={styles.flyerText}>{ws.flyer.spanish}</div>
-            </article>
-          </section>
+              <article
+                className={`${styles.flyerCard} ${
+                  mobileLang === "en" ? styles.flyerCardHiddenMobile : ""
+                }`}
+              >
+                <div className={styles.panelHeaderRow}>
+                  <span className={styles.satNumber}>Español</span>
+                  <button type="button" className={styles.secondaryBtn} onClick={() => void copy("es")}>
+                    {copiedLang === "es" ? "¡Copiado!" : "Copy Español"}
+                  </button>
+                </div>
+                <div className={styles.flyerText}>{ws.flyer.spanish}</div>
+              </article>
+            </section>
+          </>
         ) : (
           <section className={styles.emptyHero}>
             <Bear animation={ws.pending ? "clipboard" : "idle"} size={136} />

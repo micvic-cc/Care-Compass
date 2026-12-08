@@ -43,6 +43,40 @@
   max-width: min(100%, 760px);
 }
 
+.primaryControlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.layerChipStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.shortLabel {
+  display: none;
+}
+
+.mobileLegendBtn {
+  display: none;
+}
+
+.mobileFab {
+  display: none;
+}
+
+.drawerBackdrop {
+  display: none;
+}
+
+.sheetHandleRow {
+  display: none;
+}
+
 .card {
   background: rgb(255 255 255 / 0.96);
   border: 1px solid var(--ink);
@@ -445,6 +479,8 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -798,12 +834,270 @@
   align-items: center;
 }
 
-@media (max-width: 768px) {
-  .drawer {
+@media (max-width: 899px) {
+  .topControls {
     top: 8px;
-    right: 8px;
     left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .controlGroup {
+    width: 100%;
+    max-width: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .primaryControlRow {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .countySwitch {
+    flex-shrink: 0;
+  }
+
+  .countyBtn {
+    min-height: 40px;
+    padding: 8px 11px;
+  }
+
+  .fullLabel {
+    display: none;
+  }
+
+  .shortLabel {
+    display: inline;
+  }
+
+  .metricSelect {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    font-size: 16px; /* Prevents iOS Safari zoom on focus */
+    padding: 6px 8px;
+  }
+
+  .layerChipStrip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .layerChipStrip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .layerToggle {
+    min-height: 36px;
+    padding: 6px 10px;
+    flex-shrink: 0;
+  }
+
+  .mobileLegendBtn {
+    display: inline-flex;
+  }
+
+  .desktopDrawerBtn {
+    display: none;
+  }
+
+  .mapStatusPill {
+    top: 98px;
+    left: 8px;
+    right: 8px;
+    font-size: var(--step--2);
+  }
+
+  /* Keep Leaflet zoom buttons cleanly above the floating mobile Agents pill */
+  .mapCanvas :global(.leaflet-bottom.leaflet-right) {
+    bottom: 62px;
+    right: 4px;
+  }
+
+  .mapCanvas :global(.leaflet-control-attribution) {
+    max-width: 58vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px;
+  }
+
+  .mobileFab {
+    position: absolute;
+    right: 10px;
+    bottom: 12px;
+    z-index: 550;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    background: var(--accent);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgb(21 23 28 / 0.24);
+    cursor: pointer;
+  }
+
+  .mobileFabDot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .mobileFabDotRunning {
+    background: #ea580c;
+    box-shadow: 0 0 0 3px rgb(234 88 12 / 0.28);
+  }
+
+  .mobileFabDotPass {
+    background: #15803d;
+  }
+
+  .mobileFabDotFail {
+    background: #dc2626;
+  }
+
+  /* Bottom-left stack becomes a full-width, scrollable bottom card on mobile */
+  .bottomLeft {
+    left: 8px;
+    right: 8px;
     bottom: 8px;
-    width: auto;
+    max-width: none;
+    z-index: 560;
+  }
+
+  .inspector {
+    max-height: 56dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 10px 28px rgb(21 23 28 / 0.22);
+  }
+
+  .legendCard {
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 54px; /* Clear the mobile FAB */
+    margin-right: 48px; /* Keep Leaflet zoom +/- buttons unobstructed */
+  }
+
+  .closeBtn {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+    border-radius: 10px;
+  }
+
+  .smallBtn {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  .askTractBtn {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  /* Native-style Mobile Bottom Sheet for the 3-Agent Drawer */
+  .drawerBackdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 590;
+    background: rgb(21 23 28 / 0.32);
+    backdrop-filter: blur(1px);
+  }
+
+  .drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 80%;
+    max-height: calc(100% - 44px);
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 32px rgb(21 23 28 / 0.24);
+  }
+
+  .sheetHandleRow {
+    display: flex;
+    justify-content: center;
+    padding: 8px 0 2px;
+    background: var(--paper);
+  }
+
+  .sheetHandle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ink-border);
+  }
+
+  .drawerHeader {
+    padding: 8px 12px 10px;
+  }
+
+  .stage {
+    padding: 6px 8px;
+  }
+
+  .stagePrefix {
+    display: none;
+  }
+
+  .tabBtn {
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: var(--step--2);
+  }
+
+  .composer {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .composerInput {
+    min-height: 42px;
+    font-size: 16px; /* Prevents iOS Safari zoom on focus */
+    padding: 8px 10px;
+  }
+
+  .sendBtn {
+    min-height: 42px;
+    padding: 8px 16px;
+  }
+
+  .promptChip {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .langBtn {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+
+  .flyerControls {
+    flex-wrap: wrap;
   }
 }

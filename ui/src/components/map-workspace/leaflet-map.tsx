@@ -109,6 +109,7 @@ export function LeafletMap({
     const spec = METRIC_SPECS[metric];
     const stopSet = new Set((plan?.stops ?? []).map((s) => s.tract_geoid));
 
+    const isTouch = window.matchMedia("(hover: none)").matches;
     const layer = L.geoJSON(data.tracts as unknown as GeoJSON.GeoJsonObject, {
       style: (feature) => {
         const props = (feature?.properties ?? {}) as TractProperties;
@@ -124,15 +125,17 @@ export function LeafletMap({
       },
       onEachFeature: (feature, featureLayer) => {
         const props = (feature.properties ?? {}) as TractProperties;
-        const val = getTractMetricValue(props, metric);
-        const valStr = val !== null ? spec.format(val) : "N/A";
-        const title = props.neighborhood || props.tract_name || `Tract ${props.geo_id}`;
-        featureLayer.bindTooltip(
-          `<strong>${escapeHtml(title)}</strong><br/>` +
-            `<span style="color:#64748b">${escapeHtml(props.geo_id)}</span><br/>` +
-            `${escapeHtml(spec.shortLabel)}: <strong>${escapeHtml(valStr)}</strong>`,
-          { sticky: true, direction: "top", opacity: 0.96 },
-        );
+        if (!isTouch) {
+          const val = getTractMetricValue(props, metric);
+          const valStr = val !== null ? spec.format(val) : "N/A";
+          const title = props.neighborhood || props.tract_name || `Tract ${props.geo_id}`;
+          featureLayer.bindTooltip(
+            `<strong>${escapeHtml(title)}</strong><br/>` +
+              `<span style="color:#64748b">${escapeHtml(props.geo_id)}</span><br/>` +
+              `${escapeHtml(spec.shortLabel)}: <strong>${escapeHtml(valStr)}</strong>`,
+            { sticky: true, direction: "top", opacity: 0.96 },
+          );
+        }
         featureLayer.on("click", () => {
           onSelectRef.current(props);
         });
@@ -248,6 +251,9 @@ export function LeafletMap({
       findingByTract.set(f.tract_geoid, { severity: f.severity, detail: f.detail });
     }
 
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const pinSize = coarsePointer ? 40 : 34;
+    const halfPin = pinSize / 2;
     const group = L.layerGroup();
     for (const stop of plan.stops) {
       const props = tractById.get(stop.tract_geoid);
@@ -258,14 +264,14 @@ export function LeafletMap({
       const ringColor = severityRingColor(finding?.severity);
       const icon = L.divIcon({
         className: "",
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
+        iconSize: [pinSize, pinSize],
+        iconAnchor: [halfPin, halfPin],
         html:
-          `<div style="width:34px;height:34px;border-radius:50%;` +
+          `<div style="width:${pinSize}px;height:${pinSize}px;border-radius:50%;` +
           `background:#f5c400;border:4px solid ${ringColor};` +
           `box-shadow:0 2px 8px rgba(0,0,0,0.35);` +
           `display:flex;align-items:center;justify-content:center;` +
-          `font-weight:800;font-size:14px;color:#15171c;cursor:pointer;">` +
+          `font-weight:800;font-size:${coarsePointer ? 15 : 14}px;color:#15171c;cursor:pointer;">` +
           `${stop.saturday}` +
           `</div>`,
       });

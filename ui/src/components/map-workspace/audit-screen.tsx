@@ -208,6 +208,61 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Mobile-first Parity Cards (shown <= 640px instead of horizontal table) */}
+                  <div className={styles.parityCards} aria-label="Demographic representation cards">
+                    {audit.groups.map((g) => {
+                      const ratio = g.representation;
+                      const pctWidth = ratio !== null ? Math.min(100, (ratio / 1.5) * 100) : 0;
+                      const isBreach = g.judged && ratio !== null && ratio < 0.8;
+                      return (
+                        <article key={`card-${g.group}`} className={styles.parityCard}>
+                          <div className={styles.parityCardTop}>
+                            <strong>{g.group}</strong>
+                            {!g.judged ? (
+                              <span className={styles.scaleBadge}>Below floor</span>
+                            ) : isBreach ? (
+                              <span className={`${styles.sevBadge} ${styles.sevFail}`}>Breach</span>
+                            ) : (
+                              <span className={`${styles.sevBadge} ${styles.sevPass}`}>Pass</span>
+                            )}
+                          </div>
+                          {ratio !== null && (
+                            <div className={styles.ratioBarWrap}>
+                              <div className={styles.ratioTrackWide} title="Red tick = 0.80 equity floor">
+                                <div
+                                  className={`${styles.ratioFill} ${
+                                    isBreach ? styles.ratioFillBreach : ""
+                                  }`}
+                                  style={{ width: `${pctWidth}%` }}
+                                />
+                                <span className={styles.ratioFloor} />
+                              </div>
+                              <strong>{ratio.toFixed(2)}×</strong>
+                            </div>
+                          )}
+                          <div className={styles.parityCardStats}>
+                            <div className={styles.parityStat}>
+                              <span className={styles.parityStatLabel}>County</span>
+                              <span className={styles.parityStatVal}>{fmtShare(g.share_of_county)}</span>
+                            </div>
+                            <div className={styles.parityStat}>
+                              <span className={styles.parityStatLabel}>Catchment</span>
+                              <span className={styles.parityStatVal}>{fmtShare(g.share_of_catchment)}</span>
+                            </div>
+                            <div className={styles.parityStat}>
+                              <span className={styles.parityStatLabel}>High-Need</span>
+                              <span className={styles.parityStatVal}>{fmtShare(g.share_of_high_need)}</span>
+                            </div>
+                            <div className={styles.parityStat}>
+                              <span className={styles.parityStatLabel}>Reached</span>
+                              <span className={styles.parityStatVal}>{fmtShare(g.share_of_reached)}</span>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -284,7 +339,7 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
 
             {/* Per-Stop Audit Findings */}
             <section className={styles.panel}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <div className={styles.panelHeaderRow}>
                 <div>
                   <span className={styles.kicker}>Stop-by-Stop Verification</span>
                   <h3 className={styles.panelTitle}>Audited Census Tracts</h3>
