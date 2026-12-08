@@ -1,0 +1,24 @@
+defaults:
+  model: gemini-3.6-flash
+
+agents:
+  planner:
+    description: Proposes where the van parks on four Saturdays, by census tract.
+    prompt: prompts/planner.md
+    tools: [bigquery, score_tract_need]
+    output_schema: Plan
+    output_key: plan
+
+  auditor:
+    description: Audits the plan for equity and for claims the data cannot support.
+    prompt: prompts/auditor.md
+    tools: [bigquery]
+    skills: [resolution-check]
+    output_schema: Audit
+    output_key: audit
+
+  explainer:
+    description: Explains the plan to residents in plain English and Spanish.
+    prompt: prompts/explainer.md
+    skills: [resolution-check]
+    output_key: explanation
