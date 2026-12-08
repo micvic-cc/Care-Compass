@@ -5,10 +5,14 @@ IMAGE := clinic-plan-api:local
 -include .env
 export
 
-.PHONY: install web api eval test test-all lint docker deploy check-project
+.PHONY: install toolbox web api eval test test-all lint docker deploy check-project
 
 install:
 	uv sync
+
+# Google's MCP Toolbox binary, about 300 MB. The agents run without it, minus MCP lookups.
+toolbox:
+	cd .. && bash scripts/get_toolbox.sh
 
 web:
 	uv run adk web agents

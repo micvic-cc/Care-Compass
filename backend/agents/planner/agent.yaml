@@ -1,4 +1,10 @@
-description: Proposes where the van parks on four Saturdays, by census tract.
-tools: [bigquery, score_tract_need]
-output_schema: Plan
-output_key: plan
+# Planning-side data only. No tool here can read race or ethnicity.
+# include_contents: none means an agent sees only the input its step hands it, never the
+# conversation so far. The auditor must not read the planner's argument, and the planner
+# must never read an audit finding.
+
+description: Chooses between three defensible rankings of census tracts and commits to one.
+tools: [score_and_rank_tracts, toolbox_planner]
+output_schema: PlanChoice
+output_key: planner_choice
+include_contents: none

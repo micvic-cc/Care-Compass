@@ -3,7 +3,9 @@ name = "clinic-plan-api"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "google-adk[bigquery-analytics,mcp,otel-gcp]==2.7.0",
+    # 2.16 for the graph Workflow with routed edges (agents/agent.py).
+    "google-adk[bigquery-analytics,mcp,otel-gcp]>=2.16,<3",
+    "google-cloud-bigquery>=3.30",
     "google-cloud-resource-manager>=1.12,<2",
     "opentelemetry-exporter-gcp-logging>=1.9.0a0,<=1.12.0a0",
     "opentelemetry-exporter-gcp-monitoring>=1.9.0a0,<2",
@@ -16,7 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "google-adk[eval]==2.7.0",
+    "google-adk[eval]>=2.16,<3",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",

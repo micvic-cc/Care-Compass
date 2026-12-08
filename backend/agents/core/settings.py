@@ -22,6 +22,11 @@ class AgentSettings(BaseSettings):
     `agent_model` is the model of every agent whose `agent.yaml` sets no model.
     `analytics_dataset` turns on the BigQuery Agent Analytics plugin when set.
     It is empty by default because the plugin uses the paid Storage Write API.
+
+    `county_fips` is the county a request is planned for when the message names
+    none. Fulton (13121) is the default because it is the demo case. Each county
+    has its own dataset, because the notebook replaces `a4i_health` with whichever
+    county was loaded last.
     """
 
     model_config = SettingsConfigDict(extra="ignore")
@@ -33,6 +38,12 @@ class AgentSettings(BaseSettings):
     analytics_dataset: str = ""
     analytics_table: str = "agent_events"
     max_tool_calls_per_agent: int = 15
+    county_fips: str = "13121"
+    bronx_dataset: str = "a4i_health_bronx"
+    fulton_dataset: str = "a4i_health_fulton"
+    min_tract_pop: int = 1000
+    audit_min_representation: float = 0.8
+    toolbox_bin: str = ""
 
 
 @lru_cache
