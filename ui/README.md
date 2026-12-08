@@ -89,10 +89,10 @@ All motion uses CSS transitions or keyframes on `transform` and `opacity`, with 
 | Token | Value | Use |
 |---|---|---|
 | `--motion-press` | 100 ms | Button press |
-| `--motion-fast` | 150 ms | Composer border, button colors |
+| `--motion-fast` | 150 ms | Composer ring, button colors, chip shadows |
 | `--motion-view` | 160 ms | Tab change |
 | `--motion-base` | 200 ms | Messages, words, notices, ranking rows |
-| `--motion-panel` | 240 ms | Side panel and bear cutout |
+| `--motion-panel` | 240 ms | Side panel and the growth of the top bear |
 | `--motion-card` | 260 ms | Cards in a turn |
 | `--motion-crossfade` | 400 ms | Steps of the loading line |
 | `--ease-out`, `--ease-in-out` | cubic-bezier curves | All motion |
@@ -100,20 +100,41 @@ All motion uses CSS transitions or keyframes on `transform` and `opacity`, with 
 | Element | Motion |
 |---|---|
 | New user message | Fades in and rises 8 px. |
-| New agent turn | The avatar and label fade in. Then the words appear one by one, 18 ms apart. The full text takes at most 900 ms. |
+| New agent turn | The soft block and its label fade in. Then the words appear one by one, 18 ms apart. The full text takes at most 900 ms. |
 | Cards in a turn | Fade in, rise 12 px and scale from 0.98 to 1 after the text ends. |
 | Turns of one reply | Each turn starts when the turn before it ends. |
 | Loading line | "The cubs are working" with three pulsing dots. Under it, a step line crossfades to the next helper every 2.4 s. After 20 s, the slow text replaces the steps. |
+| Top bear | While a reply is pending, the bear at the top center grows from 64 px to 88 px (56 px to 72 px on phones) and plays the map animation. When the reply arrives, it plays the clipboard animation once, then shrinks back to the still portrait. After a failed reply, it shrinks back at once. |
 | Side panel | Slides 24 px and fades. Its column width changes with it, so the chat does not jump. |
 | Tab change | The new view fades in. |
 | Ranking reorder | Rows move to their new place with a FLIP (first, last, invert, play) animation. |
 | Error and status notices | Fade in. |
 | Buttons | Scale to 0.96 on press. Hover changes the background only on devices with a pointer. |
-| Composer | The border color changes on focus. |
+| Composer | A 1 px ink ring shows on focus. |
+| Suggested prompts | The shadow of a chip rises on hover. |
 
 Only turns that arrive live animate. The thread clears the motion plan of a turn when its motion ends, so the turn does not animate again after a tab change. Screen readers get the full text of a turn at once.
 
-When the user asks for reduced motion, a rule in `globals.css` sets every duration and delay to almost zero. Everything then appears at once with no movement.
+When the user asks for reduced motion, a rule in `globals.css` sets every duration and delay to almost zero. Everything then appears at once with no movement. The top bear keeps its rest size and shows the first frame of each animation.
+
+The bear shows only at the top center of the chat. Agent turns, the loading line and error notices have no avatar. On wide screens, the top bear is the button that opens and closes the side panel. The panel is closed on the first visit, and the app keeps the last choice in localStorage.
+
+## Surfaces
+
+The app uses soft depth in place of borders. The surface tokens are in `src/app/globals.css`. Use only these radius values, and `50%` for circles:
+
+| Token | Value | Use |
+|---|---|---|
+| `--radius-sm` | 12 px | Ranking rows, tiles, small chips, notices, tool lines |
+| `--radius-md` | 20 px | Cards, agent turn blocks, user messages, the composer, the side panel, the map card |
+| `--radius-pill` | 999 px | Buttons, pills, suggestion chips, the avatar name pill, the phone tab bar |
+| `--shadow-rest` | soft 2 px shadow | Cards and suggestion chips at rest |
+| `--shadow-raised` | soft 16 px shadow | The composer, the side panel, the top bear, a chip on hover, a dragged ranking row |
+| `--surface` | `#F6F6F4` | Agent turn blocks, notices, suggestion chips, the nav rail, the phone tab bar |
+
+`--surface` and the shadows are tints of `--ink` and `--paper`, so the app keeps three hues: `--ink`, `--paper` and `--accent`. Primary buttons stay yellow (`--accent`).
+
+The empty chat shows four suggested prompts. The text is in `src/components/chat-shell/suggested-prompts.ts`. A click on a prompt sends it on the same path as a typed message.
 
 ## Deploy to Cloud Run
 

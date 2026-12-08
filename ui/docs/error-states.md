@@ -4,20 +4,22 @@ This page lists the error states of the chat. Each failure shows a calm message.
 
 ## States
 
-| Id | When | What the user sees | Bear |
-|----|------|--------------------|------|
-| E1 | Agent unreachable (502) | A turn: "The agents did not answer. Your message is safe." and a Retry button that sends the same message again. The composer keeps the text. | portrait |
-| E2 | Slow reply | After 20 s, the pending line changes to "This is taking longer than usual." | map loop |
-| E3 | Timeout (504) | "The agents took too long." Retry button. | portrait |
-| E4 | Offline | A thin bar above the composer: "You are offline. Send is off until you reconnect." Send is disabled. The app listens to the `online` and `offline` events. | none |
-| E5 | Bad component data or a card that throws | A small card: "Could not show this part. The text above still has the answer." | none |
-| E6 | Session lost | A note: "Started a new session. Earlier messages are not in this session." | none |
-| E7 | Invalid typed order | Under the composer: "Use each stop number once: 1 to 4." The message is not sent. | none |
-| E8 | Schedule not saved | On the card: "Not saved yet" and Retry. | none |
-| E9 | Empty reply | "The agents finished without a reply." Retry. | portrait |
-| E10 | Bad request (400) | "Write a message first." Shown under the composer. | none |
+| Id | When | What the user sees |
+|----|------|--------------------|
+| E1 | Agent unreachable (502) | A notice: "The agents did not answer. Your message is safe." and a Retry button that sends the same message again. The composer keeps the text. |
+| E2 | Slow reply | After 20 s, the pending line changes to "This is taking longer than usual." |
+| E3 | Timeout (504) | "The agents took too long." Retry button. |
+| E4 | Offline | A thin bar above the composer: "You are offline. Send is off until you reconnect." Send is disabled. The app listens to the `online` and `offline` events. |
+| E5 | Bad component data or a card that throws | A small card: "Could not show this part. The text above still has the answer." |
+| E6 | Session lost | A note: "Started a new session. Earlier messages are not in this session." |
+| E7 | Invalid typed order | Under the composer: "Use each stop number once: 1 to 4." The message is not sent. |
+| E8 | Schedule not saved | On the card: "Not saved yet" and Retry. |
+| E9 | Empty reply | "The agents finished without a reply." Retry. |
+| E10 | Bad request (400) | "Write a message first." Shown under the composer. |
 
-The Paper artboard "Error states" shows the bear portrait next to E1, E3 and E9. The contract asked for the idle animation there. The Paper mock wins, so these states show the portrait.
+A notice with a Retry button (E1, E3, E8 and E9) puts the text and the button on one row: the text on the left and the button on the right. On a narrow screen the text can wrap, but the button stays on the same row.
+
+The bear shows only at the top center of the chat, so no notice has an avatar. The top bear plays the map animation while a reply is pending, including during E2. After a failed reply, it goes back to the still portrait.
 
 ## Rules
 
