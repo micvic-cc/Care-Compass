@@ -15,9 +15,9 @@ type BearProps = {
 };
 
 const labels: Record<BearAnimation, string> = {
-  idle: "Nurse bear getting her stethoscope and thermometer ready",
-  map: "Nurse bear reading a map",
-  clipboard: "Nurse bear writing on a clipboard and handing it to another bear",
+  idle: "Cubby getting her stethoscope and thermometer ready",
+  map: "Cubby reading a map",
+  clipboard: "Cubby writing on a clipboard and handing it to another bear",
 };
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
@@ -55,7 +55,7 @@ function useIsOnScreen<T extends Element>() {
 }
 
 /**
- * Show the nurse bear mascot as a CSS sprite animation. The idle and map
+ * Show Cubby, the nurse bear mascot, as a CSS sprite animation. The idle and map
  * animations loop. The clipboard animation plays once, holds the last
  * frame and then calls onFinish. The animation pauses when the bear is
  * off screen. When the user asks for reduced motion, the bear shows the
@@ -109,7 +109,7 @@ type BearAvatarProps = {
 const smallAvatarMaxSize = 64;
 
 /**
- * Show the nurse bear portrait in a circle. Sizes up to 64 pixels use the
+ * Show the portrait of Cubby in a circle. Sizes up to 64 pixels use the
  * 128 pixel file, so the image stays sharp on screens with a pixel ratio
  * of 2. Larger sizes use the 256 pixel file.
  */

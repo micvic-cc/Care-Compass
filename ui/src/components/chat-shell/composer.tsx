@@ -35,7 +35,7 @@ export function Composer({ draft, error, online, pending, onChange, onSubmit }: 
           className={styles.input}
           value={draft}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Ask the nurse bear"
+          placeholder="Ask Cubby"
           aria-label="Message"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}

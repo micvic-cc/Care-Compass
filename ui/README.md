@@ -60,7 +60,7 @@ A message that holds only stop numbers, or that starts with `Use this order:`, r
 
 ## Bear animations
 
-The nurse bear mascot has three animations: `idle`, `map` and `clipboard`. Each animation is one WebP sprite sheet in `public/bear/`. CSS steps through the frames, so the animations use no JavaScript timers.
+Cubby, the nurse bear mascot, has three animations: `idle`, `map` and `clipboard`. Each animation is one WebP sprite sheet in `public/bear/`. CSS steps through the frames, so the animations use no JavaScript timers.
 
 The source frames are in `assets/bear-src/`. Name each frame `<animation>-<n>.webp`, for example `map-4.webp`. The script finds the frames by this pattern and sorts them by number. The time for each frame and the loop setting are in `animationTimings` in `scripts/build-bear-assets.mjs`. To rebuild the files in `public/bear/` after you add or change a source frame, run:
 

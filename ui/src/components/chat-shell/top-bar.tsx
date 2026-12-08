@@ -36,7 +36,7 @@ export function TopBar({ source, sessionId, bearMood, onBearDone, onOpenSchedule
       <span className={`${styles.roundSpacer} ${styles.narrowOnly}`} aria-hidden="true" />
       <div className={`${styles.bearChip} ${styles.narrowOnly}`}>
         <TopBear mood={bearMood} restSize={56} activeSize={72} onDone={onBearDone}>
-          <span className={styles.bearName}>Nurse Bear</span>
+          <span className={styles.bearName}>Cubby</span>
         </TopBear>
       </div>
       <button type="button" className={`${styles.roundButton} ${styles.narrowOnly}`} aria-label="Schedule" onClick={onOpenSchedule}>

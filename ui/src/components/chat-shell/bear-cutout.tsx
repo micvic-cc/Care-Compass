@@ -27,7 +27,7 @@ export function BearCutout({ mood, onBearDone, panelOpen, panelId, onTogglePanel
       onClick={onTogglePanel}
     >
       <TopBear mood={mood} restSize={64} activeSize={88} onDone={onBearDone}>
-        <span className={styles.cutoutName}>Nurse Bear</span>
+        <span className={styles.cutoutName}>Cubby</span>
       </TopBear>
     </button>
   );

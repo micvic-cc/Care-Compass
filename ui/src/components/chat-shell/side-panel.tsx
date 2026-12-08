@@ -79,7 +79,7 @@ export function SidePanel({ open, ranking, schedule, pending, onClose }: SidePan
           <CloseIcon size={20} />
         </button>
         <div className={styles.profile}>
-          <p className={styles.name}>Nurse Bear</p>
+          <p className={styles.name}>Cubby</p>
           <p className={styles.status}>
             <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />
             {pending ? "3 helpers working" : "Ready"}
