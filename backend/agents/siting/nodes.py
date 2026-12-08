@@ -11,6 +11,7 @@ State keys, and who writes and reads them:
     audit_status, revision_feedback, audit_report
                          route_on_audit          -> record of the loop, report
     final_plan           route_on_audit          -> brief_writer, report
+    ranked_locations     code                    -> the operator's list: eight in order
     plan, audit, explanation
                          code, from the above    -> the map UI (schemas.Plan, schemas.Audit)
     scale_limitations, outreach_materials, clinic_plan
@@ -231,7 +232,12 @@ def record_plan(ctx: Context, node_input: dict):
     yield Event(
         output="plan recorded",
         route="ok",
-        state={"candidates": cands, "draft_plan": draft, "plan": report.ui_plan(cands, draft)},
+        state={
+            "candidates": cands,
+            "draft_plan": draft,
+            "plan": report.ui_plan(cands, draft),
+            "ranked_locations": report.ui_ranked_locations(cands, draft),
+        },
     )
 
 
@@ -250,7 +256,11 @@ def brief_auditor(ctx: Context):
     }
     yield Event(
         output=_text(packet),
-        state={"audit_numbers": None, "plan": report.ui_plan(ctx.state["candidates"], draft)},
+        state={
+            "audit_numbers": None,
+            "plan": report.ui_plan(ctx.state["candidates"], draft),
+            "ranked_locations": report.ui_ranked_locations(ctx.state["candidates"], draft),
+        },
     )
 
 
@@ -349,6 +359,7 @@ async def route_on_audit(ctx: Context, node_input: dict):
                 # Not approved: the map keeps the "revise" verdict on the plan it shows.
                 "audit": report.ui_audit(final, verdict, best["numbers"]),
                 "plan": report.ui_plan(cands, final),
+                "ranked_locations": report.ui_ranked_locations(cands, final),
                 "audit_report": log,
                 "audit_status": "REVISE",
                 "final_plan": {**final, "all_rejected": True, "audited": True},

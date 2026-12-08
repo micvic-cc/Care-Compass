@@ -33,11 +33,25 @@ def candidate(candidates: dict, ranking_id: str) -> dict:
     return next(c for c in candidates["candidates"] if c["id"] == ranking_id)
 
 
+def stop_reason(chosen: dict, loc: dict, given: str | None = None) -> str:
+    """Why this location is on the list, written from its own figures."""
+    if given:
+        return given
+    inputs = [f for f in loc["facts"] if f["value"] is not None and f["key"] != "total_pop"]
+    wanted = [f for f in inputs if f["key"] in chosen.get("input_keys", [])] or inputs
+    figures = "; ".join(
+        f"{f['label']} {f['value']:g}{'%' if f['unit'] == '%' else ''}" for f in wanted[:4]
+    )
+    return f'Ranked {loc["rank"]} of {chosen["tracts_scored"]} on "{chosen["label"]}": {figures}.'
+
+
 def planner_turn(candidates: dict, draft: dict) -> str:
     """What the planner decided, in words. Shown in the chat as the planner's turn."""
     first = candidate(candidates, draft["order"][0])
     order = " > ".join(candidate(candidates, r)["label"] for r in draft["order"])
     lines = [
+        "*A recommendation for the operator, who makes the final decision.*",
+        "",
         f"**My order of preference:** {order}",
         "",
         draft["choice_reason"],
@@ -47,7 +61,7 @@ def planner_turn(candidates: dict, draft: dict) -> str:
     for s in first["stops"]:
         lines.append(
             f"- Saturday {s['saturday']}: {place(s)}. "
-            f"{draft['reasons'].get(first['id'], {}).get(s['geo_id'], '')}"
+            f"{stop_reason(first, s, draft['reasons'].get(first['id'], {}).get(s['geo_id']))}"
         )
     if draft.get("scale_limitations"):
         lines += ["", "**What this county's data cannot carry:**"]
@@ -83,6 +97,66 @@ def auditor_turn(
                 "with the smallest shortfall, and say so.",
             ]
     return "\n".join(lines)
+
+
+def _fact_value(location: dict, key: str) -> str:
+    for f in location["facts"]:
+        if f["key"] == key:
+            v = f["value"]
+            if v is None:
+                return "n/a"
+            if isinstance(v, int):
+                return f"{v:,}"
+            return f"{v:g}%" if f["unit"] == "%" else f"{v:g}"
+    return "n/a"
+
+
+def ranked_table(chosen: dict) -> list[str]:
+    """The operator's list: every ranked location in order, suggested ones marked."""
+    locations = chosen["stops"] + chosen.get("alternates", [])
+    keys = {f["key"] for loc in locations for f in loc["facts"] if f["value"] is not None}
+    transport = "pct_lack_transport" if "pct_lack_transport" in keys else "pct_no_vehicle"
+    heading = "Lack transport" if transport == "pct_lack_transport" else "No vehicle"
+    rows = [
+        f"| # | Location | Suggested | Score | Rank of {chosen['tracts_scored']} | Residents "
+        f"| Uninsured adults | {heading} | km to safety-net clinic |",
+        "|---:|---|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    for loc in locations:
+        suggested = f"Saturday {loc['saturday']}" if loc.get("saturday") else "alternate"
+        cells = [
+            str(loc["list_position"]),
+            place(loc),
+            suggested,
+            f"{loc['score']:g}",
+            str(loc["rank"]),
+            _fact_value(loc, "total_pop"),
+            _fact_value(loc, "pct_uninsured"),
+            _fact_value(loc, transport),
+            _fact_value(loc, "km_to_safety_net"),
+        ]
+        rows.append("| " + " | ".join(cells) + " |")
+    return rows
+
+
+def ui_ranked_locations(candidates: dict, draft: dict) -> list[dict]:
+    """The same list for a screen: what the operator chooses from."""
+    chosen = candidate(candidates, draft["ranking_id"])
+    reasons = draft["reasons"].get(draft["ranking_id"], {})
+    return [
+        {
+            "position": loc["list_position"],
+            "tract_geoid": loc["geo_id"],
+            "name": loc.get("neighborhood"),
+            "ranking": chosen["label"],
+            "score": loc["score"],
+            "rank_in_county": loc["rank"],
+            "suggested_saturday": loc.get("saturday"),
+            "reason": stop_reason(chosen, loc, reasons.get(loc["geo_id"])),
+            "figures": {f["key"]: f["value"] for f in loc["facts"]},
+        }
+        for loc in chosen["stops"] + chosen.get("alternates", [])
+    ]
 
 
 def writer_turn(materials: dict) -> str:
@@ -217,7 +291,16 @@ def clinic_plan(
     md = [f"# Clinic Plan: {config.COUNTY_NAME} County, four Saturdays", ""]
 
     md += [
-        "## 1. Where the van goes, and why",
+        "## 1. Ranked locations, and a suggested calendar",
+        "",
+        "**You decide.** The scheduler ranks; it does not choose for you. Below are the "
+        f"{len(chosen['stops']) + len(chosen.get('alternates', []))} highest-ranked locations on "
+        f"this ranking that are at least {config.STOP_SPACING_KM:g} km apart. The first "
+        f"{len(chosen['stops'])} are suggested for the four Saturdays, and the rest are "
+        "alternates you can swap in. The audit in part 3 was run on the suggested four: a "
+        "different set needs its own audit.",
+        "",
+        *ranked_table(chosen),
         "",
         f'**Ranking used: "{chosen["label"]}".** {chosen["definition"]}',
         "",
@@ -247,9 +330,7 @@ def clinic_plan(
         ]
     for s in chosen["stops"]:
         md.append(f"### Saturday {s['saturday']}: {place(s)}")
-        why = final["reasons"].get(final_id, {}).get(s["geo_id"])
-        if why:
-            md.append(why)
+        md.append(stop_reason(chosen, s, final["reasons"].get(final_id, {}).get(s["geo_id"])))
         md.append("")
         for f in s["facts"]:
             md.append(f"- {_fmt(f)} *({f['scale']})*")
@@ -393,8 +474,7 @@ def ui_plan(candidates: dict, draft: dict) -> dict:
             {
                 "saturday": s["saturday"],
                 "tract_geoid": s["geo_id"],
-                "reason": reasons.get(s["geo_id"])
-                or f'Ranked {s["rank"]} of {chosen["tracts_scored"]} on "{chosen["label"]}".',
+                "reason": stop_reason(chosen, s, reasons.get(s["geo_id"])),
                 # Every ranking input is a tract-level figure or a distance from the tract.
                 "resolution": "tract",
             }

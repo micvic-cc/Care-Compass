@@ -52,9 +52,12 @@ class StopReason(BaseModel):
 class PlanChoice(BaseModel):
     """The planner's choice between the rankings its scoring tool returned."""
 
-    order: list[str] = Field(description="All three ranking ids, best first.")
+    order: list[str] = Field(description="Every ranking id, best first.")
     choice_reason: str = Field(description="Why the first choice beats the other two.")
-    stop_reasons: list[StopReason] = Field(description="One entry for every stop of every ranking.")
+    stop_reasons: list[StopReason] = Field(
+        default_factory=list,
+        description="Leave empty. Each stop's reason is written from its figures by code.",
+    )
     scale_limitations: list[str] = Field(
         description="What this county's data cannot carry, each with the scale it comes from."
     )

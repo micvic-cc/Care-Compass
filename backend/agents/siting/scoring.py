@@ -53,6 +53,13 @@ FACTS = {
         "census tract, survey estimate (ACS 2020-2024, team transit table)",
     ),
     "pct_diabetes": ("adults with diabetes", "%", SCALE_MODELED),
+    "pct_asthma": ("adults with asthma", "%", SCALE_MODELED),
+    "pct_copd": ("adults with COPD", "%", SCALE_MODELED),
+    "extra_km_if_uninsured": (
+        "extra km to a safety-net clinic, over the nearest clinic of any kind",
+        "km",
+        SCALE_POINT,
+    ),
     "pct_high_bp": ("adults with high blood pressure", "%", SCALE_MODELED),
     "pct_no_checkup": ("adults with no routine checkup in the past year", "%", SCALE_MODELED),
     "uninsured_residents": ("estimated residents with no health insurance", "", SCALE_DERIVED),
@@ -165,7 +172,35 @@ def rankings_for(signals: dict) -> dict:
             ),
             "inputs": ["pct_diabetes", "pct_high_bp", "pct_no_checkup", "pct_uninsured"],
         },
+        "team_priority": {
+            "label": "Team priority score",
+            "definition": (
+                "The team's weighted score: illness burden 35% (asthma and COPD count 1.5 "
+                "each, diabetes 0.5), barriers 30% (uninsured adults, households with no "
+                "vehicle), access gap 20% (extra km to a safety-net clinic). The formula's "
+                "air-quality term and weekly respiratory multiplier are left out of the "
+                "order: one is a 12 km grid and the other a single regional figure, so "
+                "neither can tell one tract from another."
+            ),
+            "inputs": [
+                "pct_asthma",
+                "pct_copd",
+                "pct_diabetes",
+                "pct_uninsured",
+                "pct_no_vehicle",
+                "extra_km_if_uninsured",
+            ],
+        },
     }
+
+
+def priority_score(t: dict) -> float:
+    """The team's priority score for one tract, from tract-level figures only."""
+    w = config.PRIORITY_WEIGHTS
+    burden = t["pct_asthma"] * 1.5 + t["pct_copd"] * 1.5 + t["pct_diabetes"] * 0.5
+    barriers = t["pct_uninsured"] * 0.5 + t["pct_no_vehicle"] * 0.5
+    access = min(t["extra_km_if_uninsured"] * 2.0, 100)
+    return round(burden * w["burden"] + barriers * w["barriers"] + access * w["access"], 2)
 
 
 def _complete(t: dict, cols: list[str]) -> bool:
@@ -194,6 +229,8 @@ def score_tracts(tracts: list[dict], rankings: dict, signals: dict) -> dict[str,
                 {"geo_id": t["geo_id"], "score": round(t["uninsured_residents"] / top, 4)}
                 for t in pool
             ]
+        elif rid == "team_priority":
+            rows = [{"geo_id": t["geo_id"], "score": priority_score(t)} for t in pool]
         else:
             ranks = [pct_rank([t[c] for t in pool]) for c in spec["inputs"]]
             rows = [
@@ -207,11 +244,18 @@ def score_tracts(tracts: list[dict], rankings: dict, signals: dict) -> dict[str,
     return scored
 
 
-def pick_stops(rows: list[dict], by_id: dict[str, dict]) -> tuple[list[dict], list[str]]:
-    """Take the best tracts, skipping any within STOP_SPACING_KM of a stop already taken."""
+def pick_stops(
+    rows: list[dict], by_id: dict[str, dict], count: int | None = None
+) -> tuple[list[dict], list[str]]:
+    """Take the best tracts, skipping any within STOP_SPACING_KM of one already taken.
+
+    Returns the locations in rank order, and the higher-ranked tracts passed over for
+    being too close to one already on the list.
+    """
+    count = count or config.STOPS_PER_PLAN
     stops, skipped = [], []
     for r in rows:
-        if len(stops) == config.STOPS_PER_PLAN:
+        if len(stops) == count:
             break
         t = by_id[r["geo_id"]]
         near = any(
@@ -264,7 +308,9 @@ def _next_door(
 
 
 def build_candidates(burden: list[dict], access: list[dict]) -> dict:
-    """Three rankings, four spaced stops each, every number carrying its scale."""
+    """Four rankings. Each returns a ranked list of spaced locations for the operator:
+    the first four are the suggested calendar (`stops`), the rest are `alternates`.
+    Every number carries its scale."""
     tracts = join_tracts(burden, access)
     by_id = {t["geo_id"]: t for t in tracts}
     signals = county_signals(tracts)
@@ -278,28 +324,35 @@ def build_candidates(burden: list[dict], access: list[dict]) -> dict:
     candidates = []
     for rid, spec in rankings.items():
         rows = scored[rid]
-        stops, skipped = pick_stops(rows, by_id)
+        ranked, skipped = pick_stops(rows, by_id, config.RANKED_LOCATIONS)
+        stops, alternates = ranked[: config.STOPS_PER_PLAN], ranked[config.STOPS_PER_PLAN :]
         chosen = {s["geo_id"] for s in stops}
         last = stops[-1]["score"] if stops else 0
+        # Scores differ in scale between rankings, so "too close to call" is relative.
+        tolerance = TIE_TOLERANCE * (max((r["score"] for r in rows), default=1) or 1)
         ties = [
             r["geo_id"]
             for r in rows
-            if r["geo_id"] not in chosen and abs(r["score"] - last) < TIE_TOLERANCE
+            if r["geo_id"] not in chosen and abs(r["score"] - last) < tolerance
         ]
-        for i, s in enumerate(stops):
+        keys = list(dict.fromkeys(shown + spec["inputs"]))
+        for i, s in enumerate(ranked):
             t = by_id[s["geo_id"]]
-            keys = list(dict.fromkeys(shown + spec["inputs"]))
-            s["saturday"] = i + 1
+            s["list_position"] = i + 1
             s["neighborhood"] = t.get("neighborhood")
             s["facts"] = [_fact(k, t.get(k)) for k in keys]
+        for i, s in enumerate(stops):
+            s["saturday"] = i + 1
             s["next_door"] = _next_door(s, rows, by_id, chosen, spec["inputs"])
         candidates.append(
             {
                 "id": rid,
                 "label": spec["label"],
                 "definition": spec["definition"],
+                "input_keys": spec["inputs"],
                 "tracts_scored": len(rows),
                 "stops": stops,
+                "alternates": alternates,
                 "skipped_for_spacing": skipped,
                 "effectively_tied_with_last_stop": len(ties),
             }
