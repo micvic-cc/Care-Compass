@@ -271,7 +271,7 @@ export function AgentDrawer({
                     >
                       <div className={styles.stopHeader}>
                         <div className={styles.stopBadgeRow}>
-                          <span className={styles.satBadge}>Sat {stop.saturday}</span>
+                          <span className={styles.satBadge}>Day {stop.saturday} · Sat {stop.saturday}</span>
                           <strong>{hood}</strong>
                         </div>
                         {finding && (

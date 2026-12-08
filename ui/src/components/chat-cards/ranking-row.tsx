@@ -5,6 +5,8 @@ import styles from "./ranking.module.css";
 
 export type RowPart = "row" | "up" | "down";
 
+const dayDates = ["Jan 9", "Jan 16", "Jan 23", "Jan 30"];
+
 type RankingRowProps = {
   item: RankingItem;
   stopNumber: number;
@@ -49,6 +51,7 @@ export function RankingRow({
 
   const rowClassName = [styles.rankRow, dragging ? styles.rankRowDragging : ""].filter(Boolean).join(" ");
   const style = dragging ? ({ "--drag-shift": `${shift}px` } as CSSProperties) : undefined;
+  const dateLabel = dayDates[position - 1] ?? `Sat ${position}`;
 
   return (
     <li
@@ -56,26 +59,32 @@ export function RankingRow({
       className={rowClassName}
       style={style}
       tabIndex={0}
-      aria-label={`Position ${position} of ${count}: stop ${stopNumber}, ${item.label}. ${moved ? "Moved by you." : item.detail}`}
+      aria-label={`Day ${position} (${dateLabel}) clinic location: ${item.label} (originally stop ${stopNumber}). ${moved ? "Moved by you." : item.detail}`}
       aria-describedby={keysHintId}
       onKeyDown={handleKeyDown}
     >
       <span className={styles.grip} {...handleProps} aria-hidden="true">
         <GripIcon />
       </span>
-      <span className={item.flagged ? styles.badgeFlagged : styles.badge} aria-hidden="true">
-        {stopNumber}
+      <span className={item.flagged ? styles.dayBadgeFlagged : styles.dayBadge} aria-hidden="true">
+        <span className={styles.dayBadgeTop}>Day {position}</span>
+        <span className={styles.dayBadgeSub}>{dateLabel}</span>
       </span>
       <span className={styles.rankText} aria-hidden="true">
-        <span>{item.label}</span>
-        <span className={styles.rankDetail}>{moved ? "Moved by you" : item.detail}</span>
+        <span className={styles.rankTitleRow}>
+          <span className={styles.rankLabel}>{item.label}</span>
+          {item.flagged && <span className={styles.flagTag}>Audit flag</span>}
+        </span>
+        <span className={styles.rankDetail}>
+          {moved ? `Assigned to Day ${position} by you · ${item.detail}` : item.detail}
+        </span>
       </span>
       <span className={styles.stepButtons}>
         <button
           type="button"
           ref={(element) => rowRef("up", element)}
           className={styles.iconButton}
-          aria-label={`Move ${item.label} up`}
+          aria-label={`Move ${item.label} to an earlier day`}
           disabled={position === 1}
           onClick={() => onStep(-1, "up")}
         >
@@ -85,7 +94,7 @@ export function RankingRow({
           type="button"
           ref={(element) => rowRef("down", element)}
           className={styles.iconButton}
-          aria-label={`Move ${item.label} down`}
+          aria-label={`Move ${item.label} to a later day`}
           disabled={position === count}
           onClick={() => onStep(1, "down")}
         >

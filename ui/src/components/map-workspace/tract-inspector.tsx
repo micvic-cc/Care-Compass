@@ -10,6 +10,7 @@ type TractInspectorProps = {
   tractIndex: Map<string, TractProperties>;
   pending: boolean;
   onClose: () => void;
+  onAssignToDay: (day: number, tract: TractProperties) => void;
   onViewInPlan: () => void;
   onReplanAroundTract: (tract: TractProperties) => void;
 };
@@ -35,6 +36,7 @@ export function TractInspector({
   tractIndex,
   pending,
   onClose,
+  onAssignToDay,
   onViewInPlan,
   onReplanAroundTract,
 }: TractInspectorProps) {
@@ -66,7 +68,7 @@ export function TractInspector({
 
       {stop && (
         <div className={styles.stopBadgeRow}>
-          <span className={styles.satBadge}>Saturday {stop.saturday} Stop</span>
+          <span className={styles.satBadge}>Day {stop.saturday} Location · Saturday {stop.saturday}</span>
           <span className={styles.resBadge}>{stop.resolution}</span>
           {finding && (
             <span
@@ -83,6 +85,31 @@ export function TractInspector({
           )}
         </div>
       )}
+
+      {/* Explicit Day-by-Day Location Assignment */}
+      <div className={styles.dayPickerBox}>
+        <span className={styles.microLabel}>
+          {stop
+            ? `Selected for Day ${stop.saturday} — tap another day to move`
+            : "Assign this neighborhood as the location for a day:"}
+        </span>
+        <div className={styles.dayPickerGrid} role="group" aria-label="Assign tract to a Saturday clinic day">
+          {[1, 2, 3, 4].map((day) => {
+            const isAssigned = stop?.saturday === day;
+            return (
+              <button
+                key={day}
+                type="button"
+                className={`${styles.dayPickBtn} ${isAssigned ? styles.dayPickBtnActive : ""}`}
+                aria-pressed={isAssigned}
+                onClick={() => onAssignToDay(day, tract)}
+              >
+                {isAssigned ? `✓ Day ${day}` : `Day ${day}`}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       <div className={styles.metricGrid}>
         <div className={styles.metricCell}>

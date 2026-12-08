@@ -10,6 +10,7 @@ import type {
   CountyKey,
   MapDataResponse,
   PipelineStages,
+  PlanStop,
   StreamTurn,
   TractProperties,
 } from "@/lib/map-types";
@@ -200,6 +201,84 @@ export function useClinicWorkspace() {
     [tractIndex],
   );
 
+  const assignTractToDay = useCallback(
+    (day: number, tract: TractProperties) => {
+      if (day < 1 || day > 4) return;
+      const countyFips = county === "fulton" ? "13121" : "36005";
+      const label = tract.neighborhood || tract.tract_name || `Census Tract ${tract.geo_id}`;
+      const metrics: string[] = [];
+      if (tract.pct_uninsured !== null) metrics.push(`${tract.pct_uninsured.toFixed(1)}% uninsured`);
+      if (tract.pct_mobility_difficulty !== null) {
+        metrics.push(`${tract.pct_mobility_difficulty.toFixed(1)}% mobility difficulty`);
+      }
+      if (tract.km_to_safety_net !== null) {
+        metrics.push(`${tract.km_to_safety_net.toFixed(2)} km to safety-net clinic`);
+      }
+      const reason = `Selected by operator for Day ${day} (${label})${metrics.length ? ` — ${metrics.join(", ")}.` : "."}`;
+
+      setPlan((prev) => {
+        const existing = (prev?.stops ?? []).filter(
+          (s) => s.saturday !== day && s.tract_geoid !== tract.geo_id,
+        );
+        const nextStop: PlanStop = {
+          saturday: day,
+          tract_geoid: tract.geo_id,
+          reason,
+          resolution: "tract",
+        };
+        const merged = [...existing, nextStop].sort((a, b) => a.saturday - b.saturday);
+        return {
+          status: "planned",
+          county_fips: prev?.county_fips ?? countyFips,
+          stops: merged,
+          problem: null,
+        };
+      });
+    },
+    [county],
+  );
+
+  const swapStopDays = useCallback((dayA: number, dayB: number) => {
+    setPlan((prev) => {
+      if (!prev) return prev;
+      const nextStops = prev.stops
+        .map((s) => {
+          if (s.saturday === dayA) return { ...s, saturday: dayB };
+          if (s.saturday === dayB) return { ...s, saturday: dayA };
+          return s;
+        })
+        .sort((a, b) => a.saturday - b.saturday);
+      return { ...prev, stops: nextStops };
+    });
+  }, []);
+
+  const applyDayOrder = useCallback((order: number[]) => {
+    setPlan((prev) => {
+      if (!prev || prev.stops.length === 0) return prev;
+      const byOriginalDay = new Map(prev.stops.map((s) => [s.saturday, s]));
+      const reordered: PlanStop[] = [];
+      order.forEach((origSat, idx) => {
+        const found = byOriginalDay.get(origSat);
+        if (found) {
+          reordered.push({ ...found, saturday: idx + 1 });
+        }
+      });
+      if (reordered.length === 0) return prev;
+      return { ...prev, stops: reordered };
+    });
+  }, []);
+
+  const syncPlanFromChat = useCallback((stops: PlanStop[], targetCounty: CountyKey) => {
+    if (stops.length === 0) return;
+    const fips = targetCounty === "fulton" ? "13121" : "36005";
+    setPlan({
+      status: "planned",
+      county_fips: fips,
+      stops: stops.slice(0, 4).sort((a, b) => a.saturday - b.saturday),
+      problem: null,
+    });
+  }, []);
+
   const reset = useCallback(() => {
     abortRef.current?.abort();
     setSessionId(undefined);
@@ -234,6 +313,10 @@ export function useClinicWorkspace() {
     setSelectedTract,
     focusRequest,
     focusStop,
+    assignTractToDay,
+    swapStopDays,
+    applyDayOrder,
+    syncPlanFromChat,
     sessionId,
     source,
     pending,

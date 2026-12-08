@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { CardActions } from "@/components/chat-cards/chat-component-view";
-import { suggestedPrompts, suggestedPromptsTitle } from "./suggested-prompts";
+import type { CountyKey } from "@/lib/map-types";
+import { suggestedPromptsByCounty, suggestedPromptsTitle } from "./suggested-prompts";
 import styles from "./thread.module.css";
 import type { ThreadItem } from "./thread-items";
 import { ErrorNotice, PendingLine, SessionNote } from "./thread-notices";
@@ -12,6 +13,7 @@ import { threadScrollSelector } from "./use-turn-reveal";
 type ThreadProps = {
   items: ThreadItem[];
   pending: boolean;
+  county?: CountyKey;
   actions: CardActions;
   onRetry: (errorId: string, message: string) => void;
   onRevealed: (turnId: string) => void;
@@ -19,6 +21,7 @@ type ThreadProps = {
 };
 
 type EmptyThreadProps = {
+  county?: CountyKey;
   onSuggest: (prompt: string) => void;
   disabled: boolean;
 };
@@ -28,12 +31,15 @@ type EmptyThreadProps = {
  * on the same path as a typed message, so the chips are off while a
  * reply is pending or the app is offline.
  */
-export function EmptyThread({ onSuggest, disabled }: EmptyThreadProps) {
+export function EmptyThread({ county = "bronx", onSuggest, disabled }: EmptyThreadProps) {
+  const prompts = suggestedPromptsByCounty[county];
+  const countyName = county === "fulton" ? "Fulton County, GA" : "The Bronx, NY";
   return (
     <div className={styles.empty}>
+      <span className={styles.label}>Planning for {countyName}</span>
       <h1 className={styles.emptyTitle}>{suggestedPromptsTitle}</h1>
       <ul className={styles.suggestions}>
-        {suggestedPrompts.map((prompt) => (
+        {prompts.map((prompt) => (
           <li key={prompt}>
             <button type="button" className={styles.suggestion} onClick={() => onSuggest(prompt)} disabled={disabled}>
               {prompt}
@@ -45,7 +51,7 @@ export function EmptyThread({ onSuggest, disabled }: EmptyThreadProps) {
   );
 }
 
-export function Thread({ items, pending, actions, onRetry, onRevealed, onSuggest }: ThreadProps) {
+export function Thread({ items, pending, county = "bronx", actions, onRetry, onRevealed, onSuggest }: ThreadProps) {
   const endRef = useRef<HTMLDivElement>(null);
 
   const last = items.at(-1);
@@ -64,7 +70,7 @@ export function Thread({ items, pending, actions, onRetry, onRevealed, onSuggest
   }, [items.length, pending]);
 
   if (items.length === 0 && !pending) {
-    return <EmptyThread onSuggest={onSuggest} disabled={actions.disabled} />;
+    return <EmptyThread county={county} onSuggest={onSuggest} disabled={actions.disabled} />;
   }
 
   return (

@@ -61,8 +61,48 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 12px 20px 8px;
+  gap: 0.75rem;
+  padding: 10px 14px 8px;
+}
+
+.topBarLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.countyPicker {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--radius-pill);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.countyPill,
+.countyPillActive {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: var(--step--2);
+  font-weight: 600;
+  line-height: 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+.countyPill {
+  color: var(--ink-muted);
+  background: transparent;
+}
+
+.countyPillActive {
+  color: var(--paper);
+  background: var(--ink);
 }
 
 .label {

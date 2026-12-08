@@ -1,3 +1,5 @@
+import type { CountyKey } from "./map-types";
+
 export type ToolCall = {
   name: string;
   args: Record<string, unknown>;
@@ -23,6 +25,7 @@ export type ChatTurn = {
 export type ChatRequest = {
   sessionId?: string;
   message: string;
+  county?: CountyKey;
 };
 
 export type ChatSource = "agent" | "mock";

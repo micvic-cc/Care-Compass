@@ -72,7 +72,8 @@ export function ScheduleScreen({
             </div>
             <h1 className={styles.title}>Four-Saturday Mobile Clinic Schedule</h1>
             <p className={styles.subtitle}>
-              One county, one van, four Saturdays for <strong>{ws.countyLabel}</strong>
+              Each selection assigns one neighborhood location for that Saturday (9:00 AM – 2:00 PM) in{" "}
+              <strong>{ws.countyLabel}</strong>
               {ws.audit?.rankingLabel ? ` — ranked under “${ws.audit.rankingLabel}”.` : "."}
             </p>
           </div>
@@ -169,7 +170,7 @@ export function ScheduleScreen({
                   >
                     <div className={styles.stopCardTop}>
                       <div className={styles.stopDayTag}>
-                        <span className={styles.satNumber}>Saturday {stop.saturday}</span>
+                        <span className={styles.satNumber}>Day {stop.saturday} · Saturday {stop.saturday}</span>
                         <span className={styles.kicker}>Tract {stop.tract_geoid}</span>
                       </div>
                       {finding && (
@@ -253,13 +254,35 @@ export function ScheduleScreen({
                           ? `${tract.km_to_safety_net.toFixed(2)} km (upper bound)`
                           : "—"}
                       </span>
-                      <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        onClick={() => onInspectOnMap(stop.tract_geoid)}
-                      >
-                        View on Map →
-                      </button>
+                      <div className={styles.badgeRow}>
+                        {stop.saturday > 1 && (
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() => ws.swapStopDays(stop.saturday, stop.saturday - 1)}
+                            title={`Swap with Day ${stop.saturday - 1}`}
+                          >
+                            ← Day {stop.saturday - 1}
+                          </button>
+                        )}
+                        {stop.saturday < 4 && (
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() => ws.swapStopDays(stop.saturday, stop.saturday + 1)}
+                            title={`Swap with Day ${stop.saturday + 1}`}
+                          >
+                            Day {stop.saturday + 1} →
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          onClick={() => onInspectOnMap(stop.tract_geoid)}
+                        >
+                          Change / View on Map →
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );

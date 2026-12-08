@@ -61,7 +61,7 @@ function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "sched
     return (
       <ol className={styles.plan}>
         {ranking.items.map((item, index) => (
-          <PlanRow key={item.id} large={String(index + 1)} title={item.label} detail={item.detail} />
+          <PlanRow key={item.id} small="Day" large={String(index + 1)} title={item.label} detail={item.detail} />
         ))}
       </ol>
     );

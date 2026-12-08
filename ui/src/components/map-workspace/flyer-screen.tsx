@@ -53,8 +53,24 @@ export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
             </p>
           </div>
           <div className={styles.headerActions}>
+            <div className={styles.segmented} role="group" aria-label="Select county">
+              <button
+                type="button"
+                className={`${styles.segBtn} ${ws.county === "bronx" ? styles.segBtnActive : ""}`}
+                onClick={() => ws.switchCounty("bronx")}
+              >
+                The Bronx, NY
+              </button>
+              <button
+                type="button"
+                className={`${styles.segBtn} ${ws.county === "fulton" ? styles.segBtnActive : ""}`}
+                onClick={() => ws.switchCounty("fulton")}
+              >
+                Fulton, GA
+              </button>
+            </div>
             <button type="button" className={styles.secondaryBtn} onClick={onOpenSchedule}>
-              ← Back to Schedule
+              ← Schedule
             </button>
             <button
               type="button"

@@ -242,6 +242,7 @@ export function MapWorkspace({ ws }: MapWorkspaceProps) {
               tractIndex={ws.tractIndex}
               pending={ws.pending}
               onClose={() => ws.setSelectedTract(null)}
+              onAssignToDay={ws.assignTractToDay}
               onViewInPlan={handleViewStopInPlan}
               onReplanAroundTract={handleReplanAroundTract}
             />

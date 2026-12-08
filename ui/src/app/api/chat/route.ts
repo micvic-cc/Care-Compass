@@ -1,10 +1,26 @@
 import { AdkHttpError, createSession, readAdkConfig, runAgent, type AdkConfig } from "@/lib/adk-client";
 import { chatFailure, httpStatusFor } from "@/lib/chat-errors";
 import type { ChatErrorCode, ChatRequest, ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
-import { hasSlowHook, mockReply, slowHookDelayMs } from "@/lib/mock-agent";
+import type { CountyKey } from "@/lib/map-types";
+import { detectCountyFromMessage, hasSlowHook, mockReply, slowHookDelayMs } from "@/lib/mock-agent";
 
-const agentTimeoutMs = 150_000;
+const agentTimeoutMs = 300_000;
 const missingSessionStatus = 404;
+
+function withCountyContext(message: string, county: CountyKey): string {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes("bronx") ||
+    lower.includes("36005") ||
+    lower.includes("fulton") ||
+    lower.includes("13121") ||
+    lower.includes("atlanta")
+  ) {
+    return message;
+  }
+  const label = county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)";
+  return `[County: ${label}] ${message}`;
+}
 
 class SessionLostError extends Error {}
 
@@ -20,12 +36,16 @@ function successResponse(sessionId: string, turns: ChatTurn[], source: ChatSourc
   return Response.json(reply);
 }
 
-async function readMessage(request: Request): Promise<{ sessionId?: string; message: string } | null> {
+async function readMessage(
+  request: Request,
+): Promise<{ sessionId?: string; message: string; county: CountyKey } | null> {
   try {
     const body = (await request.json()) as Partial<ChatRequest>;
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const sessionId = typeof body.sessionId === "string" && body.sessionId ? body.sessionId : undefined;
-    return message ? { sessionId, message } : null;
+    const requestedCounty: CountyKey = body.county === "fulton" ? "fulton" : "bronx";
+    const county = detectCountyFromMessage(message, requestedCounty);
+    return message ? { sessionId, message, county } : null;
   } catch {
     return null;
   }
@@ -35,15 +55,15 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-async function answerFromMock(sessionId: string | undefined, message: string) {
+async function answerFromMock(sessionId: string | undefined, message: string, county: CountyKey) {
   if (hasSlowHook(message)) {
     await wait(slowHookDelayMs);
   }
-  const reply = mockReply(message);
+  const reply = mockReply(message, county);
   if (reply.kind === "error") {
     return failureResponse(reply.code);
   }
-  return successResponse(sessionId ?? "mock", reply.turns, "mock");
+  return successResponse(sessionId ?? `mock-${county}`, reply.turns, "mock");
 }
 
 /**
@@ -92,11 +112,12 @@ export async function POST(request: Request) {
   try {
     const config = readAdkConfig();
     if (!config) {
-      return await answerFromMock(input.sessionId, input.message);
+      return await answerFromMock(input.sessionId, input.message, input.county);
     }
     const signal = AbortSignal.timeout(agentTimeoutMs);
     try {
-      const { sessionId, turns } = await runWithSession(config, input.sessionId, input.message, signal);
+      const agentMessage = withCountyContext(input.message, input.county);
+      const { sessionId, turns } = await runWithSession(config, input.sessionId, agentMessage, signal);
       return successResponse(sessionId, turns, "agent");
     } catch (error) {
       console.error("Agent call failed", error);

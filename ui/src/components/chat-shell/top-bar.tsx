@@ -1,6 +1,7 @@
 import { Bear } from "@/components/bear/bear";
 import { CalendarIcon } from "@/components/icons/icons";
 import type { ChatSource } from "@/lib/chat-types";
+import type { CountyKey } from "@/lib/map-types";
 import styles from "./shell.module.css";
 import { TopBear } from "./top-bear";
 import type { BearMood } from "./use-bear-mood";
@@ -8,6 +9,8 @@ import type { BearMood } from "./use-bear-mood";
 type TopBarProps = {
   source?: ChatSource;
   sessionId?: string;
+  county?: CountyKey;
+  onCountyChange?: (county: CountyKey) => void;
   bearMood: BearMood;
   onBearDone: () => void;
   onOpenSchedule: () => void;
@@ -29,13 +32,44 @@ function sourceLabel(source?: ChatSource, sessionId?: string): string {
  * have no side panel, so this bear is not a button. The app keeps one
  * long chat, so there is no button to start a new plan.
  */
-export function TopBar({ source, sessionId, bearMood, onBearDone, onOpenSchedule }: TopBarProps) {
+export function TopBar({
+  source,
+  sessionId,
+  county = "bronx",
+  onCountyChange,
+  bearMood,
+  onBearDone,
+  onOpenSchedule,
+}: TopBarProps) {
   return (
     <header className={styles.topBar}>
-      <span className={`${styles.label} ${styles.wideOnly}`}>{sourceLabel(source, sessionId)}</span>
-      <span className={`${styles.roundSpacer} ${styles.narrowOnly}`} aria-hidden="true" />
+      <div className={styles.topBarLeft}>
+        <span className={`${styles.label} ${styles.wideOnly}`}>{sourceLabel(source, sessionId)}</span>
+        {onCountyChange && (
+          <div className={styles.countyPicker} role="group" aria-label="Select neighborhood county">
+            <button
+              type="button"
+              className={county === "bronx" ? styles.countyPillActive : styles.countyPill}
+              aria-pressed={county === "bronx"}
+              onClick={() => onCountyChange("bronx")}
+            >
+              <span className={styles.wideOnly}>The Bronx, NY</span>
+              <span className={styles.narrowOnly}>Bronx</span>
+            </button>
+            <button
+              type="button"
+              className={county === "fulton" ? styles.countyPillActive : styles.countyPill}
+              aria-pressed={county === "fulton"}
+              onClick={() => onCountyChange("fulton")}
+            >
+              <span className={styles.wideOnly}>Fulton, GA</span>
+              <span className={styles.narrowOnly}>Fulton</span>
+            </button>
+          </div>
+        )}
+      </div>
       <div className={`${styles.bearChip} ${styles.narrowOnly}`}>
-        <TopBear mood={bearMood} restSize={56} activeSize={72} onDone={onBearDone}>
+        <TopBear mood={bearMood} restSize={52} activeSize={68} onDone={onBearDone}>
           <span className={styles.bearName}>Cubby</span>
         </TopBear>
       </div>

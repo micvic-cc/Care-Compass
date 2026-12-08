@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import type { ChatSource, ChatTurn } from "@/lib/chat-types";
+import type { CountyKey } from "@/lib/map-types";
+import { detectCountyFromMessage } from "@/lib/mock-agent";
 import { parseTypedOrder } from "@/lib/typed-order";
 import { planReplyReveals, planReveal } from "./reveal-timing";
 import { sendChat } from "./send-chat";
@@ -23,7 +25,11 @@ function userTurn(id: string, message: string): ThreadItem {
  * in the thread or a message under the composer. The user message stays
  * in the thread and in the composer, so nothing the user wrote is lost.
  */
-export function useChatSession(online: boolean) {
+export function useChatSession(
+  online: boolean,
+  county: CountyKey = "bronx",
+  onReplyTurns?: (turns: ChatTurn[], activeCounty: CountyKey) => void,
+) {
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [draft, setDraft] = useState("");
   const [composerError, setComposerError] = useState<string | undefined>();
@@ -40,7 +46,8 @@ export function useChatSession(online: boolean) {
   async function deliver(message: string) {
     setPending(true);
     const sentSessionId = sessionId;
-    const result = await sendChat(message, sentSessionId);
+    const effectiveCounty = detectCountyFromMessage(message, county);
+    const result = await sendChat(message, sentSessionId, effectiveCounty);
     setPending(false);
     if (result.ok) {
       const replaced = sentSessionId !== undefined && result.data.sessionId !== sentSessionId;
@@ -54,6 +61,7 @@ export function useChatSession(online: boolean) {
         reveal: reveals[index],
       }));
       setItems((current) => [...current, ...note, ...turns]);
+      onReplyTurns?.(result.data.turns, effectiveCounty);
       return;
     }
     setDraft((current) => current || message);

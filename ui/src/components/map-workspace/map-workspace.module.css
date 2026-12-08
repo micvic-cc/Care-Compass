@@ -318,6 +318,45 @@
   filter: brightness(0.96);
 }
 
+.dayPickerBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #fafaf9;
+  border: 1px solid var(--ink-line);
+}
+
+.dayPickerGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dayPickBtn {
+  min-height: 36px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: var(--step--2);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
+.dayPickBtn:not(.dayPickBtnActive):hover {
+  background: rgb(245 196 0 / 0.25);
+}
+
+.dayPickBtnActive,
+.dayPickBtnActive:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
 /* Loading & Error banner on map */
 .mapStatusPill {
   position: absolute;
