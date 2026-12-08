@@ -16,6 +16,9 @@ This page lists the error states of the chat. Each failure shows a calm message.
 | E8 | Schedule not saved | On the card: "Not saved yet" and Retry. |
 | E9 | Empty reply | "The agents finished without a reply." Retry. |
 | E10 | Bad request (400) | "Write a message first." Shown under the composer. |
+| E11 | Voice input: the mic is blocked | "Allow the mic to talk to Cubby." Shown under the composer. |
+| E12 | Voice input: no speech heard | "Cubby did not hear anything. Try again." Shown under the composer. |
+| E13 | Voice input: any other error | "Voice input stopped. Try again or type." Shown under the composer. |
 
 A notice with a Retry button (E1, E3, E8 and E9) puts the text and the button on one row: the text on the left and the button on the right. On a narrow screen the text can wrap, but the button stays on the same row.
 
@@ -31,6 +34,7 @@ The bear shows only at the top center of the chat, so no notice has an avatar. T
 - E7 applies only when the latest card in the chat is a ranking, and the message holds only numbers with commas or spaces between them. A valid order holds each stop number one time.
 - The Retry button on E8 sends the message "Save the schedule again."
 - An error boundary is around each card. When a card throws, only that card shows the E5 text.
+- E11, E12 and E13 always release the mic. The input comes back with the words heard before the error. Typing clears the message.
 
 ## HTTP status for each error code
 
@@ -59,5 +63,7 @@ Run the UI without `AGENT_URL`. Then send these messages:
 | E8 | Ask for a plan, then send `2 1 3 4 #unsaved` |
 | E9 | `hello #fail:empty_reply` |
 | E10 | Press Send with an empty composer, or send `x #fail:bad_request` |
+| E11 | Block the mic for the site in the browser settings, then click the mic button. |
+| E12 | Click the mic button and say nothing. |
 
 Open `/states` to see every card and every state at once with mock data.

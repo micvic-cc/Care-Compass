@@ -60,6 +60,26 @@ In mock mode, put a hook in a message to test a state without a broken agent:
 
 A message that holds only stop numbers, or that starts with `Use this order:`, returns a schedule. The message `Save the schedule again.` returns a saved schedule in the first order. Open http://localhost:3000/states to see all cards and error states at once. The full list of error states is in `docs/error-states.md`.
 
+## Voice input
+
+The user can speak a message in place of typing it. The app uses the Web Speech API of the browser, so it needs no server and no npm package. Chrome and Safari have the API. Firefox does not have it, so Firefox shows no mic button.
+
+1. The user clicks the mic button, left of Send. The browser asks for the mic.
+2. While the user talks, a waveform takes the place of the text input. The bars rise with the loudness of the voice and fall to a low line in silence. The mic button becomes a yellow Stop button, and Send is off.
+3. On Stop, or when the browser ends the recognition, the app releases the mic. It adds the words to the end of the draft, with one space between, and puts the focus at the end of the input. The app does not send the message. The user edits it and presses Send.
+
+Voice input also stops when the tab is hidden, when the device goes offline, when a reply is pending, and when the user leaves the chat view. The mic button is off while a reply is pending or the device is offline. The app shows no interim words, because they do not fit in the bar.
+
+Errors show under the composer, in the same place as the other composer errors:
+
+| When | Message |
+|---|---|
+| The user or the browser blocks the mic | "Allow the mic to talk to Cubby." |
+| The browser heard no speech | "Cubby did not hear anything. Try again." |
+| Any other error | "Voice input stopped. Try again or type." |
+
+The code is in `use-voice-input.ts` (speech to text), `use-audio-level.ts` (loudness) and `waveform.tsx` (bars) in `src/components/chat-shell/`. Open http://localhost:3000/states to see the waveform with a fake level and no mic.
+
 ## Bear animations
 
 Cubby, the nurse bear mascot, has three animations: `idle`, `map` and `clipboard`. Each animation is one WebP sprite sheet in `public/bear/`. Each frame is a layer cut from the sheet, and a small timer moves to the next frame. The next frame fades in while the last one fades out (`--motion-crossfade`, 400 ms), so the bear moves without hard cuts. A change of mood (portrait, map, clipboard) fades the same way. Under reduced motion the bear shows the first frame only.
