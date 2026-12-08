@@ -19,6 +19,7 @@ from ..core.settings import AgentSettings
 from . import toolbox_mcp
 from .bigquery_mcp import build_bigquery_toolset
 from .equity_audit import run_equity_audit
+from .need_score import score_tract_need
 from .ranking import (
     get_highest_asthma_county,
     get_highest_clinic_distance_geolocation,

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { BearAvatar } from "@/components/bear/bear";
 import { AgentCollaborationViz } from "@/components/chat-shell/agent-collaboration-viz";
+import { formatFlyerWithParking } from "@/lib/stream-parser";
 import type {
   AgentAudit,
   AgentPlan,
@@ -137,11 +138,14 @@ export function AgentDrawer({
     onSendPrompt(msg);
   }
 
+  const renderedFlyerText = flyer
+    ? formatFlyerWithParking(flyer, plan?.stops ?? [], lang === "es" ? "es" : "en")
+    : "";
+
   async function copyFlyer() {
     if (!flyer) return;
-    const text = lang === "es" ? flyer.spanish : flyer.english;
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(renderedFlyerText);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -555,7 +559,7 @@ export function AgentDrawer({
                 <span className={styles.microLabel}>
                   Agent 3 (Explainer) — Plain-language bus-stop notice (no statistical jargon)
                 </span>
-                <article className={styles.flyerSheet}>{lang === "es" ? flyer.spanish : flyer.english}</article>
+                <article className={styles.flyerSheet}>{renderedFlyerText}</article>
               </>
             ) : (
               <div className={styles.emptyState}>

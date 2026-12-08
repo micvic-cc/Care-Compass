@@ -8,8 +8,8 @@ audit side, and tests/unit/test_siting.py checks that.
 
 from google.adk.tools import ToolContext
 
+from ..siting import data, scoring
 from ..siting import params as config
-from ..siting import scoring
 
 
 def check_tables(burden: list[dict], access: list[dict]) -> str | None:

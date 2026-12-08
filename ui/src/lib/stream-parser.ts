@@ -6,6 +6,7 @@ import type {
   AuditFinding,
   AuditGroupRow,
   BilingualFlyer,
+  FlyerStopBlock,
   PlanStop,
   RankedLocation,
   ResolutionScale,
@@ -402,11 +403,13 @@ export function parseWorkflowFlyer(raw: unknown): BilingualFlyer | null {
 
   const enBlocks: string[] = [];
   const esBlocks: string[] = [];
+  const stopBlocks: FlyerStopBlock[] = [];
 
   for (let i = 0; i < stops.length; i += 1) {
     const s = stops[i] as Record<string, unknown>;
     if (!s || typeof s !== "object") continue;
     const sat = Number(s.saturday) || i + 1;
+    const geoId = typeof s.geo_id === "string" && s.geo_id.trim() ? s.geo_id.trim() : null;
     const headerEn = `SATURDAY ${sat}`;
     const headerEs = `SÁBADO ${sat}`;
 
@@ -428,8 +431,18 @@ export function parseWorkflowFlyer(raw: unknown): BilingualFlyer | null {
         : "",
     ].filter(Boolean);
 
-    if (enParts.length > 1) enBlocks.push(enParts.join("\n\n"));
-    if (esParts.length > 1) esBlocks.push(esParts.join("\n\n"));
+    const enJoined = enParts.length > 1 ? enParts.join("\n\n") : "";
+    const esJoined = esParts.length > 1 ? esParts.join("\n\n") : "";
+    if (enJoined) enBlocks.push(enJoined);
+    if (esJoined) esBlocks.push(esJoined);
+    if (enJoined || esJoined) {
+      stopBlocks.push({
+        saturday: sat,
+        geo_id: geoId,
+        english: enJoined || esJoined,
+        spanish: esJoined || enJoined,
+      });
+    }
   }
 
   if (enBlocks.length === 0 && esBlocks.length === 0) {
@@ -441,7 +454,99 @@ export function parseWorkflowFlyer(raw: unknown): BilingualFlyer | null {
     english,
     spanish,
     raw: `${english}\n\n---\n\n${spanish}`,
+    stops: stopBlocks,
   };
+}
+
+function parkingAddressFor(stop: PlanStop | undefined): string | null {
+  const p = stop?.parking;
+  if (!p) return null;
+  if (p.streetAddress && p.streetAddress !== p.label) {
+    return `${p.label} (${p.streetAddress})`;
+  }
+  return p.label;
+}
+
+function replacePlaceTokens(text: string, address: string | null): string {
+  if (!address) return text;
+  return text.replace(/\[(place|lugar)\]/gi, address);
+}
+
+/**
+ * Replaces `[place]` / `[lugar]` per Saturday stop using each Saturday's own
+ * confirmed street-level parking curb (leaving `[place]` intact on any stop
+ * without a selected curb).
+ */
+export function formatFlyerWithParking(
+  flyer: BilingualFlyer,
+  stops: readonly PlanStop[],
+  lang: "en" | "es",
+): string {
+  const bySat = new Map<number, PlanStop>();
+  const byGeo = new Map<string, PlanStop>();
+  for (const s of stops) {
+    bySat.set(s.saturday, s);
+    byGeo.set(s.tract_geoid, s);
+  }
+
+  if (flyer.stops && flyer.stops.length > 0) {
+    const rendered = flyer.stops
+      .map((block) => {
+        const matched = (block.geo_id ? byGeo.get(block.geo_id) : undefined) ?? bySat.get(block.saturday);
+        const rawText = lang === "es" ? block.spanish : block.english;
+        return replacePlaceTokens(rawText, parkingAddressFor(matched));
+      })
+      .filter(Boolean);
+    if (rendered.length > 0) {
+      return rendered.join("\n\n────────────────────────\n\n");
+    }
+  }
+
+  const base = lang === "es" ? flyer.spanish : flyer.english;
+  const segments = base.split(/(?=^(?:SATURDAY|Saturday|SÁBADO|Sábado|Sabado)\s+[1-4]\b)/m);
+  if (segments.length <= 1) {
+    const m = base.match(/^(?:SATURDAY|Saturday|SÁBADO|Sábado|Sabado)\s+([1-4])\b/m);
+    const sat = m ? Number(m[1]) : 1;
+    return replacePlaceTokens(base, parkingAddressFor(bySat.get(sat)));
+  }
+  return segments
+    .map((seg) => {
+      const m = seg.match(/^(?:SATURDAY|Saturday|SÁBADO|Sábado|Sabado)\s+([1-4])\b/);
+      if (!m) return seg;
+      const sat = Number(m[1]);
+      return replacePlaceTokens(seg, parkingAddressFor(bySat.get(sat)));
+    })
+    .join("");
+}
+
+/**
+ * Extracts all structured UI artifacts (`plan`, `rankedLocations`, `audit`, `flyer`)
+ * from a full ADK `session.state` object.
+ */
+export function extractWorkspaceState(state: Record<string, unknown>): {
+  plan: AgentPlan | null;
+  rankedLocations: RankedLocation[];
+  audit: AgentAudit | null;
+  flyer: BilingualFlyer | null;
+} {
+  const simplePlan = state.plan ? parseAgentPlan(state.plan) : null;
+  const wfPlan = parseWorkflowPlan(state);
+  const plan = simplePlan ?? wfPlan;
+
+  const rankedLocations = parseRankedLocations(state) ?? [];
+
+  const wfAudit = parseWorkflowAudit(state);
+  const simpleAudit = state.audit ? parseAgentAudit(state.audit) : null;
+  const audit = wfAudit ?? simpleAudit;
+
+  const wfFlyer = parseWorkflowFlyer(state.outreach_materials);
+  const plainFlyer =
+    !wfFlyer && typeof state.explanation === "string" && state.explanation.trim()
+      ? splitBilingualFlyer(state.explanation)
+      : null;
+  const flyer = wfFlyer ?? plainFlyer;
+
+  return { plan, rankedLocations, audit, flyer };
 }
 
 export function splitBilingualFlyer(rawText: string): BilingualFlyer {

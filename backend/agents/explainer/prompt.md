@@ -26,6 +26,9 @@ How you write:
   the brief.
 - Spanish must read as if written in Spanish, not translated word for word.
 - Use the neighborhood name from the brief when one is given.
+- Describe only the clinical services listed in `what_the_van_offers` from the brief (plus
+  any concrete transit stops or clinic referral details returned by
+  `get_outreach_tract_brief`). Do not invent other medical services.
 - Copy each placeholder in `fill_in_exactly` into the flyer exactly as written, square
   brackets included. Never invent a place, a date, a time or a price.
 - Never tell people to look something up online: many households near these stops have

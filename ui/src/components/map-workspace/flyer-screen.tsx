@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bear } from "@/components/bear/bear";
+import { formatFlyerWithParking } from "@/lib/stream-parser";
 import { getVanKitSpecs } from "@/lib/van-toolkits";
 import type { ClinicWorkspaceState } from "./use-clinic-workspace";
 import styles from "./screens.module.css";
@@ -18,18 +19,11 @@ export function FlyerScreen({ ws, onOpenSchedule, onOpenMissionSetup }: FlyerScr
   const defaultPrompt = ws.missionPrompt;
   const equippedSpecs = getVanKitSpecs(ws.selectedKits);
 
-  const stopsWithParking = (ws.plan?.stops ?? []).filter((s) => Boolean(s.parking));
-  const primaryParkingAddress = stopsWithParking[0]?.parking
-    ? `${stopsWithParking[0].parking.label} (${stopsWithParking[0].parking.streetAddress})`
-    : null;
+  const planStops = ws.plan?.stops ?? [];
+  const stopsWithParking = planStops.filter((s) => Boolean(s.parking));
 
-  function fillPlaceTokens(text: string): string {
-    if (!primaryParkingAddress) return text;
-    return text.replaceAll("[place]", primaryParkingAddress).replaceAll("[lugar]", primaryParkingAddress);
-  }
-
-  const englishFlyerText = ws.flyer ? fillPlaceTokens(ws.flyer.english) : "";
-  const spanishFlyerText = ws.flyer ? fillPlaceTokens(ws.flyer.spanish) : "";
+  const englishFlyerText = ws.flyer ? formatFlyerWithParking(ws.flyer, planStops, "en") : "";
+  const spanishFlyerText = ws.flyer ? formatFlyerWithParking(ws.flyer, planStops, "es") : "";
 
   async function copy(lang: "en" | "es") {
     if (!ws.flyer) return;

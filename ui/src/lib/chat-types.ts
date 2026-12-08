@@ -1,4 +1,10 @@
-import type { CountyKey } from "./map-types";
+import type {
+  AgentAudit,
+  AgentPlan,
+  BilingualFlyer,
+  CountyKey,
+  RankedLocation,
+} from "./map-types";
 
 export type ToolCall = {
   name: string;
@@ -44,7 +50,14 @@ export type ChatError = {
   retryable: boolean;
 };
 
-export type ChatSuccess = {
+export type ChatWorkspaceSync = {
+  plan?: AgentPlan | null;
+  rankedLocations?: RankedLocation[];
+  audit?: AgentAudit | null;
+  flyer?: BilingualFlyer | null;
+};
+
+export type ChatSuccess = ChatWorkspaceSync & {
   ok: true;
   sessionId: string;
   turns: ChatTurn[];

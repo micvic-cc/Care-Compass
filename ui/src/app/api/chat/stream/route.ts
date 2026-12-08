@@ -1,4 +1,11 @@
-import { AdkHttpError, createSession, readAdkConfig, type AdkConfig } from "@/lib/adk-client";
+import {
+  adkAuthHeaders,
+  AdkHttpError,
+  createSession,
+  fetchAdkSessionState,
+  readAdkConfig,
+  type AdkConfig,
+} from "@/lib/adk-client";
 import type { ChatStreamEvent, CountyKey } from "@/lib/map-types";
 import {
   detectAgentRole,
@@ -51,11 +58,13 @@ async function openAdkSse(
   message: string,
   signal: AbortSignal,
 ): Promise<Response> {
+  const auth = await adkAuthHeaders(config.baseUrl);
   const response = await fetch(`${config.baseUrl}/run_sse`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
+      ...auth,
     },
     body: JSON.stringify({
       appName: config.appName,
@@ -71,24 +80,6 @@ async function openAdkSse(
     throw new AdkHttpError(response.status, detail);
   }
   return response;
-}
-
-async function fetchSessionState(
-  config: AdkConfig,
-  sessionId: string,
-  signal: AbortSignal,
-): Promise<Record<string, unknown> | null> {
-  try {
-    const res = await fetch(
-      `${config.baseUrl}/apps/${config.appName}/users/${config.userId}/sessions/${sessionId}`,
-      { signal },
-    );
-    if (!res.ok) return null;
-    const data = (await res.json()) as { state?: Record<string, unknown> };
-    return data.state ?? null;
-  } catch {
-    return null;
-  }
 }
 
 export async function POST(request: Request) {
@@ -298,7 +289,7 @@ export async function POST(request: Request) {
 
         // Always reconcile final session.state so full 4-stop outreach_materials,
         // final_plan, and audit_report are captured even if omitted from SSE deltas
-        const state = await fetchSessionState(config, sessionId, signal);
+        const state = await fetchAdkSessionState(config, sessionId, signal);
         if (state) {
           Object.assign(mergedState, state);
           emitStructuredFromState(state, true);

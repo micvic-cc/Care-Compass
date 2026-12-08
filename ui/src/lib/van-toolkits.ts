@@ -39,8 +39,8 @@ export const VAN_TOOLKITS: readonly VanToolkitSpec[] = [
     equipment: "Mobile exam table, preventive adult checkups, sliding-scale FQHC & Medicaid enrollment desk",
     conditionsTargeted: "Uninsured working-age adults & overdue routine checkups",
     preferredMetric: "pct_uninsured",
-    flyerLineEn: "Preventive health checkups and warm referrals to local sliding-scale clinics (no insurance needed)",
-    flyerLineEs: "Chequeos médicos preventivos y conexión con clínicas comunitarias económicas (sin necesidad de seguro)",
+    flyerLineEn: "Preventive health checkups and warm referrals to local sliding-scale community clinics",
+    flyerLineEs: "Chequeos médicos preventivos y conexión con clínicas comunitarias de escala móvil",
   },
   {
     id: "mobility_access",
@@ -49,7 +49,7 @@ export const VAN_TOOLKITS: readonly VanToolkitSpec[] = [
     equipment: "Hydraulic ADA wheelchair lift, zero-stair sidewalk boarding bay, fall-risk & mobility consults",
     conditionsTargeted: "Residents with mobility difficulty & stairs-only transit barriers",
     preferredMetric: "pct_mobility_difficulty",
-    flyerLineEn: "Step-free wheelchair lift & street-level boarding (no stairs required)",
+    flyerLineEn: "Zero-stair wheelchair lift & street-level boarding (no stairs required)",
     flyerLineEs: "Elevador para sillas de ruedas y acceso a nivel de acera sin escaleras",
   },
   {

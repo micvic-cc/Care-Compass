@@ -630,3 +630,65 @@ def test_get_highest_asthma_county_tool():
     assert result["highest_avg_pct_asthma"] == 11.94
 
 
+# --- onboard van clinical toolkits flow safely to planner & writer ---------------------------
+
+
+def test_van_toolkits_parse_mission_prompt_and_strip_demographics_and_numbers():
+    assert config.van_from_text("Plan four Saturdays for Fulton County") is None
+    bronx_demo = (
+        "Plan 4 Saturday stops in The Bronx prioritizing mobility difficulty and ADA subway gaps."
+    )
+    assert config.van_from_text(bronx_demo) is None
+
+    prompt = (
+        "Plan 4 Saturday mobile clinic stops in Fulton County, GA (13121). "
+        "Equipped van clinical tools: Asthma & Pulmonary Screening Kit, "
+        "Wheelchair Lift & Street-Level Exam Bay; "
+        "plus 50 seasonal flu vaccines, free Hispanic outreach, pediatric spacers. "
+        "Prioritize neighborhoods with high need."
+    )
+    prof = config.van_from_text(prompt)
+    assert prof is not None
+    assert prof["kits"] == ["respiratory", "mobility_access"]
+    assert "seasonal flu vaccines" in prof["equipment_summary"]
+    assert "pediatric spacers" in prof["equipment_summary"]
+    # Demographic and banned cost clauses + standalone counts are strictly stripped
+    assert not AUDIT_WORDS.search(json.dumps(prof))
+    assert "free" not in json.dumps(prof).lower()
+    assert "50" not in json.dumps(prof)
+    assert "asthma and breathing checks" in prof["what_the_van_offers"]
+    assert "no-step wheelchair lift boarding" in prof["what_the_van_offers"]
+
+
+def test_choose_county_forwards_van_profile_into_planner_and_writer_briefs():
+    config.activate({"county_fips": FIPS})
+    county = config.COUNTIES[FIPS]
+    burden, access = _county()
+    cands = scoring.build_candidates(burden, access)
+    order = [c["id"] for c in cands["candidates"]]
+    state = {
+        "burden_summary": burden,
+        "access_summary": access,
+        "regional_context": {"air": {}, "access": {}, "care_sites": [], "shortage_areas": 0},
+        "candidates": cands,
+        "final_plan": {"ranking_id": order[0], "order": order},
+    }
+    ctx = _ctx(state)
+    msg = (
+        f"Plan 4 Saturday mobile clinic stops in {county.name} ({county.fips}). "
+        "Equipped van clinical tools: Asthma & Pulmonary Screening Kit; plus seasonal flu vaccines."
+    )
+    choose_events = list(nodes.choose_county(ctx, msg))
+    state.update(choose_events[-1].actions.state_delta)
+    assert state["county_fips"] == county.fips
+    assert state["van_profile"]["kits"] == ["respiratory"]
+
+    check_events = list(nodes.check_evidence(_ctx(state)))
+    planner_brief = json.loads(check_events[-1].output)
+    assert "Asthma & Pulmonary Screening Kit" in planner_brief["van_equipment"]
+    assert "asthma" in planner_brief["clinical_focus"]
+
+    writer_events = list(nodes.brief_writer(_ctx(state)))
+    writer_brief = writer_events[-1].actions.state_delta["writer_brief"]
+    assert "asthma and breathing checks" in writer_brief["what_the_van_offers"]
+    assert "seasonal flu vaccines" in writer_brief["what_the_van_offers"]
