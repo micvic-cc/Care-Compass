@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { CardActions } from "@/components/chat-cards/chat-component-view";
+import { suggestedPrompts, suggestedPromptsTitle } from "./suggested-prompts";
 import styles from "./thread.module.css";
 import type { ThreadItem } from "./thread-items";
 import { ErrorNotice, PendingLine, SessionNote } from "./thread-notices";
@@ -13,17 +14,37 @@ type ThreadProps = {
   actions: CardActions;
   onRetry: (errorId: string, message: string) => void;
   onRevealed: (turnId: string) => void;
+  onSuggest: (prompt: string) => void;
 };
 
-export function EmptyThread() {
+type EmptyThreadProps = {
+  onSuggest: (prompt: string) => void;
+  disabled: boolean;
+};
+
+/**
+ * Shows the suggested prompts on an empty chat. A click sends the prompt
+ * on the same path as a typed message, so the chips are off while a
+ * reply is pending or the app is offline.
+ */
+export function EmptyThread({ onSuggest, disabled }: EmptyThreadProps) {
   return (
     <div className={styles.empty}>
-      <p className={styles.emptyText}>Ask the nurse bear to plan your clinic stops.</p>
+      <h1 className={styles.emptyTitle}>{suggestedPromptsTitle}</h1>
+      <ul className={styles.suggestions}>
+        {suggestedPrompts.map((prompt) => (
+          <li key={prompt}>
+            <button type="button" className={styles.suggestion} onClick={() => onSuggest(prompt)} disabled={disabled}>
+              {prompt}
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-export function Thread({ items, pending, actions, onRetry, onRevealed }: ThreadProps) {
+export function Thread({ items, pending, actions, onRetry, onRevealed, onSuggest }: ThreadProps) {
   const endRef = useRef<HTMLDivElement>(null);
 
   const last = items.at(-1);
@@ -41,7 +62,7 @@ export function Thread({ items, pending, actions, onRetry, onRevealed }: ThreadP
   }, [items.length, pending]);
 
   if (items.length === 0 && !pending) {
-    return <EmptyThread />;
+    return <EmptyThread onSuggest={onSuggest} disabled={actions.disabled} />;
   }
 
   return (

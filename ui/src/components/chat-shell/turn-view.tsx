@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, type CSSProperties } from "react";
-import { BearAvatar } from "@/components/bear/bear";
 import { CardFallback } from "@/components/chat-cards/card-fallback";
 import { ChatComponentView, type CardActions } from "@/components/chat-cards/chat-component-view";
 import type { ChatTurn, ToolCall } from "@/lib/chat-types";
@@ -29,9 +28,11 @@ function delayStyle(ms: number): CSSProperties {
 }
 
 /**
- * Shows one turn. A turn with a reveal plan arrives with motion: the
- * user message rises in, and an agent turn shows its label, then its
- * words, then its cards.
+ * Shows one turn. An agent turn puts its label, tool calls and text on a
+ * soft block, and its cards follow under the block, so a card never sits
+ * inside another surface. A turn with a reveal plan arrives with motion:
+ * the user message rises in, and an agent turn shows its block and
+ * label, then its words, then its cards.
  */
 export function TurnView({ turn, actions, reveal, onRevealed }: TurnViewProps) {
   const turnRef = useRef<HTMLDivElement>(null);
@@ -56,15 +57,10 @@ export function TurnView({ turn, actions, reveal, onRevealed }: TurnViewProps) {
 
   return (
     <div ref={turnRef} className={styles.agentTurn}>
-      <span className={`${styles.avatar} ${fadeClass}`} style={fadeStyle}>
-        <BearAvatar size={36} />
-      </span>
-      <div className={styles.agentBody}>
-        <span className={`${styles.label} ${fadeClass}`} style={fadeStyle}>
-          {turn.author}
-        </span>
+      <div className={`${styles.agentBubble} ${fadeClass}`} style={fadeStyle}>
+        <span className={styles.label}>{turn.author}</span>
         {turn.toolCalls.map((call, index) => (
-          <code key={index} className={`${styles.tool} ${fadeClass}`} style={fadeStyle}>
+          <code key={index} className={styles.tool}>
             {formatToolCall(call)}
           </code>
         ))}
@@ -73,15 +69,15 @@ export function TurnView({ turn, actions, reveal, onRevealed }: TurnViewProps) {
             {reveal ? <RevealText text={turn.text} startMs={reveal.textStartMs} wordGapMs={reveal.wordGapMs} /> : turn.text}
           </p>
         )}
-        {hasCards && (
-          <div className={reveal ? `${styles.cards} ${styles.cardEnter}` : styles.cards} style={reveal ? delayStyle(reveal.cardStartMs) : undefined}>
-            {turn.components.map((component, index) => (
-              <ChatComponentView key={`${component.kind}-${index}`} component={component} actions={actions} />
-            ))}
-            {turn.invalidComponent && <CardFallback />}
-          </div>
-        )}
       </div>
+      {hasCards && (
+        <div className={reveal ? `${styles.cards} ${styles.cardEnter}` : styles.cards} style={reveal ? delayStyle(reveal.cardStartMs) : undefined}>
+          {turn.components.map((component, index) => (
+            <ChatComponentView key={`${component.kind}-${index}`} component={component} actions={actions} />
+          ))}
+          {turn.invalidComponent && <CardFallback />}
+        </div>
+      )}
     </div>
   );
 }

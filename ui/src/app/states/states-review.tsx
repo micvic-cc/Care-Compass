@@ -13,7 +13,9 @@ import shellStyles from "@/components/chat-shell/shell.module.css";
 import { EmptyThread } from "@/components/chat-shell/thread";
 import { ErrorNotice, PendingLine, SessionNote } from "@/components/chat-shell/thread-notices";
 import { TopBar } from "@/components/chat-shell/top-bar";
+import { TopBear } from "@/components/chat-shell/top-bear";
 import { TurnView } from "@/components/chat-shell/turn-view";
+import type { BearMood } from "@/components/chat-shell/use-bear-mood";
 import { emptyMessageText, invalidOrderText } from "@/components/chat-shell/use-chat-session";
 import type { ChatTurn } from "@/lib/chat-types";
 import { mockReply } from "@/lib/mock-agent";
@@ -48,8 +50,8 @@ function scrollToEnd(element: HTMLDivElement | null) {
 function CutoutHeader() {
   return (
     <div className={styles.cutoutFrame}>
-      <TopBar source="mock" onOpenSchedule={noop} />
-      <BearCutout hidden={false} />
+      <TopBar source="mock" bearMood="idle" onBearDone={noop} onOpenSchedule={noop} />
+      <BearCutout mood="idle" onBearDone={noop} panelOpen={false} panelId="plan-panel" onTogglePanel={noop} />
       <div ref={scrollToEnd} className={`${shellStyles.scroll} ${shellStyles.fadeAll}`}>
         <ol className={styles.cutoutTurns}>
           {textTurns.map((turn) => (
@@ -60,6 +62,30 @@ function CutoutHeader() {
         </ol>
       </div>
     </div>
+  );
+}
+
+const bearMoods: { mood: BearMood; label: string }[] = [
+  { mood: "idle", label: "Idle" },
+  { mood: "working", label: "Working" },
+  { mood: "done", label: "Done" },
+];
+
+/**
+ * Shows the top center bear in each mood. The done bear plays the
+ * clipboard once and holds the last frame here, because the review page
+ * does not return it to idle.
+ */
+function TopBearMoods() {
+  return (
+    <ul className={styles.bearMoods}>
+      {bearMoods.map(({ mood, label }) => (
+        <li key={mood} className={styles.bearMood}>
+          <TopBear mood={mood} restSize={64} activeSize={88} onDone={noop} />
+          <span className={styles.label}>{label}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -113,11 +139,14 @@ export function StatesReview() {
         <State title="Schedule card">
           <ScheduleCard component={savedSchedule} onRetrySave={noop} />
         </State>
-        <State title="Empty chat">
-          <EmptyThread />
+        <State title="Empty chat with suggested prompts">
+          <EmptyThread onSuggest={noop} disabled={false} />
         </State>
         <State title="Bear cutout header, panel closed">
           <CutoutHeader />
+        </State>
+        <State title="Top bear: idle, working (map) and done (clipboard once)">
+          <TopBearMoods />
         </State>
         <State title="Loading line (steps change every 2.4 s)">
           <PendingLine />

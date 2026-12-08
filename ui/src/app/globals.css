@@ -6,6 +6,12 @@
   --ink-wash: rgb(21 23 28 / 0.06);
   --paper: #ffffff;
   --accent: #f5c400;
+  --surface: #f6f6f4;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-pill: 999px;
+  --shadow-rest: 0 2px 8px rgba(18, 19, 23, 0.04), 0 1px 2px rgba(18, 19, 23, 0.06);
+  --shadow-raised: 0 16px 40px rgba(0, 0, 0, 0.1), 0 3px 10px rgba(0, 0, 0, 0.04);
   --step--2: clamp(0.69rem, 0.68rem + 0.05vw, 0.72rem);
   --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.84rem);
   --step-0: clamp(0.9375rem, 0.914rem + 0.095vw, 1rem);

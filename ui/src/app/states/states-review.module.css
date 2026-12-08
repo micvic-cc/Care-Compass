@@ -49,12 +49,11 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--ink-line);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
 }
 
-.state > div {
+.state > div:not([role]) {
   padding: 0;
-  border-top: 0;
 }
 
 .state > .cutoutFrame {
@@ -64,7 +63,7 @@
   height: 320px;
   overflow: hidden;
   border: 1px solid var(--ink-line);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .cutoutTurns {
@@ -73,4 +72,21 @@
   gap: 16px;
   padding: var(--fade-size) 16px 16px;
   list-style: none;
+}
+
+.bearMoods {
+  display: flex;
+  justify-content: space-around;
+  gap: 16px;
+  padding: 8px 0 16px;
+  list-style: none;
+}
+
+.bearMood {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  height: 140px;
 }

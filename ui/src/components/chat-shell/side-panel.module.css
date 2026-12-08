@@ -117,12 +117,11 @@
     display: flex;
     width: 0;
     min-height: 0;
-    overflow: hidden;
     visibility: hidden;
   }
 
   .slotOpen {
-    width: 360px;
+    width: calc(360px + 12px);
     visibility: visible;
   }
 
@@ -133,9 +132,12 @@
     flex-shrink: 0;
     gap: 24px;
     width: 360px;
+    margin: 12px 12px 12px 0;
     padding: 32px 24px;
     overflow-y: auto;
-    border-left: 1px solid var(--ink-line);
+    background: var(--paper);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-raised);
     opacity: 0;
     transform: translateX(24px);
   }

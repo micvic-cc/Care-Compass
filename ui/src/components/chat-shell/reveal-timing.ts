@@ -28,7 +28,7 @@ function wordCount(text: string): number {
 
 /**
  * Plans the entry motion of one turn that starts at `startMs`. The
- * avatar and label fade first. Then the words appear 18 ms apart, and
+ * block and its label fade first. Then the words appear 18 ms apart, and
  * the full text takes at most 900 ms. Cards start when the text ends.
  * `fadeMs` and `cardMs` match the CSS tokens `--motion-base` and
  * `--motion-card`.

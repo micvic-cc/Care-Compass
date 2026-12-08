@@ -5,8 +5,8 @@
   overflow: hidden;
   list-style: none;
   background: var(--paper);
-  border: 1px solid var(--ink-line);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-rest);
 }
 
 .padded {
@@ -20,8 +20,9 @@
   padding: 12px;
   font-size: var(--step--1);
   line-height: 20px;
-  border: 1px dashed var(--ink-border);
-  border-radius: 10px;
+  background: var(--paper);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-rest);
 }
 
 .mapArt {
@@ -86,8 +87,7 @@
   }
 }
 
-.actions,
-.unsaved {
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -95,10 +95,18 @@
 }
 
 .unsaved {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 12px;
+}
+
+.unsaved button {
+  flex-shrink: 0;
 }
 
 .unsavedText {
+  min-width: 0;
   line-height: 18px;
 }
 
@@ -126,7 +134,7 @@
   padding: 10px 16px;
   background: transparent;
   border: 1px solid var(--ink-border);
-  border-radius: 20px;
+  border-radius: var(--radius-pill);
 }
 
 .primaryPill {
@@ -134,7 +142,7 @@
   font-size: var(--step-0);
   background: var(--accent);
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--radius-pill);
 }
 
 .smallPrimaryPill {
@@ -142,7 +150,7 @@
   line-height: 18px;
   background: var(--accent);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .pill:disabled,
@@ -185,7 +193,7 @@
   padding: 10px 4px;
   text-align: center;
   background: var(--ink-wash);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .tileDate {

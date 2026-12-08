@@ -80,8 +80,8 @@ export function useChatSession(online: boolean) {
     void deliver(message);
   }
 
-  function submitDraft() {
-    const message = draft.trim();
+  function submitMessage(text: string) {
+    const message = text.trim();
     if (!message) {
       setComposerError(emptyMessageText);
       return;
@@ -92,6 +92,10 @@ export function useChatSession(online: boolean) {
       return;
     }
     send(message);
+  }
+
+  function submitDraft() {
+    submitMessage(draft);
   }
 
   function retry(errorId: string, message: string) {
@@ -122,6 +126,7 @@ export function useChatSession(online: boolean) {
     source,
     sessionId,
     send,
+    submitMessage,
     submitDraft,
     retry,
     changeDraft,

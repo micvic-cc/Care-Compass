@@ -50,6 +50,6 @@
   color: var(--ink);
   background: var(--accent);
   border: 1px solid var(--ink);
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   cursor: pointer;
 }

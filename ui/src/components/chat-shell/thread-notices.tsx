@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bear, BearAvatar } from "@/components/bear/bear";
 import styles from "./thread.module.css";
 import type { RetryableErrorCode } from "./thread-items";
 
@@ -23,21 +22,17 @@ type ErrorNoticeProps = {
 };
 
 /**
- * Shows a failed reply as a bear turn with one next step. The Paper mock
- * shows the bear portrait here, not an animation, so the turn stays calm.
+ * Shows a failed reply with one next step on one row: the text on the
+ * left and the Retry button on the right. The bear shows only at the top
+ * center of the chat, so the notice has no avatar.
  */
 export function ErrorNotice({ code, onRetry, disabled }: ErrorNoticeProps) {
   return (
     <div className={styles.notice} role="alert">
-      <span className={styles.avatar}>
-        <BearAvatar size={36} />
-      </span>
-      <div className={styles.noticeBody}>
-        <p className={styles.noticeText}>{errorText[code]}</p>
-        <button type="button" className={styles.retry} onClick={onRetry} disabled={disabled}>
-          Retry
-        </button>
-      </div>
+      <p className={styles.noticeText}>{errorText[code]}</p>
+      <button type="button" className={styles.retry} onClick={onRetry} disabled={disabled}>
+        Retry
+      </button>
     </div>
   );
 }
@@ -59,8 +54,7 @@ export const pendingSteps = [
 const stepIntervalMs = 2_400;
 
 /**
- * Shows the bear with the map while the agents work, with a step line
- * that crossfades to the next helper every 2.4 seconds. After 20 seconds
+ * Shows a title while the agents work, with a step line that crossfades to the next helper every 2.4 seconds. After 20 seconds
  * the slow text takes the place of the steps, so the user knows the app
  * did not stop. Only the title and the slow text are in the status
  * region, so a screen reader does not read every step.
@@ -83,28 +77,25 @@ export function PendingLine({ slowAfterMs = slowReplyAfterMs }: { slowAfterMs?: 
   }, [slow]);
 
   return (
-    <div className={styles.pending}>
-      <Bear animation="map" size={64} />
-      <div className={styles.pendingText} role="status">
-        <p className={styles.pendingTitle}>
-          {pendingTitleText}
-          <span className={styles.ellipsis} aria-hidden="true">
-            <span>.</span>
-            <span>.</span>
-            <span>.</span>
+    <div className={styles.pending} role="status">
+      <p className={styles.pendingTitle}>
+        {pendingTitleText}
+        <span className={styles.ellipsis} aria-hidden="true">
+          <span>.</span>
+          <span>.</span>
+          <span>.</span>
+        </span>
+      </p>
+      <p className={styles.pendingStep}>
+        {pendingSteps.map((step, index) => (
+          <span key={step} className={!slow && index === stepIndex ? styles.stepLayerActive : styles.stepLayer} aria-hidden="true">
+            {step}
           </span>
-        </p>
-        <p className={styles.pendingStep}>
-          {pendingSteps.map((step, index) => (
-            <span key={step} className={!slow && index === stepIndex ? styles.stepLayerActive : styles.stepLayer} aria-hidden="true">
-              {step}
-            </span>
-          ))}
-          <span className={slow ? styles.stepLayerActive : styles.stepLayer} aria-hidden={slow ? undefined : true}>
-            {slow ? slowReplyText : ""}
-          </span>
-        </p>
-      </div>
+        ))}
+        <span className={slow ? styles.stepLayerActive : styles.stepLayer} aria-hidden={slow ? undefined : true}>
+          {slow ? slowReplyText : ""}
+        </span>
+      </p>
     </div>
   );
 }

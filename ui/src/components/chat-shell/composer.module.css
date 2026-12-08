@@ -4,15 +4,14 @@
   gap: 12px;
   width: 100%;
   padding: 12px 16px;
-  border-top: 1px solid var(--ink-wash);
 }
 
 .offline {
   padding: 8px 12px;
   font-size: var(--step--1);
   line-height: 16px;
-  background: var(--ink-wash);
-  border-radius: 8px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
   animation: fade-in var(--motion-base) var(--ease-out);
 }
 
@@ -21,14 +20,17 @@
   align-items: center;
   gap: 10px;
   padding: 10px 10px 10px 16px;
-  border: 1px solid var(--ink-border);
-  border-radius: 24px;
-  transition: border-color var(--motion-fast) var(--ease-out);
+  background: var(--paper);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-raised);
+  transition: box-shadow var(--motion-fast) var(--ease-out);
 }
 
 .composer:focus-within,
 .composer:has([aria-invalid="true"]) {
-  border-color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--ink),
+    var(--shadow-raised);
 }
 
 .input {
@@ -106,13 +108,11 @@
     max-width: calc(640px + 3rem);
     margin: 0 auto;
     padding: 0 1.5rem 32px;
-    border-top: 0;
   }
 
   .composer {
     gap: 12px;
     padding: 14px 20px;
-    border-radius: 28px;
   }
 
   .send {
