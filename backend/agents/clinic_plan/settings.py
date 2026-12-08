@@ -27,6 +27,16 @@ class Settings(BaseSettings):
 
     google_cloud_project: str
     bigquery_dataset: str = "a4i_health"
+    # The county a request is planned for when the message names none, and where each
+    # county's eight challenge tables live. The lab project is shared and the notebook
+    # replaces `a4i_health` with whichever county was run last, so each county has a
+    # dataset of its own.
+    county_fips: str = "36005"
+    bronx_dataset: str = "a4i_health_bronx"
+    fulton_dataset: str = "a4i_health_fulton"
+    min_tract_pop: int = 1000
+    audit_min_representation: float = 0.8
+    toolbox_bin: str = ""
     bigquery_mcp_url: str = "https://bigquery.googleapis.com/mcp"
     agents_config: Path = PACKAGE_DIR / "config" / "agents.yaml"
     analytics_dataset: str = ""

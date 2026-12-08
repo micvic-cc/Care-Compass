@@ -8,10 +8,14 @@ REGION := us-east1
 -include .env
 export
 
-.PHONY: install web web-cloud api eval test test-all lint deploy check-project
+.PHONY: install toolbox web web-cloud api eval test test-all lint deploy check-project
 
 install:
 	uv sync
+
+# Google's MCP Toolbox binary, about 300 MB. The agents run without it, minus MCP lookups.
+toolbox:
+	cd ../.. && bash scripts/get_toolbox.sh
 
 web:
 	uv run adk web $(AGENTS_DIR)

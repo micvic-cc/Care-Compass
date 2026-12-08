@@ -1,0 +1,368 @@
+"""Assemble the four-part Clinic Plan and the short readable turns. Plain code, no model.
+
+Everything the system says about its own limits is written here from counted facts, so it
+cannot be softened or dropped by a prompt.
+"""
+
+from . import params as config
+
+
+def _fmt(fact: dict) -> str:
+    v = fact.get("value")
+    if v is None:
+        return f"{fact['label']}: not published for this tract"
+    if isinstance(v, float):
+        v = f"{v:g}"
+    elif isinstance(v, int):
+        v = f"{v:,}"
+    unit = fact.get("unit") or ""
+    return f"{fact['label']}: {v}{'%' if unit == '%' else ''}"
+
+
+def _pct(x) -> str:
+    return "n/a" if x is None else f"{x * 100:.1f}%"
+
+
+def place(stop: dict) -> str:
+    """A stop as a person would name it: the neighborhood where we know it, then the tract."""
+    name = stop.get("neighborhood")
+    return f"{name} (census tract {stop['geo_id']})" if name else f"census tract {stop['geo_id']}"
+
+
+def candidate(candidates: dict, ranking_id: str) -> dict:
+    return next(c for c in candidates["candidates"] if c["id"] == ranking_id)
+
+
+def planner_turn(candidates: dict, draft: dict) -> str:
+    """What the planner decided, in words. Shown in the chat as the planner's turn."""
+    first = candidate(candidates, draft["order"][0])
+    order = " > ".join(candidate(candidates, r)["label"] for r in draft["order"])
+    lines = [
+        f"**My order of preference:** {order}",
+        "",
+        draft["choice_reason"],
+        "",
+        f'**First choice, "{first["label"]}":**',
+    ]
+    for s in first["stops"]:
+        lines.append(
+            f"- Saturday {s['saturday']}: {place(s)}. "
+            f"{draft['reasons'].get(first['id'], {}).get(s['geo_id'], '')}"
+        )
+    if draft.get("scale_limitations"):
+        lines += ["", "**What this county's data cannot carry:**"]
+        lines += [f"- {x}" for x in draft["scale_limitations"]]
+    return "\n".join(lines)
+
+
+def auditor_turn(
+    label: str, verdict: dict, numbers: dict, next_label: str | None, all_rejected: bool
+) -> str:
+    """The auditor's verdict on one ranking. A rejection is its own visible turn."""
+    head = "ACCEPTED" if verdict["verdict"] == "accept" else "REJECTED"
+    g = numbers["guide"]
+    lines = [f'**Audit of "{label}": {head}**', "", verdict["finding"], ""]
+    if g["worst_group"]:
+        lines.append(
+            f"Least-reached group among high-need residents: {g['worst_group']}, at "
+            f"{g['worst_representation']:.2f} of its share of need "
+            f"(guide: {config.MIN_REPRESENTATION:g})."
+        )
+    for c in verdict.get("caveats") or []:
+        lines.append(f"- {c}")
+    if verdict["verdict"] == "reject":
+        if next_label:
+            lines += [
+                "",
+                f'This ranking is set aside. Auditing the planner\'s next choice: "{next_label}".',
+            ]
+        elif all_rejected:
+            lines += [
+                "",
+                "Every ranking has now been rejected. The plan will carry the one "
+                "with the smallest shortfall, and say so.",
+            ]
+    return "\n".join(lines)
+
+
+def writer_turn(materials: dict) -> str:
+    """The first stop's materials. Shown in the chat as the outreach writer's turn."""
+    first = materials["stops"][0]
+    more = len(materials["stops"]) - 1
+    return "\n".join(
+        [
+            "**For the first Saturday**",
+            "",
+            first["english"],
+            "",
+            first["spanish"],
+            "",
+            f"*Text message:* {first.get('sms_english', '')}",
+            "",
+            f"*Why here and not next door:* {first['why_here_english']}",
+            "",
+            f"({more} more set(s), one per stop, are in part 4 of the plan.)",
+        ]
+    )
+
+
+def limits(context: dict, candidates: dict) -> list[str]:
+    """What we could not tell you. Counted facts, each with the scale it comes from."""
+    air, dis, acc = context["air"], context.get("disease"), context["access"]
+    weeks = context.get("disease_weeks") or {}
+    sig = candidates["signals"]
+    sites = ", ".join(f"{s['n']} {s['site_kind']}" for s in context["care_sites"])
+    out = [
+        "**The plan names a census tract, not a parking spot.** A tract is about 4,000 "
+        "people. The street, the lot and the permission to park are local decisions.",
+    ]
+    if sig["distance_used_to_rank"]:
+        out.append(
+            "**Distances are straight lines, not travel time.** They run from the center of "
+            "a tract to a facility point. No public federal dataset gives travel time to care."
+        )
+    else:
+        out.append(
+            f"**Distance was not used to rank, because here it does not separate "
+            f"neighborhoods.** Nine tracts in ten are within "
+            f"{sig['km_to_safety_net_90th_percentile']:g} km of a safety-net clinic and the "
+            f"farthest is {sig['km_to_safety_net_farthest']:g} km away, in a straight line. "
+            f"Only {acc['gap_tracts']} of {acc['tracts']} tracts are farther from a clinic "
+            f"that takes the uninsured than from any clinic. A van here answers a different "
+            f"problem than distance: people who are close to a clinic and still not seen."
+        )
+    if context["shortage_areas"]:
+        out.append(
+            f"**Federal shortage designations cover almost the whole county** "
+            f"({context['shortage_areas']} live designations), so they do not pick one "
+            f"neighborhood over another. The score is shown per stop and was not ranked on."
+        )
+    else:
+        out.append(
+            f"**{config.COUNTY_NAME} has no live federal shortage areas,** so there is no "
+            f"federal travel-time score behind this plan."
+        )
+    out.append(
+        f"**The clinic list is federal only** ({sites}), and only sites inside the county "
+        "line. Free clinics, county clinics and clinics just over the line are not in it, so "
+        "every distance is an upper bound."
+    )
+    out.append(
+        "**Illness, insurance and transportation figures are modeled estimates** (CDC "
+        "PLACES), a prediction about people like the people who live in a tract, not a "
+        "count. Two tracts a point apart may be the same."
+    )
+    if sig["transport_measure"] == "pct_no_vehicle":
+        out.append(
+            "**Transport is measured by vehicle ownership** (a survey estimate), because CDC "
+            'does not publish "lack of reliable transportation" for this state. Owning no '
+            "car is not the same as being unable to get a ride."
+        )
+    if sig.get("transit_published"):
+        out.append(
+            "**Transit distances are straight lines too.** They run from the center of a "
+            "tract to a station, from the team's transit table, not along streets. "
+            "Neighborhood names are the nearest named area to the tract center and may not "
+            "match what residents call the place."
+        )
+    out.append(
+        f"**Air quality cannot separate neighborhoods here.** Average PM2.5 runs from "
+        f"{air['min_mean_pm']} to {air['max_mean_pm']} across {air['tracts']} tracts because "
+        "the source is a 12 km model grid. It was not used to rank."
+    )
+    if dis:
+        out.append(
+            f"**Respiratory illness is a regional figure, and it is not current.** The latest "
+            f"week is {dis['week_end']}, for the area {dis['hsa_counties']} together "
+            f"(COVID {dis['percent_visits_covid']}% of emergency visits, trend "
+            f'"{dis["ed_trends_covid"]}"). It says nothing about any one neighborhood and was '
+            "not used to rank."
+        )
+    else:
+        out.append(
+            f"**There is no respiratory illness data for this region at all.** The table "
+            f"holds {weeks.get('weeks', 0)} weeks and {weeks.get('weeks_with_data', 0)} of "
+            f'them carry a figure: CDC reports "Data Unavailable" for this Health Service '
+            f'Area throughout. That is no data. It is not "no increase".'
+        )
+    out.append(
+        f"**Tracts with fewer than {config.MIN_TRACT_POP:,} residents cannot be a stop.** "
+        f"A ranking built on rates would otherwise put a nearly empty tract first."
+    )
+    out.append(
+        f"**Race and ethnicity were never a ranking input.** They were used only "
+        f"afterwards, to audit the finished plan (part 3). {candidates['tracts']} tracts "
+        f"were scored."
+    )
+    return out
+
+
+def clinic_plan(
+    candidates: dict,
+    final: dict,
+    audit_log: list[dict],
+    limit_lines: list[str],
+    materials: dict | None,
+) -> str:
+    final_id, first_id = final["ranking_id"], final["order"][0]
+    chosen = candidate(candidates, final_id)
+    md = [f"# Clinic Plan: {config.COUNTY_NAME} County, four Saturdays", ""]
+
+    md += [
+        "## 1. Where the van goes, and why",
+        "",
+        f'**Ranking used: "{chosen["label"]}".** {chosen["definition"]}',
+        "",
+    ]
+    if final.get("all_rejected"):
+        md += [
+            "**The equity audit rejected this ranking, and both of the others.** It is "
+            "shown because its shortfall is the smallest (part 3). Treat this calendar as "
+            "a draft for a person to decide on, not as an approved plan.",
+            "",
+        ]
+    elif not final.get("audited"):
+        md += ["**This ranking has not been audited** (part 3).", ""]
+    if final_id == first_id:
+        md += [f"**Why this ranking, in the planner's words:** {final['choice_reason']}", ""]
+    else:
+        first = candidate(candidates, first_id)
+        position = final["order"].index(final_id) + 1
+        md += [
+            f"**This is not the planner's first choice.** The planner preferred "
+            f'"{first["label"]}" and the equity audit rejected it (part 3). '
+            f'"{chosen["label"]}" was choice {position} of {len(final["order"])}.',
+            "",
+            f"*What the planner argued for its first choice, kept here so the "
+            f"disagreement is visible:* {final['choice_reason']}",
+            "",
+        ]
+    for s in chosen["stops"]:
+        md.append(f"### Saturday {s['saturday']}: {place(s)}")
+        why = final["reasons"].get(final_id, {}).get(s["geo_id"])
+        if why:
+            md.append(why)
+        md.append("")
+        for f in s["facts"]:
+            md.append(f"- {_fmt(f)} *({f['scale']})*")
+        nd = s.get("next_door")
+        if nd and nd.get("rank"):
+            md.append(
+                f"- Next door, {place(nd)} ({nd['km_apart']} km away) ranks "
+                f"{nd['rank']} of {chosen['tracts_scored']} on this measure; this tract "
+                f"ranks {s['rank']}."
+            )
+        md.append("")
+    if chosen["skipped_for_spacing"]:
+        md.append(
+            f"{len(chosen['skipped_for_spacing'])} higher-ranked tract(s) were passed over "
+            f"because they sit within {config.STOP_SPACING_KM:g} km of a stop already chosen."
+        )
+    if chosen["effectively_tied_with_last_stop"]:
+        md.append(
+            f"{chosen['effectively_tied_with_last_stop']} other tract(s) score so close to "
+            f"the last stop that the difference is not real. The fourth Saturday is a "
+            f"judgment call among them."
+        )
+    md.append("")
+
+    md += ["## 2. What we could not tell you", ""]
+    md += [f"- {x}" for x in limit_lines]
+    md.append("")
+
+    md += ["## 3. Who this plan lands on", ""]
+    if not audit_log:
+        md += [
+            "**This plan was not audited.** The audit data could not be read. Do not "
+            "treat it as having passed.",
+            "",
+        ]
+    if final.get("all_rejected"):
+        md += [
+            "**The auditor rejected every ranking.** No four-stop plan we built reaches "
+            "every group in proportion to its share of need. The plan above is the one "
+            "with the smallest shortfall. That is a finding, and it is reported here "
+            "rather than hidden.",
+            "",
+        ]
+    for e in audit_log:
+        n = e["numbers"]
+        head = "accepted" if e["verdict"] == "accept" else "rejected"
+        md += [f'### "{e["label"]}": {head}', "", e["finding"], ""]
+        md += [
+            f"Stops reach {n['catchment_residents']:,} residents within "
+            f"{n['catchment_km']:g} km (straight line), including "
+            f"{n['high_need_residents_reached']:,} of {n['high_need_residents']:,} residents "
+            f"of high-need tracts ({_pct(n['overall_coverage'])}). High need means "
+            f"{n['high_need_definition']}.",
+            "",
+            "| Group | Share of county | Share of people the stops reach | Share of "
+            "high-need residents | Reached, relative to share of need |",
+            "|---|---:|---:|---:|---:|",
+        ]
+        for g in n["groups"]:
+            rep = "n/a" if g["representation"] is None else f"{g['representation']:.2f}"
+            md.append(
+                f"| {g['group']} | {_pct(g['share_of_county'])} | "
+                f"{_pct(g['share_of_catchment'])} | {_pct(g['share_of_high_need'])} | "
+                f"{rep}{'' if g['judged'] else ' (too few to judge)'} |"
+            )
+        md += ["", f"*{n['guide']['rule']} Source: {n['source']}.*", ""]
+        c = n.get("communication") or {}
+        if c.get("pct_limited_english_near_stops") is not None:
+            md += [
+                f"Near these stops, {c['pct_limited_english_near_stops']:g}% of residents "
+                f"have limited English (county: {c['pct_limited_english_county']:g}%) and "
+                f"{c['pct_no_internet_near_stops']:g}% of households have no internet "
+                f"(county: {c['pct_no_internet_county']:g}%). *({c['source']})*",
+                "",
+            ]
+        for cav in e.get("caveats") or []:
+            md.append(f"- {cav}")
+        md.append("")
+
+    md += ["## 4. What you hand to the neighborhood", ""]
+    if not materials or not materials.get("stops"):
+        md += ["The outreach materials could not be written in this run.", ""]
+    else:
+        md += ["Words in [square brackets] are for the outreach team to fill in.", ""]
+        promised = sorted(
+            {
+                w
+                for f in materials["stops"]
+                for v in f.values()
+                if isinstance(v, str)
+                for w in ("free", "gratis", "no cost", "sin costo", "gratuit")
+                if w in v.lower()
+            }
+        )
+        if promised:
+            md += [
+                f"**Check before printing:** the draft below uses the word(s) "
+                f"{', '.join(promised)}. Cost and insurance have not been confirmed.",
+                "",
+            ]
+        named = {s["geo_id"]: place(s) for s in chosen["stops"]}
+        for f in materials["stops"]:
+            md += [
+                f"### {named.get(f['geo_id'], 'Tract ' + f['geo_id'])}",
+                "",
+                "**Flyer, English**",
+                "",
+                f["english"],
+                "",
+                "**Volante, español**",
+                "",
+                f["spanish"],
+                "",
+                f"**Text message:** {f.get('sms_english', '')}",
+                "",
+                f"**Mensaje de texto:** {f.get('sms_spanish', '')}",
+                "",
+                "*If someone asks why here and not the next neighborhood:* "
+                f"{f['why_here_english']}",
+                "",
+                f"*Si alguien pregunta por qué aquí:* {f['why_here_spanish']}",
+                "",
+            ]
+    return "\n".join(md)

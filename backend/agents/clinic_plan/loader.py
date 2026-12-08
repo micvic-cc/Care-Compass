@@ -7,6 +7,7 @@ the YAML is checked when it loads, so a typo fails at startup, not mid-conversat
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from google.adk.agents import LlmAgent
@@ -28,6 +29,7 @@ class AgentSpec(BaseModel):
     skills: list[str] = []
     output_schema: str | None = None
     output_key: str | None = None
+    include_contents: Literal["default", "none"] | None = None
     sub_agents: list[str] = []
 
 
@@ -93,13 +95,18 @@ class AgentFactory:
             output_schema=SCHEMA_REGISTRY[spec.output_schema] if spec.output_schema else None,
             output_key=spec.output_key,
             sub_agents=[self.build(child) for child in spec.sub_agents],
+            **({"include_contents": spec.include_contents} if spec.include_contents else {}),
         )
 
     def _read_prompt(self, spec: AgentSpec) -> str:
         return (self._base_dir / spec.prompt).read_text(encoding="utf-8")
 
     def _build_tools(self, spec: AgentSpec) -> list[ToolEntry]:
-        tools = [self._tool_registry[tool_name]() for tool_name in spec.tools]
+        tools = []
+        for tool_name in spec.tools:
+            # An entry builds one tool, or a list (one MCP toolset per county).
+            built = self._tool_registry[tool_name]()
+            tools += built if isinstance(built, list) else [built]
         if spec.skills:
             skills = [load_skill_from_dir(self._skills_dir / skill) for skill in spec.skills]
             tools.append(SkillToolset(skills=skills))

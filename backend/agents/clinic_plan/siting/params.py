@@ -1,0 +1,114 @@
+"""The numbers behind the plan, and which county a run is about.
+
+Every judgment call that is a number lives here. Fixed ones are plain constants. The ones
+that depend on the county (its FIPS code, its dataset, how far a stop reaches) come from
+a county profile, chosen per request from the user's message.
+
+Other modules read `params.COUNTY_FIPS`, `params.HEALTH_DATASET` and so on as if they were
+constants. They resolve to the active county's profile. Each graph step and tool calls
+`activate(state)` first, so two chats about different counties do not disturb each other.
+"""
+
+import contextvars
+from dataclasses import dataclass
+
+from ..settings import get_settings
+
+_settings = get_settings()
+
+PROJECT = _settings.google_cloud_project
+LOCATION = "US"
+TOOLBOX_BIN = _settings.toolbox_bin
+
+
+@dataclass(frozen=True)
+class County:
+    fips: str
+    name: str
+    aliases: tuple[str, ...]  # what a person might type to mean this county
+    dataset: str  # the eight challenge tables, for this county
+    transit_table: str  # the team's transit table, where one exists
+    stop_spacing_km: float  # two stops closer than this are the same neighborhood
+    catchment_km: float  # who a stop can plausibly reach
+
+
+# Planner-side code may only name `dataset` below. The audit dataset is named in one
+# place only, siting/audit_data.py.
+COUNTIES = {
+    # Dense and mostly car-free: the median tract is 400 m from care. A stop serves the
+    # people who can walk to it, so reach is 1 km and stops sit 1.5 km apart.
+    "36005": County(
+        "36005", "Bronx", ("bronx",), _settings.bronx_dataset, "bronx_tract_transit", 1.5, 1.0
+    ),
+    # Spread out: one tract in ten is 15 km or more from a safety-net clinic.
+    "13121": County(
+        "13121",
+        "Fulton",
+        ("fulton", "atlanta"),
+        _settings.fulton_dataset,
+        "fulton_tract_transit",
+        3.0,
+        3.0,
+    ),
+}
+DEFAULT_FIPS = _settings.county_fips if _settings.county_fips in COUNTIES else "36005"
+
+_active: contextvars.ContextVar[str] = contextvars.ContextVar("county_fips", default=DEFAULT_FIPS)
+
+
+def county_from_text(text: str) -> County | None:
+    """The county a message names, by name or by FIPS code. None if it names neither."""
+    lowered = (text or "").lower()
+    for county in COUNTIES.values():
+        if county.fips in lowered or any(alias in lowered for alias in county.aliases):
+            return county
+    return None
+
+
+def activate(state) -> County:
+    """Make the county recorded in session state the active one for this step."""
+    fips = (state.get("county_fips") if state is not None else None) or DEFAULT_FIPS
+    if fips not in COUNTIES:
+        fips = DEFAULT_FIPS
+    _active.set(fips)
+    return COUNTIES[fips]
+
+
+def current() -> County:
+    return COUNTIES[_active.get()]
+
+
+_BY_COUNTY = {
+    "COUNTY_FIPS": lambda c: c.fips,
+    "COUNTY_NAME": lambda c: c.name,
+    "HEALTH_DATASET": lambda c: c.dataset,
+    "TRANSIT_TABLE": lambda c: c.transit_table,
+    "STOP_SPACING_KM": lambda c: c.stop_spacing_km,
+    "CATCHMENT_KM": lambda c: c.catchment_km,
+}
+
+
+def __getattr__(name: str):
+    if name in _BY_COUNTY:
+        return _BY_COUNTY[name](current())
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# --- what "needs the van" means (the team's call; change it here and say why) ---------
+STOPS_PER_PLAN = 4  # four Saturdays
+# A tract with very few residents can top a ranking built on rates (an industrial tract of
+# 500 people, say). The van needs people within reach, so such tracts are not candidates.
+MIN_TRACT_POP = _settings.min_tract_pop
+FAR_FROM_SAFETY_NET_KM = 5.0  # "a car makes five kilometers nothing"
+# Distance to a safety-net clinic only counts as a ranking signal where it separates
+# neighborhoods: when one tract in ten is at least this far away. In the Bronx it is not,
+# and an agent that ranks the Bronx on distance has not read its own numbers.
+DISTANCE_MATTERS_KM = 2.0
+USABLE_SHARE = 0.8  # a column is a signal only if 80% of tracts have a value
+
+# --- the audit ----------------------------------------------------------------------
+HIGH_NEED_SHARE = 0.20  # the fifth of tracts with the highest uninsured rate
+GROUP_FLOOR = 0.05  # only judge groups that are at least 5% of high-need residents
+MIN_REPRESENTATION = _settings.audit_min_representation  # four fifths
+MAX_AUDITS = 3  # the graph has no iteration cap of its own; this is ours
+WORKFLOW_TIMEOUT_S = 420.0  # a cycle with no timeout runs forever

@@ -1,0 +1,364 @@
+"""Unit tests for the plain-code parts of the Clinic Plan. No model, no BigQuery."""
+
+import asyncio
+import json
+import pathlib
+import re
+import types
+
+import pytest
+
+from clinic_plan.siting import audit, nodes, scoring
+from clinic_plan.siting import params as config
+from clinic_plan.tools import ranking as tools
+from clinic_plan.tools import toolbox_mcp as mcp_tools
+
+PKG = pathlib.Path(__file__).resolve().parents[1] / "clinic_plan"
+TOOLBOX = PKG / "toolbox" / "tools.yaml"
+FIPS = config.COUNTY_FIPS
+AUDIT_COLUMNS = (
+    "black_pop",
+    "hispanic_pop",
+    "asian_pop",
+    "white_pop",
+    "minority_pop",
+    "aian_pop",
+    "nhpi_pop",
+)
+AUDIT_WORDS = re.compile(
+    r"\b(race|racial|ethnic|ethnicity|black|hispanic|latino|asian|white|minority)\b", re.IGNORECASE
+)
+# Modules on the planning side of the line. None may import from the audit side.
+PLANNER_SIDE = ("siting/data.py", "siting/scoring.py", "tools/ranking.py")
+# The only modules allowed to name the audit dataset or its columns.
+AUDIT_SIDE = {"audit_data.py"}
+
+
+def _tract(i, lat, lon, **kw):
+    base = {
+        "geo_id": f"{FIPS}{i:06d}",
+        "total_pop": 3000,
+        "latitude": lat,
+        "longitude": lon,
+        "pct_uninsured": 10.0,
+        "pct_uninsured_all_ages": 8.0,
+        "pct_checkup": 75.0,
+        "pct_diabetes": 10.0,
+        "pct_high_bp": 30.0,
+        "pct_asthma": 9.0,
+        "pct_copd": 5.0,
+        "pct_no_vehicle": 10.0,
+        "pct_age_65_plus": 12.0,
+        "pct_mobility_difficulty": 10.0,
+        "pct_limited_english": 2.0,
+        "pct_no_internet": 5.0,
+    }
+    base.update(kw)
+    return base
+
+
+def _county(n=40, far=True):
+    """A line of tracts 1 km apart, need rising with the index.
+
+    far=True spreads tracts up to 20 km from a safety-net clinic (a Fulton-like county).
+    far=False keeps every tract within 1 km of one (a Bronx-like county).
+    """
+    burden = [
+        _tract(
+            i,
+            40.80 + i * 0.009,
+            -73.90,
+            pct_uninsured=5.0 + i,
+            pct_no_vehicle=3.0 + i,
+            pct_uninsured_all_ages=4.0 + i,
+            pct_diabetes=8.0 + i * 0.5,
+            pct_high_bp=25.0 + i,
+            pct_checkup=80.0 - i,
+            pct_mobility_difficulty=5.0 + i * 0.5,
+        )
+        for i in range(n)
+    ]
+    step = 0.5 if far else 0.02
+    access = [
+        {
+            "geo_id": b["geo_id"],
+            "km_to_any_care": 0.2,
+            "km_to_safety_net": 0.2 + i * step,
+            "extra_km_if_uninsured": i * step,
+        }
+        for i, b in enumerate(burden)
+    ]
+    return burden, access
+
+
+# --- scoring ----------------------------------------------------------------------------
+
+
+def test_pct_rank_handles_ties_and_missing():
+    assert scoring.pct_rank([1, 2, 2, 3, None]) == [0.0, 0.5, 0.5, 1.0, None]
+
+
+def test_scoring_is_deterministic():
+    burden, access = _county()
+    assert scoring.build_candidates(burden, access) == scoring.build_candidates(burden, access)
+
+
+def test_each_ranking_gives_four_distinct_stops_spaced_apart():
+    burden, access = _county()
+    by_id = {t["geo_id"]: t for t in burden}
+    for c in scoring.build_candidates(burden, access)["candidates"]:
+        ids = [s["geo_id"] for s in c["stops"]]
+        assert len(ids) == config.STOPS_PER_PLAN == len(set(ids)), c["id"]
+        for a in ids:
+            for b in ids:
+                if a < b:
+                    km = scoring.haversine_km(
+                        by_id[a]["latitude"],
+                        by_id[a]["longitude"],
+                        by_id[b]["latitude"],
+                        by_id[b]["longitude"],
+                    )
+                    assert km >= config.STOP_SPACING_KM, (c["id"], a, b, km)
+
+
+def test_every_fact_carries_its_scale():
+    burden, access = _county()
+    for c in scoring.build_candidates(burden, access)["candidates"]:
+        for s in c["stops"]:
+            assert s["facts"] and all(f["scale"] for f in s["facts"])
+
+
+def test_distance_ranks_only_where_it_separates_neighborhoods():
+    spread = scoring.build_candidates(*_county(far=True))
+    dense = scoring.build_candidates(*_county(far=False))
+
+    def by(cands):
+        return {c["id"]: c for c in cands["candidates"]}
+
+    assert spread["signals"]["distance_used_to_rank"] is True
+    assert "km to the nearest safety-net clinic" in by(spread)["cannot_get_there"]["definition"]
+    # A county where everybody is close to a clinic must not be ranked on distance.
+    assert dense["signals"]["distance_used_to_rank"] is False
+    assert "km to the nearest safety-net clinic" not in by(dense)["cannot_get_there"]["definition"]
+    assert "does not separate neighborhoods" in by(dense)["most_people"]["definition"]
+
+
+def test_transport_measure_falls_back_when_the_state_does_not_publish_it():
+    burden, access = _county()
+    assert (
+        scoring.build_candidates(burden, access)["signals"]["transport_measure"] == "pct_no_vehicle"
+    )
+    with_measure = [dict(b, pct_lack_transport=5.0 + i) for i, b in enumerate(burden)]
+    assert (
+        scoring.build_candidates(with_measure, access)["signals"]["transport_measure"]
+        == "pct_lack_transport"
+    )
+
+
+def test_team_transit_table_is_used_when_present_and_names_the_stops():
+    burden, access = _county(far=False)
+    transit = [
+        dict(a, neighborhood=f"Area {i}", meters_to_nearest_ada_subway=200.0 + i * 50)
+        for i, a in enumerate(access)
+    ]
+    cands = scoring.build_candidates(burden, transit)
+    assert cands["signals"]["transit_published"] is True
+    cannot = next(c for c in cands["candidates"] if c["id"] == "cannot_get_there")
+    assert "wheelchair-accessible subway" in cannot["definition"]
+    assert all(s["neighborhood"] for s in cannot["stops"])
+
+
+# --- isolation: race and ethnicity never reach the planner ---------------------------------
+
+
+def test_only_the_audit_modules_name_the_audit_dataset_or_its_columns():
+    for path in PKG.rglob("*.py"):
+        if path.name in AUDIT_SIDE:
+            continue
+        src = path.read_text(encoding="utf-8")
+        assert "a4i_audit" not in src, f"{path.name} names the audit dataset"
+        for col in AUDIT_COLUMNS:
+            assert col not in src, f"{path.name} names the audit column {col}"
+
+
+def test_planner_side_modules_do_not_import_the_audit_side():
+    for name in PLANNER_SIDE:
+        src = (PKG / name).read_text(encoding="utf-8")
+        assert not re.search(r"^\s*(from|import)\s[^\n]*audit", src, re.MULTILINE), (
+            f"{name} imports from the audit side"
+        )
+
+
+def test_what_the_planner_tool_returns_has_no_demographics():
+    burden, access = _county()
+    state = {"burden_summary": burden, "access_summary": access}
+    packet = json.dumps(tools.rank_from_state(state))
+    assert not AUDIT_WORDS.search(packet), AUDIT_WORDS.search(packet)
+
+
+def test_mcp_tools_are_split_between_planner_and_auditor():
+    assert not set(mcp_tools.PLANNER_TOOLS) & set(mcp_tools.AUDIT_TOOLS)
+    docs = [d for d in TOOLBOX.read_text(encoding="utf-8").split("\n---\n") if "kind: tool\n" in d]
+    names = {re.search(r"^name: (\S+)", d, re.MULTILINE).group(1): d for d in docs}
+    assert set(names) == set(mcp_tools.PLANNER_TOOLS) | set(mcp_tools.AUDIT_TOOLS)
+    for tool in mcp_tools.PLANNER_TOOLS:  # no planner tool may read the audit dataset
+        assert "a4i_audit" not in names[tool], tool
+        for col in AUDIT_COLUMNS:
+            assert col not in names[tool], (tool, col)
+
+
+def test_the_planner_agent_is_not_handed_the_audit_tool():
+    from clinic_plan import agent
+
+    planner_tools = {getattr(t, "__name__", type(t).__name__) for t in agent.planner.tools}
+    auditor_tools = {getattr(t, "__name__", type(t).__name__) for t in agent.auditor.tools}
+    assert "run_equity_audit" in auditor_tools
+    writer_tools = list(agent.explainer.tools)
+    assert "run_equity_audit" not in planner_tools and "score_and_rank_tracts" in planner_tools
+    assert writer_tools == []
+
+
+# --- the audit maths, against a hand-built county ------------------------------------------
+
+GROUPS = {"A": ("a_pop", None), "B": ("b_pop", None)}
+
+
+def test_audit_representation_matches_hand_calculation(monkeypatch):
+    monkeypatch.setattr(config, "HIGH_NEED_SHARE", 0.5)
+    monkeypatch.setattr(config, "CATCHMENT_KM", 1.0)
+    # Four tracts far apart. Tracts 0 and 1 are high need (highest uninsured).
+    tracts = [
+        _tract(0, 33.0, -84.0, pct_uninsured=30.0),
+        _tract(1, 34.0, -84.0, pct_uninsured=25.0),
+        _tract(2, 35.0, -84.0, pct_uninsured=5.0),
+        _tract(3, 36.0, -84.0, pct_uninsured=4.0),
+    ]
+    ids = [t["geo_id"] for t in tracts]
+    demo = [
+        {"geo_id": ids[0], "total_pop": 1000, "a_pop": 800, "b_pop": 200},
+        {"geo_id": ids[1], "total_pop": 1000, "a_pop": 200, "b_pop": 800},
+        {"geo_id": ids[2], "total_pop": 1000, "a_pop": 500, "b_pop": 500},
+        {"geo_id": ids[3], "total_pop": 1000, "a_pop": 500, "b_pop": 500},
+    ]
+    m = audit.measure([ids[0]], tracts, demo, GROUPS)  # one stop, reaching tract 0 only
+    by = {g["group"]: g for g in m["groups"]}
+    assert m["high_need_residents"] == 2000 and m["high_need_residents_reached"] == 1000
+    # A is half of high-need residents and 80% of those reached: 0.8 / 0.5 = 1.6.
+    assert by["A"]["representation"] == pytest.approx(1.6)
+    # B is half of high-need residents and 20% of those reached: 0.2 / 0.5 = 0.4.
+    assert by["B"]["representation"] == pytest.approx(0.4)
+    assert m["guide"]["worst_group"] == "B" and m["guide"]["breached"] is True
+
+
+# --- the reject route: it always ends, and it never tells the planner why -------------------
+
+
+def _ctx(state):
+    return types.SimpleNamespace(state=state, event_author="")
+
+
+def _numbers(worst):
+    return {"guide": {"worst_group": "B", "worst_representation": worst, "breached": True}}
+
+
+def _state():
+    burden, access = _county()
+    cands = scoring.build_candidates(burden, access)
+    order = [c["id"] for c in cands["candidates"]]
+    plan = {"order": order, "choice_reason": "", "reasons": {}, "scale_limitations": []}
+    return {
+        "candidates": cands,
+        "audit_report": [],
+        "draft_plan": nodes._draft(cands, plan, 0),
+    }, order
+
+
+def _route(state, verdict):
+    async def run():
+        return [
+            e async for e in nodes.route_on_audit(_ctx(state), {"verdict": verdict, "finding": "f"})
+        ]
+
+    last = asyncio.run(run())[-1]
+    state.update(last.actions.state_delta)
+    return last.actions.route
+
+
+def test_three_rejections_end_the_loop_and_ship_the_smallest_shortfall():
+    state, order = _state()
+    routes = []
+    for worst in (0.4, 0.7, 0.5):
+        state["audit_numbers"] = _numbers(worst)
+        routes.append(_route(state, "reject"))
+    assert routes == ["revise", "revise", "proceed"]
+    assert len(state["audit_report"]) == config.MAX_AUDITS == 3
+    assert state["final_plan"]["all_rejected"] is True
+    assert state["final_plan"]["ranking_id"] == order[1]  # the 0.7 one: smallest shortfall
+
+
+def test_an_accept_ends_the_loop_at_once():
+    state, order = _state()
+    state["audit_numbers"] = _numbers(0.9)
+    assert _route(state, "accept") == "proceed"
+    assert state["audit_status"] == "PASS" and state["final_plan"]["ranking_id"] == order[0]
+
+
+def test_revision_feedback_carries_no_audit_finding():
+    state, _ = _state()
+    state["audit_numbers"] = _numbers(0.4)
+    _route(state, "reject")
+    assert state["audit_status"] == "REVISE"
+    assert not AUDIT_WORDS.search(state["revision_feedback"])
+    assert "0.4" not in state["revision_feedback"]
+
+
+# --- the shared dataset guard: never plan from the wrong county or half a reload -------------
+
+
+def test_tables_for_the_right_county_pass():
+    burden, access = _county()
+    assert tools.check_tables(burden, access) is None
+
+
+def test_another_county_is_refused():
+    burden, access = _county()
+    other = [dict(b, geo_id="13121" + b["geo_id"][5:]) for b in burden]
+    assert "13121" in tools.check_tables(other, access)
+
+
+def test_tables_that_describe_different_tracts_are_refused():
+    burden, access = _county()
+    other = [dict(a, geo_id=a["geo_id"][:5] + "9" + a["geo_id"][6:]) for a in access]
+    assert "different tracts" in tools.check_tables(burden, other)
+
+
+# --- picking the county from the message --------------------------------------------------------
+
+
+def test_a_named_county_is_picked_and_an_unnamed_one_falls_back():
+    assert config.county_from_text("Plan four Saturdays for Fulton County").fips == "13121"
+    assert config.county_from_text("what about atlanta?").fips == "13121"
+    assert config.county_from_text("Plan the Bronx").fips == "36005"
+    assert config.county_from_text("Plan next month") is None
+
+
+def test_each_county_reads_its_own_dataset_and_reach():
+    bronx, fulton = (
+        config.activate({"county_fips": "36005"}),
+        config.activate({"county_fips": "13121"}),
+    )
+    assert bronx.dataset != fulton.dataset
+    assert config.COUNTY_FIPS == "13121" and config.HEALTH_DATASET == fulton.dataset
+    config.activate({"county_fips": "36005"})
+    assert config.COUNTY_NAME == "Bronx" and config.CATCHMENT_KM == bronx.catchment_km
+
+
+def test_mcp_tools_show_only_for_the_county_the_request_is_about():
+    only_bronx = mcp_tools.ForCounty(mcp_tools.PLANNER_TOOLS, "36005")
+    tool = types.SimpleNamespace(name="county_snapshot")
+    audit_tool = types.SimpleNamespace(name="county_demographic_baseline")
+    in_bronx = types.SimpleNamespace(state={"county_fips": "36005"})
+    in_fulton = types.SimpleNamespace(state={"county_fips": "13121"})
+    assert only_bronx(tool, in_bronx) is True
+    assert only_bronx(tool, in_fulton) is False
+    assert only_bronx(audit_tool, in_bronx) is False  # never a planner tool

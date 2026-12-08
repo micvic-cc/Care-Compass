@@ -1,16 +1,35 @@
 """Entry point that `adk web`, `adk api_server`, `adk eval` and `adk deploy` load.
 
-This file holds the shape of the system: which agent runs after which. Each
-agent's content comes from config/agents.yaml and prompts/. The app name must
-match this folder name, because the UI calls the app `clinic_plan`.
+This file holds the shape of the system: which step runs after which. Each agent's
+content comes from config/agents.yaml and prompts/. The plain-code steps between the
+agents are in siting/nodes.py. The app name must match this folder name, because the UI
+calls the app `clinic_plan`.
+
+    choose_county -> gather_burden  -+
+                     gather_access  -+-> check_evidence -> planner -> record_plan
+                     gather_context -+                                    |
+                                                                          v
+                              +---------- "revise" ---------------- brief_auditor <-+
+                              |                                           |         |
+                              |                                           v         |
+                              |                                        auditor      |
+                              |                                           |         |
+                              |                                     route_on_audit -+
+                              |                                           | "proceed"
+                              v                                           v
+                 assemble_clinic_plan <------ explainer <------------ brief_writer
+
+Plan, audit, revise is a cycle. A graph has no iteration cap, so the timeout below and
+the attempt counter in route_on_audit are what make it end.
 """
 
-from google.adk.agents import SequentialAgent
 from google.adk.apps import App
+from google.adk.workflow import START, JoinNode, Workflow
 
 from .loader import AgentFactory, load_agents_config
 from .plugins import build_plugins
 from .settings import PACKAGE_DIR, get_settings
+from .siting import nodes, params
 from .tools import build_tool_registry
 
 APP_NAME = "clinic_plan"
@@ -22,10 +41,32 @@ factory = AgentFactory(
     tool_registry=build_tool_registry(settings),
 )
 
-root_agent = SequentialAgent(
-    name="coordinator",
+planner = factory.build("planner")
+auditor = factory.build("auditor")
+explainer = factory.build("explainer")
+
+_gather = (nodes.gather_burden, nodes.gather_access, nodes.gather_context)
+_evidence = JoinNode(name="evidence_gathered")
+
+root_agent = Workflow(
+    name=nodes.ROOT,
     description="Plans clinic stops, audits the plan, then explains it to residents.",
-    sub_agents=[factory.build("planner"), factory.build("auditor"), factory.build("explainer")],
+    timeout=params.WORKFLOW_TIMEOUT_S,
+    edges=[
+        (START, nodes.choose_county),
+        (nodes.choose_county, _gather),
+        (_gather, _evidence),
+        (_evidence, nodes.check_evidence),
+        # Routed edges are a dict of route -> next step in ADK 2.16.
+        (nodes.check_evidence, {"ok": planner, "failed": nodes.nothing_planned}),
+        (planner, nodes.record_plan),
+        (nodes.record_plan, {"ok": nodes.brief_auditor, "failed": nodes.nothing_planned}),
+        (nodes.brief_auditor, auditor),
+        (auditor, nodes.route_on_audit),
+        (nodes.route_on_audit, {"revise": nodes.brief_auditor, "proceed": nodes.brief_writer}),
+        (nodes.brief_writer, explainer),
+        (explainer, nodes.assemble_clinic_plan),
+    ],
 )
 
 app = App(name=APP_NAME, root_agent=root_agent, plugins=build_plugins(settings))

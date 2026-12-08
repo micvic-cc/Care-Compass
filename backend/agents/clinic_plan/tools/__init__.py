@@ -1,14 +1,27 @@
-"""Tool registry. agents.yaml refers to tools by the names in `build_tool_registry`."""
+"""Tool registry. agents.yaml refers to tools by the names in `build_tool_registry`.
+
+Which agent gets which tool is the design, not a detail:
+
+    score_and_rank_tracts, toolbox_planner   planning-side data only. For the planner.
+    run_equity_audit, toolbox_audit          can read race and ethnicity. For the auditor only.
+    bigquery                                 BigQuery's own MCP server: read-only, but any
+                                             SQL the model writes. Not given to the planner,
+                                             because it could read the audit dataset.
+"""
 
 from collections.abc import Callable
 
 from google.adk.tools.base_toolset import BaseToolset
 
 from ..settings import Settings
+from . import toolbox_mcp
 from .bigquery_mcp import build_bigquery_toolset
+from .equity_audit import run_equity_audit
 from .need_score import score_tract_need
+from .ranking import score_and_rank_tracts
 
-ToolEntry = Callable | BaseToolset
+# A registry entry builds one tool, or a list of them (one MCP toolset per county).
+ToolEntry = Callable | BaseToolset | list
 
 
 def build_tool_registry(settings: Settings) -> dict[str, Callable[[], ToolEntry]]:
@@ -16,4 +29,8 @@ def build_tool_registry(settings: Settings) -> dict[str, Callable[[], ToolEntry]
     return {
         "bigquery": lambda: build_bigquery_toolset(settings),
         "score_tract_need": lambda: score_tract_need,
+        "score_and_rank_tracts": lambda: score_and_rank_tracts,
+        "run_equity_audit": lambda: run_equity_audit,
+        "toolbox_planner": lambda: toolbox_mcp.toolsets(toolbox_mcp.PLANNER_TOOLS),
+        "toolbox_audit": lambda: toolbox_mcp.toolsets(toolbox_mcp.AUDIT_TOOLS),
     }
