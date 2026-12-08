@@ -1,8 +1,7 @@
 # Deck and video lines
 
 Lines for the pitch deck and the pitch video, in slide order. Every number here was
-computed from the lab project's tables by the team's own code on 2026-12-08. Front-loaded
-on purpose: if you are cut off after slide 3, the judges have still heard the finding.
+computed from the lab project's tables by the team's own code on 2026-12-08.
 
 ## 1. The finding
 
@@ -12,7 +11,8 @@ It sends the van to four Atlanta neighborhoods. Among residents of the highest-n
 tracts, it reaches Hispanic or Latino residents at 0.41 of their share of need
 (2,938 ± 992 of 21,351). Our guide is 0.80.
 
-Three of our four defensible rankings fail the audit in Fulton. All four pass in the Bronx.
+Three of our four defensible rankings breach the audit's guide in Fulton (computed by
+code). None of the four does in the Bronx.
 
 ## 2. What we built, and for whom
 
@@ -40,9 +40,9 @@ would make race a ranking input by the back door.
 
 **Delete any one agent. Does the answer get worse?**
 
-- Without the auditor, three of four Fulton rankings would go out unexamined. "Most
-  people" reaches 8.9% of high-need residents (16,684 of 187,502), and Black residents,
-  who are 74% of that need, at 0.52 of their share.
+- Without the auditor, every ranking goes out unexamined, and in Fulton three of the
+  four breach the guide. "Most people" reaches 8.9% of high-need residents (16,684 of
+  187,502), and Black residents, who are 74% of that need, at 0.52 of their share.
 - Without the planner, there are four defensible rankings and nobody choosing. Its order
   decides which plan is audited first and which calendar goes out.
 - Without the explainer, nothing in the plan can be read by the people it is about.
@@ -50,9 +50,8 @@ would make race a ranking input by the back door.
 **Show a key in `session.state` written by one agent and read by another.**
 
 - `draft_plan`: written from the planner's choice, read by the auditor's tool.
-- `audit_numbers`: written by the auditor's tool, read to brief the explainer. It carries
-  the share of residents near the stops with limited English and no home internet, which
-  is why the flyer is bilingual and never says "look it up online".
+- `audit_numbers`: written by the auditor's tool. Its count of residents near the stops
+  with limited English and no home internet is carried into the explainer's brief.
 
 **Show two agents whose instructions conflict.**
 
@@ -63,10 +62,12 @@ would make race a ranking input by the back door.
 
 **Show the point where the system rejected its own first answer.**
 
-- Fulton. The planner's first choice is usually "Screenable conditions". The auditor
-  rejects it: Hispanic or Latino residents are reached at 0.44 of their share of need.
+- Fulton. In four of five test runs the planner's first choice was a ranking the
+  auditor then rejected. Three times it was "Screenable conditions" (Hispanic or Latino
+  residents reached at 0.44 of their share of need), and once our own priority score
+  (0.41).
   The chat shows the rejection, and the plan says "This is not the planner's first choice".
-- "Cannot get there" is the one Fulton ranking that passes (lowest group: 0.87).
+- "Cannot get there" is the one Fulton ranking inside the guide (lowest group: 0.87).
 
 ## 5. Measured, surveyed, modeled
 
@@ -80,7 +81,7 @@ would make race a ranking input by the back door.
 ## 6. What we checked
 
 - **Every figure the agents write is checked by code against their tool output.** Last
-  runs: Bronx 61 of 61, Fulton 63 of 63. On one Fulton run it held a flyer: the English
+  runs: Bronx 68 of 68, Fulton 136 of 136. On one Fulton run it held a flyer: the English
   answer made a comparison the Spanish one left out. It proves a figure exists in the
   data, not that it is used well.
 - **Distance counts clinics inside the county only, so we measured the effect.** 62 of
@@ -103,12 +104,3 @@ would make race a ranking input by the back door.
 
 A field-report agent: the nurse practitioner talks to it on the drive back, and its
 record tells the planner and the auditor where they were wrong about a specific street.
-
-## For the video
-
-- Record **Fulton**. The Bronx never rejects a plan, so it cannot show question 4.
-- Keep the take where the auditor rejects the first choice. In four test runs the planner
-  chose "Screenable conditions" three times and "Cannot get there" once, and the second
-  kind of run has no rejection in it.
-- Say "the rule forced the architecture" out loud. The challenge brief calls it the best
-  sentence available.
