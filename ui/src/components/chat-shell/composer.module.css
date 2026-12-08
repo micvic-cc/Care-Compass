@@ -50,14 +50,23 @@
 }
 
 .waveform {
-  display: flex;
+  position: relative;
   flex-grow: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
   min-width: 0;
   height: 24px;
   overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+
+.strip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  will-change: transform;
 }
 
 .bar {
@@ -66,6 +75,7 @@
   height: 2px;
   background: var(--ink);
   border-radius: var(--radius-pill);
+  opacity: 0;
 }
 
 .send,
