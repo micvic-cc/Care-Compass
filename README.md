@@ -17,7 +17,7 @@ Equity and Preventative Mobile Care Broker. The organizer's brief is in
 | Challenge | 5: Dynamic Public Health Equity and Preventative Mobile Care Broker |
 | Track | Siting, with accountability and explanation behind it |
 | Counties | Fulton County, GA (default) and Bronx County, NY |
-| Live app | https://ui-582983665593.us-east1.run.app |
+| Live app | https://carecompass.cloud.run |
 | Pitch deck | TODO |
 | Pitch video | TODO |
 
