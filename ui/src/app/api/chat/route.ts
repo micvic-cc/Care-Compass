@@ -1,7 +1,6 @@
 import { AdkHttpError, createSession, readAdkConfig, runAgent, type AdkConfig } from "@/lib/adk-client";
 import { chatFailure, httpStatusFor } from "@/lib/chat-errors";
 import type { ChatErrorCode, ChatRequest, ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
-import { hasSlowHook, mockReply, slowHookDelayMs } from "@/lib/mock-agent";
 
 const agentTimeoutMs = 150_000;
 const missingSessionStatus = 404;
@@ -29,21 +28,6 @@ async function readMessage(request: Request): Promise<{ sessionId?: string; mess
   } catch {
     return null;
   }
-}
-
-function wait(milliseconds: number) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function answerFromMock(sessionId: string | undefined, message: string) {
-  if (hasSlowHook(message)) {
-    await wait(slowHookDelayMs);
-  }
-  const reply = mockReply(message);
-  if (reply.kind === "error") {
-    return failureResponse(reply.code);
-  }
-  return successResponse(sessionId ?? "mock", reply.turns, "mock");
 }
 
 /**
@@ -92,7 +76,8 @@ export async function POST(request: Request) {
   try {
     const config = readAdkConfig();
     if (!config) {
-      return await answerFromMock(input.sessionId, input.message);
+      // No canned reply. Without the agent server there is no answer to show.
+      return failureResponse("agent_unreachable");
     }
     const signal = AbortSignal.timeout(agentTimeoutMs);
     try {
