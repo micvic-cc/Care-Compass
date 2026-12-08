@@ -1,5 +1,9 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { toChatTurns, type AdkEvent } from "./adk-events";
 import type { ChatTurn } from "./chat-types";
+
+const execFileAsync = promisify(execFile);
 
 export type AdkConfig = {
   baseUrl: string;
@@ -41,14 +45,34 @@ export class AdkHttpError extends Error {
 }
 
 const cachedIdTokens = new Map<string, { token: string; expiresAt: number }>();
+const inflightIdTokens = new Map<string, Promise<string | null>>();
+
+async function fetchLocalGcloudIdToken(): Promise<string | null> {
+  try {
+    const { stdout } =
+      process.platform === "win32"
+        ? await execFileAsync("cmd.exe", ["/d", "/s", "/c", "gcloud auth print-identity-token"], {
+            timeout: 30_000,
+            windowsHide: true,
+          })
+        : await execFileAsync("gcloud", ["auth", "print-identity-token"], {
+            timeout: 30_000,
+          });
+    const token = stdout.trim();
+    return token || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * On Cloud Run (`K_SERVICE` set), fetches a Google-signed OIDC identity token
- * for `AGENT_URL` so `clinic-plan-api` can remain private (`--no-allow-unauthenticated`).
- * Returns empty headers in local development or if the metadata server is unavailable.
+ * Fetches a Google-signed OIDC identity token for `AGENT_URL` so `clinic-plan-api`
+ * can remain private (`--no-allow-unauthenticated`):
+ * - On Cloud Run (`K_SERVICE` set), queries the instance metadata server.
+ * - In local development, falls back to `gcloud auth print-identity-token` (cached 45m).
  */
 export async function adkAuthHeaders(baseUrl: string): Promise<Record<string, string>> {
-  if (!process.env.K_SERVICE || !baseUrl.startsWith("https://")) {
+  if (!baseUrl.startsWith("https://")) {
     return {};
   }
   let audience: string;
@@ -62,19 +86,36 @@ export async function adkAuthHeaders(baseUrl: string): Promise<Record<string, st
   if (cached && cached.expiresAt > now) {
     return { Authorization: `Bearer ${cached.token}` };
   }
+
+  let pending = inflightIdTokens.get(audience);
+  if (!pending) {
+    pending = (async () => {
+      if (process.env.K_SERVICE) {
+        try {
+          const metaUrl = `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(audience)}`;
+          const res = await fetch(metaUrl, {
+            headers: { "Metadata-Flavor": "Google" },
+            signal: AbortSignal.timeout(2_000),
+          });
+          if (!res.ok) return null;
+          const token = (await res.text()).trim();
+          return token || null;
+        } catch {
+          return null;
+        }
+      }
+      return fetchLocalGcloudIdToken();
+    })();
+    inflightIdTokens.set(audience, pending);
+  }
+
   try {
-    const metaUrl = `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(audience)}`;
-    const res = await fetch(metaUrl, {
-      headers: { "Metadata-Flavor": "Google" },
-      signal: AbortSignal.timeout(2_000),
-    });
-    if (!res.ok) return {};
-    const token = (await res.text()).trim();
+    const token = await pending;
     if (!token) return {};
-    cachedIdTokens.set(audience, { token, expiresAt: now + 45 * 60 * 1000 });
+    cachedIdTokens.set(audience, { token, expiresAt: Date.now() + 45 * 60 * 1000 });
     return { Authorization: `Bearer ${token}` };
-  } catch {
-    return {};
+  } finally {
+    inflightIdTokens.delete(audience);
   }
 }
 
