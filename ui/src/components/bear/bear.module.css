@@ -9,24 +9,24 @@
   height: 100%;
   background-repeat: no-repeat;
   background-position: 0 0;
+  background-size: calc(var(--bear-frames) * 100%) 100%;
+  animation: frames var(--bear-duration) steps(var(--bear-frames), jump-none) var(--bear-iterations) forwards;
 }
 
 .idle {
   background-image: url("/bear/idle.webp");
-  background-size: 300% 100%;
-  animation: frames 4.2s steps(3, jump-none) infinite;
 }
 
 .map {
   background-image: url("/bear/map.webp");
-  background-size: 300% 100%;
-  animation: frames 2.7s steps(3, jump-none) infinite;
 }
 
 .clipboard {
   background-image: url("/bear/clipboard.webp");
-  background-size: 400% 100%;
-  animation: frames 3.2s steps(4, jump-none) 1 forwards;
+}
+
+.still .sprite {
+  animation: none;
 }
 
 .bob {

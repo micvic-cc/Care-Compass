@@ -1,4 +1,4 @@
-import { mkdir, readdir, stat } from "node:fs/promises";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -6,6 +6,7 @@ import sharp from "sharp";
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourceDir = path.join(uiRoot, "assets", "bear-src");
 const outputDir = path.join(uiRoot, "public", "bear");
+const manifestPath = path.join(uiRoot, "src", "components", "bear", "bear-manifest.json");
 
 const frameSize = 512;
 const whiteThreshold = 245;
@@ -14,17 +15,59 @@ const baselineShare = 0.04;
 const outputQuality = 80;
 const white = { r: 255, g: 255, b: 255, alpha: 1 };
 
-const animations = {
-  idle: ["idle-1", "idle-2", "idle-3"],
-  map: ["map-1", "map-2", "map-3"],
-  clipboard: ["clipboard-1", "clipboard-2", "clipboard-3", "clipboard-4"],
+const animationTimings = {
+  idle: { frameSeconds: 1.4, loop: true },
+  map: { frameSeconds: 0.9, loop: true },
+  clipboard: { frameSeconds: 0.8, loop: false },
 };
+
+const framePattern = /^([a-z]+)-(\d+)\.webp$/;
 
 const portraitSizes = [128, 256];
 const helpersWidth = 640;
 
 function sourcePath(name) {
   return path.join(sourceDir, `${name}.webp`);
+}
+
+/**
+ * Find the frames of each animation by file name, so a new frame needs
+ * only a new source file. Frames sort by their number, not as text, so
+ * frame 10 comes after frame 9.
+ */
+async function findAnimationFrames() {
+  const framesByAnimation = new Map();
+  for (const file of await readdir(sourceDir)) {
+    const match = file.match(framePattern);
+    if (!match || !(match[1] in animationTimings)) {
+      continue;
+    }
+    const [, animation, frameNumber] = match;
+    const frames = framesByAnimation.get(animation) ?? [];
+    frames.push({ name: `${animation}-${frameNumber}`, frameNumber: Number(frameNumber) });
+    framesByAnimation.set(animation, frames);
+  }
+  for (const animation of Object.keys(animationTimings)) {
+    if (!framesByAnimation.has(animation)) {
+      throw new Error(`No frames found for ${animation}`);
+    }
+  }
+  return Object.fromEntries(
+    [...framesByAnimation].map(([animation, frames]) => [
+      animation,
+      frames.sort((a, b) => a.frameNumber - b.frameNumber).map((frame) => frame.name),
+    ]),
+  );
+}
+
+async function writeManifest(animations) {
+  const manifest = Object.fromEntries(
+    Object.entries(animations).map(([animation, frames]) => [
+      animation,
+      { frames: frames.length, ...animationTimings[animation] },
+    ]),
+  );
+  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /**
@@ -133,7 +176,9 @@ async function reportSizes() {
 }
 
 await mkdir(outputDir, { recursive: true });
+const animations = await findAnimationFrames();
 await Promise.all([
+  writeManifest(animations),
   ...Object.entries(animations).map(([name, frames]) => buildSpriteSheet(name, frames)),
   buildPortraits(),
   buildHelpers(),

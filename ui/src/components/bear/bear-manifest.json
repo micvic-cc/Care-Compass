@@ -1,0 +1,17 @@
+{
+  "clipboard": {
+    "frames": 4,
+    "frameSeconds": 0.8,
+    "loop": false
+  },
+  "idle": {
+    "frames": 3,
+    "frameSeconds": 1.4,
+    "loop": true
+  },
+  "map": {
+    "frames": 3,
+    "frameSeconds": 0.9,
+    "loop": true
+  }
+}

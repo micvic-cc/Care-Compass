@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
+import bearManifest from "./bear-manifest.json";
 import styles from "./bear.module.css";
 
-export type BearAnimation = "idle" | "map" | "clipboard";
+export type BearAnimation = keyof typeof bearManifest;
 
 type BearProps = {
   animation: BearAnimation;
   size?: number;
+  still?: boolean;
   onFinish?: () => void;
   className?: string;
 };
@@ -20,6 +22,21 @@ const labels: Record<BearAnimation, string> = {
 };
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+/**
+ * Turn the manifest entry of an animation into the CSS custom properties
+ * that the sprite rule reads. The build script writes the manifest, so a
+ * new frame changes the sheet width, the duration and the steps together.
+ */
+function spriteVariables(animation: BearAnimation, size: number): CSSProperties {
+  const { frames, frameSeconds, loop } = bearManifest[animation];
+  return {
+    "--bear-size": `${size}px`,
+    "--bear-frames": frames,
+    "--bear-duration": `${frames * frameSeconds}s`,
+    "--bear-iterations": loop ? "infinite" : "1",
+  } as CSSProperties;
+}
 
 function useIsOnScreen<T extends Element>() {
   const ref = useRef<T>(null);
@@ -42,10 +59,10 @@ function useIsOnScreen<T extends Element>() {
  * Show the nurse bear mascot as a CSS sprite animation. The idle and map
  * animations loop. The clipboard animation plays once, holds the last
  * frame and then calls onFinish. The animation pauses when the bear is
- * off screen. When the user asks for reduced motion, the bear shows the
- * first frame only.
+ * off screen. When the user asks for reduced motion, or when still is
+ * set, the bear shows the first frame only.
  */
-export function Bear({ animation, size = 160, onFinish, className }: BearProps) {
+export function Bear({ animation, size = 160, still = false, onFinish, className }: BearProps) {
   const { ref, isOnScreen } = useIsOnScreen<HTMLDivElement>();
   const onFinishRef = useRef(onFinish);
 
@@ -54,10 +71,10 @@ export function Bear({ animation, size = 160, onFinish, className }: BearProps) 
   }, [onFinish]);
 
   useEffect(() => {
-    if (animation === "clipboard" && window.matchMedia(reducedMotionQuery).matches) {
+    if (animation === "clipboard" && (still || window.matchMedia(reducedMotionQuery).matches)) {
       onFinishRef.current?.();
     }
-  }, [animation]);
+  }, [animation, still]);
 
   function handleAnimationEnd(event: AnimationEvent<HTMLDivElement>) {
     if (event.target === event.currentTarget) {
@@ -67,7 +84,8 @@ export function Bear({ animation, size = 160, onFinish, className }: BearProps) 
 
   const wrapperClassName = [
     styles.wrapper,
-    animation === "idle" ? styles.bob : "",
+    animation === "idle" && !still ? styles.bob : "",
+    still ? styles.still : "",
     isOnScreen ? "" : styles.paused,
     className ?? "",
   ]
@@ -75,7 +93,7 @@ export function Bear({ animation, size = 160, onFinish, className }: BearProps) 
     .join(" ");
 
   return (
-    <div ref={ref} className={wrapperClassName} style={{ "--bear-size": `${size}px` } as CSSProperties}>
+    <div ref={ref} className={wrapperClassName} style={spriteVariables(animation, size)}>
       <div
         role="img"
         aria-label={labels[animation]}
