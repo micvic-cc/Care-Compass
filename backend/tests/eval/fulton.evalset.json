@@ -22,7 +22,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -89,7 +89,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -156,7 +156,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -202,7 +202,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -262,7 +262,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -322,7 +322,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -375,7 +375,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [
@@ -428,7 +428,7 @@
         "app_name": "agents",
         "user_id": "eval",
         "state": {
-          "county": "fulton"
+          "county_fips": "13121"
         }
       },
       "rubrics": [

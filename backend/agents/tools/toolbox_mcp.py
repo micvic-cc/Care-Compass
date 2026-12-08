@@ -1,8 +1,10 @@
 """MCP Toolbox for Databases: a Google-managed MCP server this agent consumes.
 
-The server is Google's `toolbox` binary, started over stdio with our config
-(agents/toolbox/tools.yaml: fixed SQL, no model-written queries). Each agent is
-handed only the tools on its side of the line:
+The server runs our config (agents/toolbox/tools.yaml: fixed SQL, no model-written
+queries). Each county has a private Cloud Run service, deployed by
+scripts/deploy_toolbox.sh, whose URL is in settings. Without a URL, the agent starts
+Google's `toolbox` binary locally over stdio instead. Each agent is handed only the
+tools on its side of the line:
 
     PLANNER_TOOLS   read the health dataset. No race or ethnicity column exists there.
     AUDIT_TOOLS     read the audit dataset. Given to the auditor only.
@@ -12,19 +14,26 @@ One server runs per county, each pointed at that county's dataset. A filter show
 agent only the tools of the county the current request is about, so the same tool name
 always answers for the right place.
 
-Get the binary with scripts/get_toolbox.sh (or set TOOLBOX_BIN). If it is missing the
-agents still run, without their MCP lookups, and `available()` says so.
+For local runs without the services, get the binary with scripts/get_toolbox.sh (or
+set TOOLBOX_BIN). With neither a URL nor a binary the agents still run, without their
+MCP lookups, and `available()` says so.
 """
 
 import os
 import pathlib
 import shutil
+from collections.abc import Iterable
 
-from google.adk.tools.mcp_tool import McpToolset
+from google.adk.tools.mcp_tool import McpToolset, StreamableHTTPConnectionParams
 from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from mcp import StdioServerParameters
 
 from ..siting import params as config
+from .identity_token import IdentityTokens
+
+MCP_TIMEOUT_S = 60
+TOOL_LIST_CACHE_S = 300
+_tokens = IdentityTokens()
 
 PLANNER_TOOLS = [
     "county_snapshot",
@@ -61,7 +70,13 @@ def binary() -> str | None:
 
 
 def available() -> bool:
-    return binary() is not None and TOOLS_FILE.is_file()
+    """Whether the county of the current request can reach a Toolbox server."""
+    return connection_for(config.current(), _local_binary()) is not None
+
+
+def _local_binary() -> str | None:
+    """The Toolbox binary, but only when the config it runs is present too."""
+    return binary() if TOOLS_FILE.is_file() else None
 
 
 class ForCounty:
@@ -79,27 +94,65 @@ class ForCounty:
 
 
 def toolsets(tool_names: list[str]) -> list[McpToolset]:
-    """One MCP toolset per county, limited to the named tools. Empty if there is no binary."""
-    if not available():
-        return []
+    """One MCP toolset per county, limited to the named tools. Empty if none can connect."""
+    return county_toolsets(tool_names, config.COUNTIES.values(), _local_binary())
+
+
+def county_toolsets(
+    tool_names: list[str], counties: Iterable[config.County], local_binary: str | None
+) -> list[McpToolset]:
     out = []
-    for county in config.COUNTIES.values():
-        env = {
-            **os.environ,
-            "GOOGLE_CLOUD_PROJECT": config.PROJECT,
-            "A4I_HEALTH_DATASET": county.dataset,
-            "A4I_COUNTY_FIPS": county.fips,
-            "A4I_TRANSIT_TABLE": county.transit_table,
-        }
+    for county in counties:
+        connection = connection_for(county, local_binary)
+        if connection is None:
+            continue
         out.append(
             McpToolset(
-                connection_params=StdioConnectionParams(
-                    server_params=StdioServerParameters(
-                        command=binary(), args=["--config", str(TOOLS_FILE), "--stdio"], env=env
-                    ),
-                    timeout=60,
-                ),
+                connection_params=connection,
+                header_provider=_auth_header(county.toolbox_url),
                 tool_filter=ForCounty(tool_names, county.fips),
+                tool_list_cache_ttl_seconds=TOOL_LIST_CACHE_S,
             )
         )
     return out
+
+
+def connection_for(
+    county: config.County, local_binary: str | None
+) -> StreamableHTTPConnectionParams | StdioConnectionParams | None:
+    """The county's Cloud Run service if it has a URL, else the local binary, else None."""
+    if county.toolbox_url:
+        return StreamableHTTPConnectionParams(
+            url=f"{service_base(county.toolbox_url)}/mcp", timeout=MCP_TIMEOUT_S
+        )
+    if local_binary is None:
+        return None
+    env = {
+        **os.environ,
+        "GOOGLE_CLOUD_PROJECT": config.PROJECT,
+        "A4I_HEALTH_DATASET": county.dataset,
+        "A4I_COUNTY_FIPS": county.fips,
+        "A4I_TRANSIT_TABLE": county.transit_table,
+    }
+    return StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command=local_binary, args=["--config", str(TOOLS_FILE), "--stdio"], env=env
+        ),
+        timeout=MCP_TIMEOUT_S,
+    )
+
+
+def service_base(url: str) -> str:
+    """The service URL without a trailing slash: the identity token's audience."""
+    return url.rstrip("/")
+
+
+def _auth_header(toolbox_url: str):
+    if not toolbox_url:
+        return None
+    audience = service_base(toolbox_url)
+
+    async def bearer(_context) -> dict[str, str]:
+        return await _tokens.bearer_header(audience)
+
+    return bearer
