@@ -61,11 +61,13 @@ def rank_from_state(state) -> dict:
 
 
 def score_and_rank_tracts(tool_context: ToolContext) -> dict:
-    """Scores every census tract in the county three ways and returns three candidate plans.
+    """Scores every census tract in the county four ways and returns four ranked lists.
 
-    Each candidate is a ranking with a definition of what it measures and four stops at
-    least a set distance apart. Every number carries the scale it comes from: a modeled
-    tract estimate, a survey tract estimate, or a measured straight-line distance.
+    Each candidate is a ranking with a definition of what it measures, its four
+    highest-ranked locations at least a set distance apart (`stops`, the suggested
+    calendar) and the next four as `alternates`. The operator makes the final decision.
+    Every number carries the scale it comes from: a modeled tract estimate, a survey
+    tract estimate, or a measured straight-line distance.
     `signals` says which measures this county's data can carry, for example whether
     distance to a clinic separates neighborhoods here at all.
 
@@ -73,6 +75,26 @@ def score_and_rank_tracts(tool_context: ToolContext) -> dict:
     It takes no arguments.
     """
     result = rank_from_state(tool_context.state)
-    if result["status"] == "success":
-        tool_context.state["candidates"] = {k: v for k, v in result.items() if k != "status"}
-    return result
+    if result["status"] != "success":
+        return result
+    tool_context.state["candidates"] = {k: v for k, v in result.items() if k != "status"}
+    # The model gets the suggested stops in full and the alternates by name and rank. The
+    # full list stays in state for the report, so the model's reading stays short.
+    slim = dict(result)
+    slim["candidates"] = [
+        {
+            **{k: v for k, v in c.items() if k != "alternates"},
+            "alternates": [
+                {
+                    "list_position": a["list_position"],
+                    "geo_id": a["geo_id"],
+                    "neighborhood": a.get("neighborhood"),
+                    "rank": a["rank"],
+                    "score": a["score"],
+                }
+                for a in c.get("alternates", [])
+            ],
+        }
+        for c in result["candidates"]
+    ]
+    return slim

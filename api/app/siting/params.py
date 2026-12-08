@@ -95,7 +95,21 @@ def __getattr__(name: str):
 
 
 # --- what "needs the van" means (the team's call; change it here and say why) ---------
-STOPS_PER_PLAN = 4  # four Saturdays
+STOPS_PER_PLAN = 4  # four Saturdays: the suggested calendar
+# The scheduler ranks; the operator decides. Each ranking returns this many locations in
+# order: the first four are the suggestion, the rest are alternates to swap in.
+RANKED_LOCATIONS = 8
+
+# The team's priority score, as weights on three groups of tract-level figures.
+#   burden:   asthma and COPD count 1.5 each, diabetes 0.5
+#   barriers: uninsured adults and households with no vehicle, 0.5 each
+#   access:   extra km to a safety-net clinic over any clinic, doubled, capped at 100
+# The team's formula also had air quality at 0.15 and a weekly respiratory multiplier.
+# Neither is in the order. Average PM2.5 is a 12 km grid, so it cannot tell tracts
+# apart, and the multiplier is one regional figure applied to every tract, so it cannot
+# change the order (and no such figure exists for the Bronx). Both are reported in the
+# plan with the scale they come from.
+PRIORITY_WEIGHTS = {"burden": 0.35, "barriers": 0.30, "access": 0.20}
 # A tract with very few residents can top a ranking built on rates (an industrial tract of
 # 500 people, say). The van needs people within reach, so such tracts are not candidates.
 MIN_TRACT_POP = _settings.min_tract_pop

@@ -420,3 +420,78 @@ def test_a_flyer_with_an_unknown_stop_id_does_not_break_the_run():
     text = report.ui_explanation(cands, draft, {"stops": [good, stray, {"english": "No id."}]})
     assert "Come by." in text and "Hello." in text and "No id." in text
     assert "**English**" in text and "\n**Español**\n" in text  # the UI splits on this
+
+
+# --- the scheduler ranks, the operator decides ---------------------------------------------------
+
+
+def test_every_ranking_returns_a_ranked_list_of_eight_spaced_locations():
+    burden, access = _county()
+    by_id = {t["geo_id"]: t for t in burden}
+    for c in scoring.build_candidates(burden, access)["candidates"]:
+        ranked = c["stops"] + c["alternates"]
+        assert len(c["stops"]) == 4 and len(ranked) == config.RANKED_LOCATIONS, c["id"]
+        assert [loc["list_position"] for loc in ranked] == list(range(1, len(ranked) + 1))
+        assert [loc["rank"] for loc in ranked] == sorted(loc["rank"] for loc in ranked)
+        assert all("saturday" not in a for a in c["alternates"])  # alternates are not scheduled
+        for a in ranked:
+            for b in ranked:
+                if a["geo_id"] < b["geo_id"]:
+                    km = scoring.haversine_km(
+                        by_id[a["geo_id"]]["latitude"],
+                        by_id[a["geo_id"]]["longitude"],
+                        by_id[b["geo_id"]]["latitude"],
+                        by_id[b["geo_id"]]["longitude"],
+                    )
+                    assert km >= config.STOP_SPACING_KM
+
+
+def test_team_priority_score_matches_hand_calculation():
+    tract = {
+        "pct_asthma": 10.0,
+        "pct_copd": 6.0,
+        "pct_diabetes": 12.0,
+        "pct_uninsured": 20.0,
+        "pct_no_vehicle": 30.0,
+        "extra_km_if_uninsured": 4.0,
+    }
+    # burden (10*1.5 + 6*1.5 + 12*0.5) = 30; barriers (20*0.5 + 30*0.5) = 25; access 4*2 = 8
+    assert scoring.priority_score(tract) == pytest.approx(30 * 0.35 + 25 * 0.30 + 8 * 0.20)
+
+
+def test_team_priority_ranking_is_offered_and_leaves_air_and_illness_out_of_the_order():
+    cands = scoring.build_candidates(*_county())
+    team = next(c for c in cands["candidates"] if c["id"] == "team_priority")
+    assert "12 km grid" in team["definition"] and "regional figure" in team["definition"]
+    assert set(config.PRIORITY_WEIGHTS) == {"burden", "barriers", "access"}
+    for s in team["stops"]:
+        assert not {f["key"] for f in s["facts"]} & {"mean_pm", "percent_visits_combined"}
+
+
+def test_the_operators_list_marks_the_suggested_four():
+    state, _ = _state()
+    ranked = report.ui_ranked_locations(state["candidates"], state["draft_plan"])
+    assert len(ranked) == config.RANKED_LOCATIONS
+    assert [r["suggested_saturday"] for r in ranked] == [1, 2, 3, 4, None, None, None, None]
+    assert all(re.fullmatch(r"\d{11}", r["tract_geoid"]) for r in ranked)
+
+
+def test_the_planner_reads_alternates_by_name_only():
+    burden, access = _county()
+    ctx = types.SimpleNamespace(state={"burden_summary": burden, "access_summary": access})
+    seen = tools.score_and_rank_tracts(ctx)
+    for c in seen["candidates"]:
+        assert all("facts" not in a for a in c["alternates"])  # short for the model
+    kept = ctx.state["candidates"]["candidates"]
+    assert all("facts" in a for c in kept for a in c["alternates"])  # full for the report
+
+
+def test_a_stop_reason_is_written_from_the_stops_own_figures():
+    state, _ = _state()
+    chosen = report.candidate(state["candidates"], state["draft_plan"]["ranking_id"])
+    stop = chosen["stops"][0]
+    reason = report.stop_reason(chosen, stop)
+    assert f"Ranked {stop['rank']} of {chosen['tracts_scored']}" in reason
+    value = next(f["value"] for f in stop["facts"] if f["key"] == chosen["input_keys"][0])
+    assert f"{value:g}" in reason
+    assert report.stop_reason(chosen, stop, "The planner said so.") == "The planner said so."

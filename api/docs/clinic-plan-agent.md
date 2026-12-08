@@ -4,9 +4,13 @@ What the three agents do, what data they need, and the rule the design rests on.
 setup, commands and how to change a prompt or add a tool, see
 [agent-template.md](agent-template.md).
 
-One message in, a four-part Clinic Plan out: where the van goes on four Saturdays and why,
-what we could not tell you, who the plan lands on, and what you hand to the neighborhood
-(English and Spanish). A plan takes about 90 seconds.
+One message in, a four-part Clinic Plan out: a ranked list of locations with a suggested
+calendar, what we could not tell you, who the plan lands on, and what you hand to the
+neighborhood (English and Spanish). A plan takes 60 to 110 seconds.
+
+**The scheduler ranks; the operator decides.** Part 1 is eight locations in rank order.
+The first four are suggested for the four Saturdays and the other four are alternates to
+swap in. The audit covers the suggested four.
 
 ## Pick the county in the message
 
@@ -19,7 +23,7 @@ The two counties tell different stories, and showing both is worth doing:
 | | Bronx | Fulton |
 |---|---|---|
 | Distance to a safety-net clinic | Does not separate neighborhoods (nine tracts in ten within 1.2 km), so it is reported, not ranked on | Separates them (one tract in ten is 15 km or more away), so it is ranked on |
-| Equity audit of the three rankings | All three pass | "Cannot get there" passes; "Most people" and "Screenable conditions" are rejected. If the planner's first choice is one of those two, the chat shows the rejection and the replacement |
+| Equity audit of the four rankings | All four pass | "Cannot get there" passes; the other three are rejected. If the planner's first choice is one of those, the chat shows the rejection and the replacement |
 | Respiratory illness data | None at all | Regional, and months old |
 | Stop names | Neighborhoods, from the team's transit table | Cities with a compass direction ("Atlanta (southwest)"); no transit figures |
 
@@ -76,7 +80,10 @@ plan. `app/agent.py` has the graph.
 
 The UI draws from three session-state keys, written by code from what the agents decided:
 
-- `plan`: the draft on the table, in the shape of `schemas.Plan`. It is rewritten when a
+- `ranked_locations`: the operator's list. Eight locations in order, each with its score,
+  county rank, figures, reason and `suggested_saturday` (1 to 4, or null for an
+  alternate). The map UI does not read this yet.
+- `plan`: the suggested four, in the shape of `schemas.Plan`. It is rewritten when a
   ranking is rejected, so the map redraws as the plan changes.
 - `audit`: `approve` or `revise`, with one finding per stop, in the shape of `schemas.Audit`.
 - `explanation`: the flyers, English then Spanish.
@@ -104,8 +111,8 @@ was rechecked on the current build.
 
 ## What "needs the van" means
 
-Three rankings, in `siting/scoring.py`, with the numbers in `siting/params.py`. They adapt
-to the county:
+Four rankings, in `siting/scoring.py`, with the numbers in `siting/params.py`. The planner
+recommends an order between them; the first three adapt to the county:
 
 - **Cannot get there:** lack of reliable transportation, distance to an accessible subway
   station, mobility difficulty and uninsured adults. Where clinics are far apart, distance
@@ -113,6 +120,12 @@ to the county:
 - **Most people:** estimated number of uninsured residents.
 - **Screenable conditions:** diabetes, high blood pressure, no checkup in a year,
   uninsured adults.
+- **Team priority score:** the team's weighted score. Illness burden 35% (asthma and COPD
+  count 1.5 each, diabetes 0.5), barriers 30% (uninsured adults, no vehicle), access gap
+  20% (extra km to a safety-net clinic). The formula's air-quality term and weekly
+  respiratory multiplier are not in the order: average PM2.5 is a 12 km grid, and the
+  multiplier is one regional figure applied to every tract, so neither can tell tracts
+  apart. Both are reported in part 2 with their scale.
 
 Tracts under 1,000 residents cannot be a stop. Stops are spaced apart, and a stop's reach
 is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton.
@@ -133,7 +146,8 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 
 - Nothing is deployed. `make deploy` builds the `api` folder, so the Linux Toolbox
   binary must be in `app/bin/` first; nobody has tried it.
-- Any message starts a full plan. Follow-up questions are not handled.
+- Any message starts a full plan. Follow-up questions are not handled, and the operator
+  cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `evals/` still holds the template's smoke set, written for the placeholder agents.
 - The flyer leaves place, time and cost blank on purpose. Nobody has confirmed them.
 - Fulton has no transit figures, only place names.
