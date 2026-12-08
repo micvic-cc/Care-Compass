@@ -33,6 +33,41 @@
   display: block;
 }
 
+.entering,
+.leaving {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entering {
+  animation: moodIn var(--motion-crossfade) var(--ease-in-out) both;
+}
+
+.leaving {
+  animation: moodOut var(--motion-crossfade) var(--ease-in-out) both;
+}
+
+@keyframes moodIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes moodOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .caption {
   position: relative;
   transition: transform var(--motion-panel) var(--ease-out);
@@ -47,6 +82,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .entering,
+  .leaving {
+    animation: none;
+  }
+
+  .leaving {
+    display: none;
+  }
+
   .topBear:not([data-mood="idle"]) .circle {
     transform: translateX(-50%) scale(var(--top-bear-rest-scale));
   }

@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import bearManifest from "./bear-manifest.json";
 import styles from "./bear.module.css";
+import { useFrameIndex } from "./use-frame-index";
 
 export type BearAnimation = keyof typeof bearManifest;
 
@@ -24,17 +25,33 @@ const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
 /**
  * Turn the manifest entry of an animation into the CSS custom properties
- * that the sprite rule reads. The build script writes the manifest, so a
- * new frame changes the sheet width, the duration and the steps together.
+ * that the frame layers read. The build script writes the manifest, so a
+ * new frame changes the sheet width and the frame count together.
  */
-function spriteVariables(animation: BearAnimation, size: number): CSSProperties {
-  const { frames, frameSeconds, loop } = bearManifest[animation];
+function frameVariables(animation: BearAnimation, size: number): CSSProperties {
   return {
     "--bear-size": `${size}px`,
-    "--bear-frames": frames,
-    "--bear-duration": `${frames * frameSeconds}s`,
-    "--bear-iterations": loop ? "infinite" : "1",
+    "--bear-frames": bearManifest[animation].frames,
   } as CSSProperties;
+}
+
+function framePosition(index: number, frames: number): CSSProperties {
+  const percent = frames > 1 ? (index / (frames - 1)) * 100 : 0;
+  return { backgroundPosition: `${percent}% 0` };
+}
+
+function subscribeToReducedMotion(onChange: () => void): () => void {
+  const query = window.matchMedia(reducedMotionQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function usePrefersReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeToReducedMotion,
+    () => window.matchMedia(reducedMotionQuery).matches,
+    () => false,
+  );
 }
 
 function useIsOnScreen<T extends Element>() {
@@ -55,14 +72,18 @@ function useIsOnScreen<T extends Element>() {
 }
 
 /**
- * Show Cubby, the nurse bear mascot, as a CSS sprite animation. The idle and map
- * animations loop. The clipboard animation plays once, holds the last
- * frame and then calls onFinish. The animation pauses when the bear is
- * off screen. When the user asks for reduced motion, the bear shows the
- * first frame only.
+ * Show Cubby, the nurse bear mascot, as a frame animation. Each frame is
+ * a layer cut from the sprite sheet, and the next frame fades in while
+ * the last one fades out, so the bear moves from pose to pose without a
+ * hard cut. The idle and map animations loop. The clipboard animation
+ * plays once, holds the last frame and then calls onFinish. The clock
+ * waits while the bear is off screen. When the user asks for reduced
+ * motion, the bear shows the first frame only.
  */
 export function Bear({ animation, size = 160, onFinish, className }: BearProps) {
   const { ref, isOnScreen } = useIsOnScreen<HTMLDivElement>();
+  const reduced = usePrefersReducedMotion();
+  const { frames, frameSeconds, loop } = bearManifest[animation];
   const onFinishRef = useRef(onFinish);
 
   useEffect(() => {
@@ -70,16 +91,18 @@ export function Bear({ animation, size = 160, onFinish, className }: BearProps) 
   }, [onFinish]);
 
   useEffect(() => {
-    if (animation === "clipboard" && window.matchMedia(reducedMotionQuery).matches) {
+    if (animation === "clipboard" && reduced) {
       onFinishRef.current?.();
     }
-  }, [animation]);
+  }, [animation, reduced]);
 
-  function handleAnimationEnd(event: AnimationEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget) {
-      onFinishRef.current?.();
-    }
-  }
+  const index = useFrameIndex({
+    frames,
+    frameMs: frameSeconds * 1000,
+    loop,
+    running: isOnScreen && !reduced,
+    onFinish,
+  });
 
   const wrapperClassName = [
     styles.wrapper,
@@ -91,13 +114,16 @@ export function Bear({ animation, size = 160, onFinish, className }: BearProps) 
     .join(" ");
 
   return (
-    <div ref={ref} className={wrapperClassName} style={spriteVariables(animation, size)}>
-      <div
-        role="img"
-        aria-label={labels[animation]}
-        className={`${styles.sprite} ${styles[animation]}`}
-        onAnimationEnd={animation === "clipboard" ? handleAnimationEnd : undefined}
-      />
+    <div ref={ref} className={wrapperClassName} style={frameVariables(animation, size)}>
+      <div role="img" aria-label={labels[animation]} className={styles.stage}>
+        {Array.from({ length: frames }, (_, frame) => (
+          <div
+            key={frame}
+            className={`${styles.frame} ${styles[animation]} ${frame === index ? styles.frameShown : ""}`}
+            style={framePosition(frame, frames)}
+          />
+        ))}
+      </div>
     </div>
   );
 }

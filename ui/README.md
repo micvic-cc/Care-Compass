@@ -62,7 +62,7 @@ A message that holds only stop numbers, or that starts with `Use this order:`, r
 
 ## Bear animations
 
-Cubby, the nurse bear mascot, has three animations: `idle`, `map` and `clipboard`. Each animation is one WebP sprite sheet in `public/bear/`. CSS steps through the frames, so the animations use no JavaScript timers.
+Cubby, the nurse bear mascot, has three animations: `idle`, `map` and `clipboard`. Each animation is one WebP sprite sheet in `public/bear/`. Each frame is a layer cut from the sheet, and a small timer moves to the next frame. The next frame fades in while the last one fades out (`--motion-crossfade`, 400 ms), so the bear moves without hard cuts. A change of mood (portrait, map, clipboard) fades the same way. Under reduced motion the bear shows the first frame only.
 
 The source frames are in `assets/bear-src/`. Name each frame `<animation>-<n>.webp`, for example `map-4.webp`. The script finds the frames by this pattern and sorts them by number. The time for each frame and the loop setting are in `animationTimings` in `scripts/build-bear-assets.mjs`. To rebuild the files in `public/bear/` after you add or change a source frame, run:
 
