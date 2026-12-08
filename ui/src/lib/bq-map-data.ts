@@ -24,6 +24,7 @@ type CountyMeta = {
   hasTransitLayer: boolean;
   hasLackTransportCol: boolean;
   hasShortageGeoId: boolean;
+  hasScheduledTable?: boolean;
 };
 
 export const COUNTIES: Record<CountyKey, CountyMeta> = {
@@ -38,6 +39,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     hasTransitLayer: true,
     hasLackTransportCol: true,
     hasShortageGeoId: true,
+    hasScheduledTable: false,
   },
   fulton: {
     key: "fulton",
@@ -50,6 +52,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     hasTransitLayer: false,
     hasLackTransportCol: true,
     hasShortageGeoId: true,
+    hasScheduledTable: true,
   },
 };
 
@@ -249,6 +252,25 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
     ? `LEFT JOIN ${ds}.\`${meta.transitView}\` AS t USING (geo_id)`
     : "";
 
+  const scheduledSelect = meta.hasScheduledTable
+    ? `
+      s.schedule_rank,
+      s.scheduled_week,
+      FORMAT_DATE('%Y-%m-%d', s.target_saturday_date) AS target_saturday_date,
+      s.resident_explanation,
+      ROUND(s.priority_score, 2) AS priority_score
+    `
+    : `
+      CAST(NULL AS INT64) AS schedule_rank,
+      CAST(NULL AS STRING) AS scheduled_week,
+      CAST(NULL AS STRING) AS target_saturday_date,
+      CAST(NULL AS STRING) AS resident_explanation,
+      CAST(NULL AS FLOAT64) AS priority_score
+    `;
+  const scheduledJoin = meta.hasScheduledTable
+    ? `LEFT JOIN ${ds}.\`agent_scheduled_table\` AS s USING (geo_id)`
+    : "";
+
   return `
     ${hpsaCte}
     SELECT
@@ -276,13 +298,15 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
       ROUND(a.extra_km_if_uninsured, 2) AS extra_km_if_uninsured,
       ROUND(e.mean_pm, 2) AS mean_pm,
       ${hpsaSelect},
-      ${transitSelect}
+      ${transitSelect},
+      ${scheduledSelect}
     FROM ${ds}.\`burden_tracts\` AS b
     LEFT JOIN ${ds}.\`tract_geometries\` AS g USING (geo_id)
     LEFT JOIN ${ds}.\`tract_access\` AS a USING (geo_id)
     LEFT JOIN ${ds}.\`exposure_tracts\` AS e USING (geo_id)
     ${hpsaJoin}
     ${transitJoin}
+    ${scheduledJoin}
     WHERE g.geom IS NOT NULL
   `;
 }
@@ -424,6 +448,11 @@ export async function loadCountyMapData(county: CountyKey, bypassCache = false):
         bus_shelters_400m: num(row.bus_shelters_400m),
         pct_commute_public_transit: num(row.pct_commute_public_transit),
         pct_commute_60_plus_min: num(row.pct_commute_60_plus_min),
+        schedule_rank: num(row.schedule_rank),
+        scheduled_week: str(row.scheduled_week),
+        target_saturday_date: str(row.target_saturday_date),
+        resident_explanation: str(row.resident_explanation),
+        priority_score: num(row.priority_score),
       },
     });
   }

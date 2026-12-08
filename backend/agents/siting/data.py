@@ -93,6 +93,9 @@ def fetch_access() -> list[dict]:
               FROM {_table("shortage_areas")}
               WHERE LENGTH(GEO_ID) = 11
               GROUP BY GEO_ID) h USING (geo_id)""")
+    if "min_distance_meters" in _columns("agent_pat_tract_clinic_distances"):
+        select.append("ROUND(pcd.min_distance_meters / 1000.0, 2) AS km_to_pat_clinic")
+        joins.append(f"LEFT JOIN {_table('agent_pat_tract_clinic_distances')} pcd USING (geo_id)")
     transit = _transit_columns()
     wanted = {src: dst for src, dst in TRANSIT_COLUMNS.items() if src in transit}
     if wanted:
@@ -103,6 +106,37 @@ def fetch_access() -> list[dict]:
         FROM {_table("tract_access")} a
         {" ".join(joins)}
         ORDER BY a.geo_id""")
+
+
+def fetch_scheduled() -> list[dict]:
+    """Tracts pre-scheduled or prioritized by the scheduling data agent."""
+    if "schedule_rank" not in _columns("agent_scheduled_table"):
+        return []
+    return _rows(f"""
+        SELECT geo_id, schedule_rank, scheduled_week,
+               FORMAT_DATE('%Y-%m-%d', target_saturday_date) AS target_saturday_date,
+               ROUND(priority_score, 2) AS priority_score,
+               resident_explanation, total_pop, latitude, longitude,
+               pct_asthma, pct_uninsured, pct_no_vehicle, km_to_safety_net, extra_km_if_uninsured
+        FROM {_table("agent_scheduled_table")}
+        ORDER BY schedule_rank""")
+
+
+def fetch_patient_risk() -> dict | None:
+    """Urgent care risk analysis from the patient data agent."""
+    if "avg_pct_asthma" not in _columns("agent_pat_urgent_care_risk_analysis"):
+        return None
+    rows = _rows(f"""
+        SELECT county, fips,
+               FORMAT_TIMESTAMP('%Y-%m-%d', week_end) AS week_end,
+               ROUND(avg_pct_asthma, 1) AS avg_pct_asthma,
+               ROUND(avg_pct_copd, 1) AS avg_pct_copd,
+               ROUND(avg_pct_diabetes, 1) AS avg_pct_diabetes,
+               ROUND(avg_pct_high_bp, 1) AS avg_pct_high_bp,
+               recent_weekly_visit_pct, urgent_care_risk_score
+        FROM {_table("agent_pat_urgent_care_risk_analysis")}
+        LIMIT 1""")
+    return rows[0] if rows else None
 
 
 def fetch_context() -> dict:
@@ -132,6 +166,8 @@ def fetch_context() -> dict:
                ROUND(MAX(km_to_safety_net), 1) AS worst_km,
                SUM(IF(km_to_safety_net > {config.FAR_FROM_SAFETY_NET_KM}, total_pop, 0)) AS far_pop
         FROM {_table("tract_access")}""")[0]
+    scheduled = fetch_scheduled()
+    patient_risk = fetch_patient_risk()
     return {
         "air": air,
         "disease": disease[0] if disease else None,
@@ -140,6 +176,8 @@ def fetch_context() -> dict:
         "shortage_areas": shortage,
         "access": gap,
         "county_line": county_line(),
+        "scheduled": scheduled,
+        "patient_risk": patient_risk,
     }
 
 

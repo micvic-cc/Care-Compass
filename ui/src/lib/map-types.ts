@@ -180,6 +180,11 @@ export type TractProperties = {
   bus_shelters_400m: number | null;
   pct_commute_public_transit: number | null;
   pct_commute_60_plus_min: number | null;
+  schedule_rank?: number | null;
+  scheduled_week?: string | null;
+  target_saturday_date?: string | null;
+  resident_explanation?: string | null;
+  priority_score?: number | null;
 };
 
 export type GeoJsonGeometry = {

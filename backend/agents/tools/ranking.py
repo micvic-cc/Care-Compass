@@ -49,7 +49,9 @@ def rank_from_state(state) -> dict:
     problem = check_tables(burden, access)
     if problem:
         return {"status": "error", "message": problem + ". Nothing was ranked."}
-    candidates = scoring.build_candidates(burden, access)
+    context = state.get("regional_context") or {}
+    scheduled = context.get("scheduled")
+    candidates = scoring.build_candidates(burden, access, scheduled=scheduled)
     short = [
         c["label"] for c in candidates["candidates"] if len(c["stops"]) < config.STOPS_PER_PLAN
     ]

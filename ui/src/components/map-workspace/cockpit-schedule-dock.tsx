@@ -192,6 +192,13 @@ export function CockpitScheduleDock({
                   ? styles.slotDotPass
                   : "";
 
+          const displayDate = tract?.target_saturday_date
+            ? new Date(tract.target_saturday_date + "T00:00:00").toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+              })
+            : date;
+
           return (
             <div
               key={day}
@@ -210,7 +217,7 @@ export function CockpitScheduleDock({
                 <span className={styles.slotDayTag}>
                   {stop && <span className={`${styles.slotDot} ${statusDotClass}`} aria-hidden="true" />}
                   Sat {day}
-                  <span className={styles.slotDateText}> · {date}</span>
+                  <span className={styles.slotDateText}> · {displayDate}</span>
                 </span>
                 <div className={styles.slotRightBtns}>
                   {stop ? (

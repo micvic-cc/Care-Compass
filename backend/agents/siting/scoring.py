@@ -307,10 +307,13 @@ def _next_door(
     }
 
 
-def build_candidates(burden: list[dict], access: list[dict]) -> dict:
+def build_candidates(
+    burden: list[dict], access: list[dict], scheduled: list[dict] | None = None
+) -> dict:
     """Four rankings. Each returns a ranked list of spaced locations for the operator:
     the first four are the suggested calendar (`stops`), the rest are `alternates`.
-    Every number carries its scale."""
+    Every number carries its scale. When scheduling data is available from BigQuery
+    (agent_scheduled_table), target dates, weeks, and resident explanations are attached."""
     tracts = join_tracts(burden, access)
     by_id = {t["geo_id"]: t for t in tracts}
     signals = county_signals(tracts)
@@ -321,6 +324,7 @@ def build_candidates(burden: list[dict], access: list[dict]) -> dict:
         shown.append("hpsa_score")
     if signals["transit_published"]:
         shown.append("meters_to_nearest_ada_subway")
+    sched_map = {s["geo_id"]: s for s in (scheduled or [])}
     candidates = []
     for rid, spec in rankings.items():
         rows = scored[rid]
@@ -341,6 +345,12 @@ def build_candidates(burden: list[dict], access: list[dict]) -> dict:
             s["list_position"] = i + 1
             s["neighborhood"] = t.get("neighborhood")
             s["facts"] = [_fact(k, t.get(k)) for k in keys]
+            if s["geo_id"] in sched_map:
+                sc = sched_map[s["geo_id"]]
+                s["scheduled_date"] = sc.get("target_saturday_date")
+                s["scheduled_week"] = sc.get("scheduled_week")
+                s["resident_explanation"] = sc.get("resident_explanation")
+                s["schedule_rank"] = sc.get("schedule_rank")
         for i, s in enumerate(stops):
             s["saturday"] = i + 1
             s["next_door"] = _next_door(s, rows, by_id, chosen, spec["inputs"])

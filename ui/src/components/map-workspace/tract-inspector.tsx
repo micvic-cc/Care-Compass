@@ -151,7 +151,20 @@ export function TractInspector({
         )}
       </div>
 
-      {!stop && plannedTracts.length > 0 && (
+      {tract.schedule_rank && (
+        <div className={styles.auditNote} style={{ borderLeft: "3px solid #10b981", background: "rgba(16, 185, 129, 0.08)", marginTop: 8 }}>
+          <strong>BigQuery Siting Priority #{tract.schedule_rank}</strong>
+          {tract.target_saturday_date && ` · Date: ${tract.target_saturday_date}`}
+          {tract.priority_score !== null && tract.priority_score !== undefined && ` · Score: ${tract.priority_score}`}
+          {tract.resident_explanation && (
+            <p style={{ marginTop: 4, marginBottom: 0, fontSize: "0.82rem", lineHeight: 1.4, color: "inherit" }}>
+              {tract.resident_explanation}
+            </p>
+          )}
+        </div>
+      )}
+
+      {!stop && plannedTracts.length > 0 && !tract.schedule_rank && (
         <div className={styles.auditNote}>
           <strong>Why not in the current 4 stops?</strong> Compared to the 4 planned stops’ average (
           {fmtPct(plannedAvgUnins)} uninsured, {fmtPct(plannedAvgMob)} mobility diff,{" "}

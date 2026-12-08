@@ -153,7 +153,13 @@ def ui_ranked_locations(candidates: dict, draft: dict) -> list[dict]:
             "score": loc["score"],
             "rank_in_county": loc["rank"],
             "suggested_saturday": loc.get("saturday"),
-            "reason": stop_reason(chosen, loc, reasons.get(loc["geo_id"])),
+            "date": loc.get("scheduled_date"),
+            "week": loc.get("scheduled_week"),
+            "resident_explanation": loc.get("resident_explanation"),
+            "reason": (
+                loc.get("resident_explanation")
+                or stop_reason(chosen, loc, reasons.get(loc["geo_id"]))
+            ),
             "figures": {f["key"]: f["value"] for f in loc["facts"]},
         }
         for loc in chosen["stops"] + chosen.get("alternates", [])
@@ -517,7 +523,12 @@ def ui_plan(candidates: dict, draft: dict) -> dict:
             {
                 "saturday": s["saturday"],
                 "tract_geoid": s["geo_id"],
-                "reason": stop_reason(chosen, s, reasons.get(s["geo_id"])),
+                "date": s.get("scheduled_date"),
+                "week": s.get("scheduled_week"),
+                "reason": (
+                    s.get("resident_explanation")
+                    or stop_reason(chosen, s, reasons.get(s["geo_id"]))
+                ),
                 # Every ranking input is a tract-level figure or a distance from the tract.
                 "resolution": "tract",
             }
