@@ -32,6 +32,14 @@ const IDLE_STAGES: PipelineStages = {
   explainer: "idle",
 };
 
+/**
+ * The approval belongs to the stops and their order. Parking details can
+ * arrive later without undoing it; any change to the stops does.
+ */
+function stopsKey(plan: AgentPlan): string {
+  return plan.stops.map((stop) => `${stop.saturday}:${stop.tract_geoid}`).join(",");
+}
+
 export function useClinicWorkspace() {
   const [county, setCounty] = useState<CountyKey>("bronx");
   const [metric, setMetric] = useState<ChoroplethMetric>("pct_uninsured");
@@ -88,9 +96,9 @@ export function useClinicWorkspace() {
     };
   }, [county]);
 
-  const [approvedPlan, setApprovedPlan] = useState<AgentPlan | null>(null);
-  const approved = plan !== null && approvedPlan === plan;
-  const approvePlan = useCallback(() => setApprovedPlan(plan), [plan]);
+  const [approvedStops, setApprovedStops] = useState<string | null>(null);
+  const approved = plan !== null && approvedStops === stopsKey(plan);
+  const approvePlan = useCallback(() => setApprovedStops(plan ? stopsKey(plan) : null), [plan]);
 
   const tractIndex = useMemo(() => {
     const idx = new Map<string, TractProperties>();
@@ -131,7 +139,7 @@ export function useClinicWorkspace() {
       setAudit(null);
       setAuditStale(false);
       setStages(IDLE_STAGES);
-      setApprovedPlan(past.status === "approved" ? past.plan : null);
+      setApprovedStops(past.status === "approved" ? stopsKey(past.plan) : null);
     },
     [switchCounty],
   );

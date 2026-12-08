@@ -5,6 +5,7 @@ import { useState } from "react";
 import { PlanResultCard } from "@/components/chat-cards/plan-result-card";
 import type { CardActions } from "@/components/chat-cards/chat-component-view";
 import { AssistantPanel, type PanelTab } from "@/components/chat-shell/assistant-panel";
+import { TopBear } from "@/components/chat-shell/top-bear";
 import { Composer } from "@/components/chat-shell/composer";
 import { ConfirmDialog } from "@/components/chat-shell/confirm-dialog";
 import { BottomNav, NavRail } from "@/components/chat-shell/nav";
@@ -198,7 +199,16 @@ export function AppShell() {
         data-panel-inset={tab === "map" ? undefined : ""}
       >
         <div key={tab} className={styles.view}>
-          {tab === "chat" && chatView}
+          {tab === "chat" && (
+            <>
+              <header className={styles.chatHeader}>
+                <TopBear mood={bearMood} restSize={64} activeSize={72} onDone={finishBear} />
+                <p className={styles.chatName}>{settings.bearName}</p>
+                <p className={styles.chatStatus}>{status}</p>
+              </header>
+              {chatView}
+            </>
+          )}
           {tab === "map" && (
             <MapWorkspace
               ws={{ ...ws, switchCounty }}
