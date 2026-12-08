@@ -7,9 +7,11 @@ type TractInspectorProps = {
   tract: TractProperties;
   plan: AgentPlan | null;
   audit: AgentAudit | null;
+  tractIndex: Map<string, TractProperties>;
   pending: boolean;
   onClose: () => void;
-  onAskAboutTract: (tract: TractProperties, isPlanned: boolean) => void;
+  onViewInPlan: () => void;
+  onReplanAroundTract: (tract: TractProperties) => void;
 };
 
 function fmtPct(v: number | null): string {
@@ -20,18 +22,33 @@ function fmtNum(v: number | null): string {
   return v === null ? "N/A" : v.toLocaleString("en-US");
 }
 
+function avgOf(values: Array<number | null | undefined>): number | null {
+  const nums = values.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (nums.length === 0) return null;
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
 export function TractInspector({
   tract,
   plan,
   audit,
+  tractIndex,
   pending,
   onClose,
-  onAskAboutTract,
+  onViewInPlan,
+  onReplanAroundTract,
 }: TractInspectorProps) {
   const stop = plan?.stops.find((s) => s.tract_geoid === tract.geo_id) ?? null;
   const finding = audit?.findings.find((f) => f.tract_geoid === tract.geo_id) ?? null;
   const title = tract.neighborhood || tract.tract_name || `Census Tract ${tract.geo_id}`;
   const noVeh = tract.pct_no_vehicle_acs2024 ?? tract.pct_no_vehicle;
+
+  const plannedTracts = (plan?.stops ?? [])
+    .map((s) => tractIndex.get(s.tract_geoid))
+    .filter((t): t is TractProperties => Boolean(t));
+  const plannedAvgUnins = avgOf(plannedTracts.map((t) => t.pct_uninsured));
+  const plannedAvgMob = avgOf(plannedTracts.map((t) => t.pct_mobility_difficulty));
+  const plannedAvgKm = avgOf(plannedTracts.map((t) => t.km_to_safety_net));
 
   return (
     <section className={styles.inspector} aria-label="Selected census tract details">
@@ -105,6 +122,15 @@ export function TractInspector({
         )}
       </div>
 
+      {!stop && plannedTracts.length > 0 && (
+        <div className={styles.auditNote}>
+          <strong>Why not in the current 4 stops?</strong> Compared to the 4 planned stops’ average (
+          {fmtPct(plannedAvgUnins)} uninsured, {fmtPct(plannedAvgMob)} mobility diff,{" "}
+          {plannedAvgKm !== null ? `${plannedAvgKm.toFixed(2)} km` : "—"} to safety-net), this tract ranks lower
+          on combined need or sits closer to existing care.
+        </div>
+      )}
+
       {tract.nearest_subway_name && (
         <p className={styles.legendNote}>
           Nearest subway: <strong>{tract.nearest_subway_name}</strong> (
@@ -117,14 +143,20 @@ export function TractInspector({
         </p>
       )}
 
-      <button
-        type="button"
-        className={styles.askTractBtn}
-        disabled={pending}
-        onClick={() => onAskAboutTract(tract, Boolean(stop))}
-      >
-        {stop ? "Ask agents: Inspect & audit this stop" : "Ask agents: Why wasn't this tract picked?"}
-      </button>
+      {stop ? (
+        <button type="button" className={styles.askTractBtn} onClick={onViewInPlan}>
+          View Saturday {stop.saturday} details &amp; audit →
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={styles.askTractBtn}
+          disabled={pending}
+          onClick={() => onReplanAroundTract(tract)}
+        >
+          Re-run 4-Saturday plan prioritizing this area
+        </button>
+      )}
     </section>
   );
 }

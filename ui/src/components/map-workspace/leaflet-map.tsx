@@ -75,8 +75,9 @@ export function LeafletMap({
       preferCanvas: true,
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: "&copy; OpenStreetMap contributors",
+    L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Basemap: USGS The National Map (US Public Domain)",
+      maxNativeZoom: 16,
       maxZoom: 19,
     }).addTo(map);
 

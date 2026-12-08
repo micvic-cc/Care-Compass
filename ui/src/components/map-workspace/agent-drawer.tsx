@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { BearAvatar } from "@/components/bear/bear";
 import type {
   AgentAudit,
@@ -42,13 +42,13 @@ type AgentDrawerProps = {
 const DEMO_PROMPTS: Record<CountyKey, string[]> = {
   bronx: [
     "Plan 4 Saturday mobile clinic stops in The Bronx.",
-    "Prioritize mobility difficulty and ADA subway gaps in The Bronx.",
-    "Should we park in South Bronx based on PM2.5 air quality or rising respiratory illness?",
+    "Plan 4 Saturday stops in The Bronx prioritizing mobility difficulty and ADA subway gaps.",
+    "Plan 4 Saturday stops in The Bronx and document why 12 km PM2.5 and unavailable respiratory trends cannot rank neighborhoods.",
   ],
   fulton: [
     "Plan 4 Saturday mobile clinic stops in Fulton County, GA.",
-    "Prioritize safety-net clinic distance gaps and no-vehicle households in Fulton County.",
-    "Are there federal HPSA shortage areas or PM2.5 hotspots in Fulton County?",
+    "Plan 4 Saturday stops in Fulton County, GA prioritizing safety-net clinic distance gaps and no-vehicle households.",
+    "Plan 4 Saturday stops in Fulton County, GA and document empty federal HPSA shortage areas and 12 km PM2.5 limits.",
   ],
 };
 
@@ -97,6 +97,21 @@ export function AgentDrawer({
   const [draft, setDraft] = useState("");
   const [lang, setLang] = useState<"en" | "es">("en");
   const [copied, setCopied] = useState(false);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    if (!pending) {
+      return;
+    }
+    const started = Date.now();
+    const id = setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      setElapsedSec(0);
+    };
+  }, [pending]);
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -421,7 +436,11 @@ export function AgentDrawer({
                   {turn.text && <p className={styles.turnText}>{turn.text}</p>}
                 </li>
               ))}
-              {pending && <li className={styles.microLabel}>Streaming live agent events…</li>}
+              {pending && (
+                <li className={styles.microLabel}>
+                  Running 3-agent workflow (typically 60–110s)… {elapsedSec}s
+                </li>
+              )}
             </ol>
           </>
         )}

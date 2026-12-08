@@ -27,14 +27,17 @@ export function MapWorkspace({ ws }: MapWorkspaceProps) {
     void ws.sendPrompt(message, () => setDrawerTab("plan"));
   }
 
-  function handleAskAboutTract(tract: TractProperties, isPlanned: boolean) {
+  function handleViewStopInPlan() {
+    setDrawerOpen(true);
+    setDrawerTab("plan");
+  }
+
+  function handleReplanAroundTract(tract: TractProperties) {
     const label = tract.neighborhood || tract.tract_name || `tract ${tract.geo_id}`;
-    const question = isPlanned
-      ? `Inspect Saturday stop ${tract.geo_id} (${label}) in ${ws.countyLabel}: review its numbers, audit findings, and clinic hours.`
-      : `Why wasn't census tract ${tract.geo_id} (${label}) in ${ws.countyLabel} picked for this month's 4 Saturdays, and how should we explain that to residents?`;
+    const prompt = `Plan 4 Saturday mobile clinic stops in ${ws.countyLabel} and evaluate whether census tract ${tract.geo_id} (${label}) belongs in the schedule.`;
     setDrawerOpen(true);
     setDrawerTab("chat");
-    void ws.sendPrompt(question);
+    void ws.sendPrompt(prompt, () => setDrawerTab("plan"));
   }
 
   function handleReset() {
@@ -145,9 +148,11 @@ export function MapWorkspace({ ws }: MapWorkspaceProps) {
             tract={ws.selectedTract}
             plan={ws.plan}
             audit={ws.audit}
+            tractIndex={ws.tractIndex}
             pending={ws.pending}
             onClose={() => ws.setSelectedTract(null)}
-            onAskAboutTract={handleAskAboutTract}
+            onViewInPlan={handleViewStopInPlan}
+            onReplanAroundTract={handleReplanAroundTract}
           />
         )}
 

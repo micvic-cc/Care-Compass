@@ -13,7 +13,8 @@ import {
   type RawAdkEvent,
 } from "@/lib/stream-parser";
 
-const AGENT_TIMEOUT_MS = 120_000;
+const AGENT_TIMEOUT_MS = 300_000;
+const HEARTBEAT_MS = 15_000;
 
 type StreamRequest = {
   sessionId?: string;
@@ -23,6 +24,25 @@ type StreamRequest = {
 
 function formatSse(event: ChatStreamEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`;
+}
+
+/**
+ * Ensures the map's county selector always reaches the ADK workflow's
+ * `choose_county` node even when a typed prompt omits the county name.
+ */
+function withCountyContext(message: string, county: CountyKey): string {
+  const lower = message.toLowerCase();
+  const mentionsCounty =
+    lower.includes("bronx") ||
+    lower.includes("36005") ||
+    lower.includes("fulton") ||
+    lower.includes("13121") ||
+    lower.includes("atlanta");
+  if (mentionsCounty) {
+    return message;
+  }
+  const label = county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)";
+  return `[County: ${label}] ${message}`;
 }
 
 async function openAdkSse(
@@ -94,6 +114,13 @@ export async function POST(request: Request) {
       const send = (ev: ChatStreamEvent) => {
         controller.enqueue(encoder.encode(formatSse(ev)));
       };
+      const heartbeat = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(": keep-alive\n\n"));
+        } catch {
+          // Stream already closed
+        }
+      }, HEARTBEAT_MS);
 
       try {
         if (!config) {
@@ -104,15 +131,16 @@ export async function POST(request: Request) {
           return;
         }
 
+        const agentMessage = withCountyContext(message, county);
         const signal = AbortSignal.timeout(AGENT_TIMEOUT_MS);
         let sessionId = incomingSessionId ?? (await createSession(config, signal));
         let upstream: Response;
         try {
-          upstream = await openAdkSse(config, sessionId, message, signal);
+          upstream = await openAdkSse(config, sessionId, agentMessage, signal);
         } catch (err) {
           if (err instanceof AdkHttpError && err.status === 404) {
             sessionId = await createSession(config, signal);
-            upstream = await openAdkSse(config, sessionId, message, signal);
+            upstream = await openAdkSse(config, sessionId, agentMessage, signal);
           } else {
             throw err;
           }
@@ -271,6 +299,7 @@ export async function POST(request: Request) {
         console.error("Chat SSE stream failed:", err);
         send({ type: "error", message: detail });
       } finally {
+        clearInterval(heartbeat);
         controller.close();
       }
     },
