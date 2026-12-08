@@ -11,6 +11,8 @@ import { tabLabel, type TabId } from "@/components/chat-shell/tabs";
 import { Thread } from "@/components/chat-shell/thread";
 import { latestOfKind } from "@/components/chat-shell/thread-items";
 import { ComingSoon, TopBar } from "@/components/chat-shell/top-bar";
+import { MapCard } from "@/components/chat-cards/map-card";
+import { mockMapPayload } from "@/lib/mock-plan";
 import { useBearMood } from "@/components/chat-shell/use-bear-mood";
 import { useChatSession } from "@/components/chat-shell/use-chat-session";
 import { useMotionReady } from "@/components/chat-shell/use-motion-ready";
@@ -81,6 +83,78 @@ export function Chat() {
                 onSubmit={chat.submitDraft}
               />
             </>
+          ) : tab === "map" ? (
+            <div className={styles.scroll}>
+              <div className={styles.content}>
+                <p className={styles.label} style={{ margin: "12px 0 8px" }}>
+                  {(latestOfKind(chat.items, "map") ?? { kind: "map" as const, ...mockMapPayload() }).title}
+                </p>
+                <MapCard
+                  component={latestOfKind(chat.items, "map") ?? { kind: "map" as const, ...mockMapPayload() }}
+                />
+                <div style={{ marginTop: "1.5rem" }}>
+                  <p className={styles.label} style={{ marginBottom: "0.5rem" }}>
+                    Planned Stops
+                  </p>
+                  <ul
+                    style={{
+                      listStyle: "none",
+                      padding: 0,
+                      margin: 0,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.75rem",
+                    }}
+                  >
+                    {(latestOfKind(chat.items, "map") ?? { kind: "map" as const, ...mockMapPayload() }).stops.map((stop) => (
+                      <li
+                        key={stop.rank}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          padding: "12px 16px",
+                          background: "var(--paper)",
+                          borderRadius: "var(--radius-md)",
+                          boxShadow: "var(--shadow-rest)",
+                          border: "1px solid var(--ink-line)",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              width: "28px",
+                              height: "28px",
+                              borderRadius: "50%",
+                              background: stop.flagged ? "var(--paper)" : "var(--accent)",
+                              border: stop.flagged ? "1px dashed var(--ink)" : "1px solid var(--ink)",
+                              fontWeight: 600,
+                              fontSize: "14px",
+                            }}
+                          >
+                            {stop.rank}
+                          </span>
+                          <div>
+                            <p style={{ margin: 0, fontWeight: 500, fontSize: "var(--step-0)" }}>{stop.label}</p>
+                            <p style={{ margin: 0, fontSize: "var(--step--1)", color: "var(--ink-muted)" }}>
+                              Tract {stop.tractId}
+                            </p>
+                          </div>
+                        </div>
+                        {stop.flagged && (
+                          <span style={{ fontSize: "var(--step--1)", color: "var(--ink-muted)", fontStyle: "italic" }}>
+                            Auditor flagged
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
           ) : (
             <div className={styles.scroll}>
               <ComingSoon label={tabLabel(tab)} />
