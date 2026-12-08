@@ -1,7 +1,10 @@
 import type {
   AgentAudit,
   AgentPlan,
+  AuditAttemptSummary,
+  AuditCommunication,
   AuditFinding,
+  AuditGroupRow,
   BilingualFlyer,
   PlanStop,
   ResolutionScale,
@@ -268,7 +271,76 @@ export function parseWorkflowAudit(state: Record<string, unknown>): AgentAudit |
     detail: findingSummary || `Audit of "${String(latest.label ?? "plan")}": ${verdict.toUpperCase()}.`,
   }));
 
-  return { verdict, findings };
+  const parsedGroups: AuditGroupRow[] = groups.map((g) => ({
+    group: String(g.group ?? "Group"),
+    share_of_county: typeof g.share_of_county === "number" ? g.share_of_county : null,
+    share_of_catchment: typeof g.share_of_catchment === "number" ? g.share_of_catchment : null,
+    share_of_high_need: typeof g.share_of_high_need === "number" ? g.share_of_high_need : null,
+    share_of_reached: typeof g.share_of_reached === "number" ? g.share_of_reached : null,
+    high_need_residents: typeof g.high_need_residents === "number" ? g.high_need_residents : null,
+    high_need_residents_reached:
+      typeof g.high_need_residents_reached === "number" ? g.high_need_residents_reached : null,
+    coverage: typeof g.coverage === "number" ? g.coverage : null,
+    representation: typeof g.representation === "number" ? g.representation : null,
+    judged: Boolean(g.judged),
+  }));
+
+  const attempts: AuditAttemptSummary[] = reportList
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === "object"))
+    .map((entry) => {
+      const n = (entry.numbers ?? {}) as Record<string, unknown>;
+      const g = (n.guide ?? {}) as Record<string, unknown>;
+      return {
+        ranking_id: String(entry.ranking_id ?? ""),
+        label: String(entry.label ?? "Candidate ranking"),
+        verdict: entry.verdict === "reject" ? "reject" : "accept",
+        finding: typeof entry.finding === "string" ? entry.finding.trim() : "",
+        worst_group: typeof g.worst_group === "string" ? g.worst_group : null,
+        worst_representation: typeof g.worst_representation === "number" ? g.worst_representation : null,
+      };
+    });
+
+  const communication: AuditCommunication | null =
+    Object.keys(comm).length > 0
+      ? {
+          pct_limited_english_near_stops:
+            typeof comm.pct_limited_english_near_stops === "number"
+              ? comm.pct_limited_english_near_stops
+              : null,
+          pct_limited_english_county:
+            typeof comm.pct_limited_english_county === "number" ? comm.pct_limited_english_county : null,
+          pct_no_internet_near_stops:
+            typeof comm.pct_no_internet_near_stops === "number" ? comm.pct_no_internet_near_stops : null,
+          pct_no_internet_county:
+            typeof comm.pct_no_internet_county === "number" ? comm.pct_no_internet_county : null,
+        }
+      : null;
+
+  const caveats = Array.isArray(latest.caveats)
+    ? latest.caveats.filter((c): c is string => typeof c === "string" && c.trim().length > 0)
+    : [];
+
+  return {
+    verdict,
+    findings,
+    rankingLabel: typeof latest.label === "string" ? latest.label : null,
+    summary: typeof latest.finding === "string" ? latest.finding.trim() : null,
+    catchmentKm: typeof numbers.catchment_km === "number" ? numbers.catchment_km : null,
+    catchmentResidents: typeof numbers.catchment_residents === "number" ? numbers.catchment_residents : null,
+    highNeedResidents: typeof numbers.high_need_residents === "number" ? numbers.high_need_residents : null,
+    highNeedReached:
+      typeof numbers.high_need_residents_reached === "number" ? numbers.high_need_residents_reached : null,
+    overallCoverage: typeof numbers.overall_coverage === "number" ? numbers.overall_coverage : null,
+    guideRule: typeof guide.rule === "string" ? guide.rule : null,
+    worstGroup: typeof guide.worst_group === "string" ? guide.worst_group : null,
+    worstRepresentation:
+      typeof guide.worst_representation === "number" ? guide.worst_representation : null,
+    breached,
+    groups: parsedGroups,
+    communication,
+    attempts,
+    caveats,
+  };
 }
 
 /**

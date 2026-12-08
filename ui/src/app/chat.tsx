@@ -16,23 +16,21 @@ import { useChatSession } from "@/components/chat-shell/use-chat-session";
 import { useMotionReady } from "@/components/chat-shell/use-motion-ready";
 import { useOnline } from "@/components/chat-shell/use-online";
 import { usePanelOpen } from "@/components/chat-shell/use-panel-open";
-import type { DrawerTab } from "@/components/map-workspace/agent-drawer";
+import { AuditScreen } from "@/components/map-workspace/audit-screen";
+import { FlyerScreen } from "@/components/map-workspace/flyer-screen";
 import { MapWorkspace } from "@/components/map-workspace/map-workspace";
+import { ScheduleScreen } from "@/components/map-workspace/schedule-screen";
+import { useClinicWorkspace } from "@/components/map-workspace/use-clinic-workspace";
 import { orderMessage } from "@/lib/typed-order";
 
 export const saveAgainMessage = "Save the schedule again.";
-
-function drawerTabForNav(tab: TabId): DrawerTab | null {
-  if (tab === "check" || tab === "schedule") return "plan";
-  if (tab === "flyers") return "flyer";
-  return null;
-}
 
 export function Chat() {
   const online = useOnline();
   const [panelOpen, setPanelOpen] = usePanelOpen();
   const [tab, setTab] = useState<TabId>("map");
   const chat = useChatSession(online);
+  const ws = useClinicWorkspace();
   const motionReady = useMotionReady();
   const lastItem = chat.items.at(-1);
   const replied = lastItem?.type === "turn" && lastItem.turn.author !== "you";
@@ -45,7 +43,10 @@ export function Chat() {
     disabled: chat.pending || !online,
   };
 
-  const isMapView = tab !== "chat";
+  function inspectStopOnMap(geoid: string) {
+    setTab("map");
+    ws.focusStop(geoid);
+  }
 
   return (
     <div className={styles.shell} data-motion={motionReady ? "ready" : undefined}>
@@ -53,7 +54,7 @@ export function Chat() {
         <NavRail tab={tab} onTab={setTab} panelOpen={panelOpen} onTogglePanel={togglePanel} />
       </span>
       <main className={styles.column}>
-        {!isMapView && (
+        {tab === "chat" && (
           <TopBar
             source={chat.source}
             sessionId={chat.sessionId}
@@ -63,7 +64,7 @@ export function Chat() {
           />
         )}
         <div key={tab} className={styles.view}>
-          {!isMapView ? (
+          {tab === "chat" && (
             <>
               <BearCutout
                 mood={bearMood}
@@ -93,13 +94,34 @@ export function Chat() {
                 onSubmit={chat.submitDraft}
               />
             </>
-          ) : (
-            <MapWorkspace requestedDrawerTab={drawerTabForNav(tab)} />
+          )}
+
+          {tab === "map" && <MapWorkspace ws={ws} />}
+
+          {tab === "schedule" && (
+            <ScheduleScreen
+              ws={ws}
+              onInspectOnMap={inspectStopOnMap}
+              onOpenAudit={() => setTab("check")}
+              onOpenFlyers={() => setTab("flyers")}
+            />
+          )}
+
+          {tab === "check" && (
+            <AuditScreen
+              ws={ws}
+              onInspectOnMap={inspectStopOnMap}
+              onOpenSchedule={() => setTab("schedule")}
+            />
+          )}
+
+          {tab === "flyers" && (
+            <FlyerScreen ws={ws} onOpenSchedule={() => setTab("schedule")} />
           )}
         </div>
       </main>
       <SidePanel
-        open={!isMapView && panelOpen}
+        open={tab === "chat" && panelOpen}
         ranking={latestOfKind(chat.items, "ranking")}
         schedule={latestOfKind(chat.items, "schedule")}
         pending={chat.pending}

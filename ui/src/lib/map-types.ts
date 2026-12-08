@@ -30,9 +30,53 @@ export type AuditFinding = {
   detail: string;
 };
 
+export type AuditGroupRow = {
+  group: string;
+  share_of_county: number | null;
+  share_of_catchment: number | null;
+  share_of_high_need: number | null;
+  share_of_reached: number | null;
+  high_need_residents: number | null;
+  high_need_residents_reached: number | null;
+  coverage: number | null;
+  representation: number | null;
+  judged: boolean;
+};
+
+export type AuditAttemptSummary = {
+  ranking_id: string;
+  label: string;
+  verdict: "accept" | "reject";
+  finding: string;
+  worst_group: string | null;
+  worst_representation: number | null;
+};
+
+export type AuditCommunication = {
+  pct_limited_english_near_stops: number | null;
+  pct_limited_english_county: number | null;
+  pct_no_internet_near_stops: number | null;
+  pct_no_internet_county: number | null;
+};
+
 export type AgentAudit = {
   verdict: "approve" | "revise";
   findings: AuditFinding[];
+  rankingLabel?: string | null;
+  summary?: string | null;
+  catchmentKm?: number | null;
+  catchmentResidents?: number | null;
+  highNeedResidents?: number | null;
+  highNeedReached?: number | null;
+  overallCoverage?: number | null;
+  guideRule?: string | null;
+  worstGroup?: string | null;
+  worstRepresentation?: number | null;
+  breached?: boolean;
+  groups?: AuditGroupRow[];
+  communication?: AuditCommunication | null;
+  attempts?: AuditAttemptSummary[];
+  caveats?: string[];
 };
 
 export type BilingualFlyer = {

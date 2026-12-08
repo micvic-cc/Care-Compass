@@ -1,0 +1,124 @@
+"use client";
+
+import { useState } from "react";
+import { Bear } from "@/components/bear/bear";
+import type { ClinicWorkspaceState } from "./use-clinic-workspace";
+import styles from "./screens.module.css";
+
+type FlyerScreenProps = {
+  ws: ClinicWorkspaceState;
+  onOpenSchedule: () => void;
+};
+
+export function FlyerScreen({ ws, onOpenSchedule }: FlyerScreenProps) {
+  const [copiedLang, setCopiedLang] = useState<"en" | "es" | null>(null);
+  const defaultPrompt =
+    ws.county === "fulton"
+      ? "Plan 4 Saturday mobile clinic stops in Fulton County, GA."
+      : "Plan 4 Saturday mobile clinic stops in The Bronx.";
+
+  async function copy(lang: "en" | "es") {
+    if (!ws.flyer) return;
+    try {
+      await navigator.clipboard.writeText(lang === "es" ? ws.flyer.spanish : ws.flyer.english);
+      setCopiedLang(lang);
+      setTimeout(() => setCopiedLang(null), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  }
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.inner}>
+        <header className={styles.header}>
+          <div className={styles.headerTitleGroup}>
+            <div className={styles.kicker}>
+              <span>Part 4 · Agent 3 (Explainer) · Plain-Language Community Outreach</span>
+              {ws.source && (
+                <span
+                  className={`${styles.livePill} ${
+                    ws.source === "agent" ? styles.livePillActive : ""
+                  }`}
+                >
+                  {ws.source === "agent" ? "Live ADK" : "Demo SSE"}
+                </span>
+              )}
+            </div>
+            <h1 className={styles.title}>Bilingual Neighborhood Flyers &amp; SMS</h1>
+            <p className={styles.subtitle}>
+              Written by a separate Outreach Agent with contradictory instructions from the Auditor: warm,
+              direct, zero statistical jargon, in English and Español for somebody standing at a bus stop.
+            </p>
+          </div>
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.secondaryBtn} onClick={onOpenSchedule}>
+              ← Back to Schedule
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={!ws.flyer}
+              onClick={() => window.print()}
+            >
+              Print Flyers
+            </button>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={ws.pending}
+              onClick={() => void ws.sendPrompt(defaultPrompt)}
+            >
+              {ws.pending ? "Writing Flyers…" : ws.flyer ? "Regenerate" : "Generate Flyers"}
+            </button>
+          </div>
+        </header>
+
+        {ws.flyer ? (
+          <section className={styles.flyerSplit} aria-label="English and Spanish bus-stop flyers">
+            <article className={styles.flyerCard}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className={styles.satNumber}>English</span>
+                <button type="button" className={styles.secondaryBtn} onClick={() => void copy("en")}>
+                  {copiedLang === "en" ? "Copied!" : "Copy English"}
+                </button>
+              </div>
+              <div className={styles.flyerText}>{ws.flyer.english}</div>
+            </article>
+
+            <article className={styles.flyerCard}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span className={styles.satNumber}>Español</span>
+                <button type="button" className={styles.secondaryBtn} onClick={() => void copy("es")}>
+                  {copiedLang === "es" ? "¡Copiado!" : "Copy Español"}
+                </button>
+              </div>
+              <div className={styles.flyerText}>{ws.flyer.spanish}</div>
+            </article>
+          </section>
+        ) : (
+          <section className={styles.emptyHero}>
+            <Bear animation={ws.pending ? "clipboard" : "idle"} size={136} />
+            <h2 className={styles.stopTitle}>
+              {ws.pending
+                ? `Drafting English & Spanish flyers for ${ws.countyLabel}…`
+                : `No flyers drafted yet for ${ws.countyLabel}`}
+            </h2>
+            <p className={styles.subtitle}>
+              Generate a 4-Saturday plan to create bilingual bus-stop flyers, text messages, and plain-language
+              “why this street and not next door” scripts for every stop.
+            </p>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={ws.pending}
+              onClick={() => void ws.sendPrompt(defaultPrompt)}
+            >
+              {ws.pending ? "Writing Flyers…" : `Generate Plan & Bilingual Flyers`}
+            </button>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
