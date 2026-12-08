@@ -188,8 +188,9 @@ sources: [backend/docs/deck-lines.md](backend/docs/deck-lines.md).
 - Fulton has place names but no transit figures.
 - The agents leave place, date and cost blank in every flyer, because no data confirms
   them. The web app's Flyers screen then fills in the place with its top curb candidate
-  for each stop: a bus shelter, a transit stop or a station plaza from public transit
-  data. Nobody has confirmed that a van may park there, so treat it as a suggestion.
+  for each stop: a bus shelter, transit stop or station plaza from public transit data,
+  or a federal clinic site or street corner where there is none nearby. Nobody has
+  confirmed that a van may park there, so treat it as a suggestion.
 - The eval cases in `backend/tests/eval/` were not re-run after the last prompt and
   tool changes.
 
