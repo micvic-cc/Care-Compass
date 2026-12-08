@@ -509,15 +509,15 @@ export function AgentDrawer({
             stopCount={plan?.stops.length ?? 0}
             alternateCount={Math.max(0, rankedLocations.length - (plan?.stops.length ?? 0))}
             audit={audit}
-            plannerTools={turns
+            plannerTools={Array.from(new Set(turns
               .filter((t) => t.author.toLowerCase().includes("plan"))
-              .flatMap((t) => t.toolCalls.map((c) => c.name))}
-            auditorTools={turns
+              .flatMap((t) => t.toolCalls.map((c) => c.name))))}
+            auditorTools={Array.from(new Set(turns
               .filter((t) => t.author.toLowerCase().includes("audit"))
-              .flatMap((t) => t.toolCalls.map((c) => c.name))}
-            explainerTools={turns
+              .flatMap((t) => t.toolCalls.map((c) => c.name))))}
+            explainerTools={Array.from(new Set(turns
               .filter((t) => t.author.toLowerCase().includes("explain"))
-              .flatMap((t) => t.toolCalls.map((c) => c.name))}
+              .flatMap((t) => t.toolCalls.map((c) => c.name))))}
             onSelectAgent={() => onTabChange("chat")}
           />
         )}

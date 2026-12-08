@@ -164,15 +164,15 @@ export function SidePanel({
   const [drawerTab, setDrawerTab] = useState<AuditDrawerTab>("workflow");
   const [roleFilter, setRoleFilter] = useState<AgentRoleKey | "all">("all");
 
-  const plannerTools = supportingAgents
+  const plannerTools = Array.from(new Set(supportingAgents
     .filter((e) => e.role === "planner")
-    .flatMap((e) => e.toolCalls.map((c) => c.name));
-  const auditorTools = supportingAgents
+    .flatMap((e) => e.toolCalls.map((c) => c.name))));
+  const auditorTools = Array.from(new Set(supportingAgents
     .filter((e) => e.role === "auditor")
-    .flatMap((e) => e.toolCalls.map((c) => c.name));
-  const explainerTools = supportingAgents
+    .flatMap((e) => e.toolCalls.map((c) => c.name))));
+  const explainerTools = Array.from(new Set(supportingAgents
     .filter((e) => e.role === "explainer")
-    .flatMap((e) => e.toolCalls.map((c) => c.name));
+    .flatMap((e) => e.toolCalls.map((c) => c.name))));
 
   const stopCount = schedule?.days.length ?? ranking?.items.length ?? plan?.stops.length ?? 0;
 
