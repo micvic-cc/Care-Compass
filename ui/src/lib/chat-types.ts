@@ -3,11 +3,21 @@ export type ToolCall = {
   args: Record<string, unknown>;
 };
 
+export type MapStop = { rank: number; tractId: string; label: string; x: number; y: number; flagged?: boolean };
+export type MapComponent = { kind: "map"; title: string; stops: MapStop[] };
+export type RankingItem = { id: string; label: string; detail: string; flagged?: boolean };
+export type RankingComponent = { kind: "ranking"; prompt: string; items: RankingItem[] };
+export type ScheduleDay = { date: string; label: string; reach: number; reachUnit: "people" | "places" };
+export type ScheduleComponent = { kind: "schedule"; days: ScheduleDay[]; saved: boolean };
+export type ChatComponent = MapComponent | RankingComponent | ScheduleComponent;
+
 export type ChatTurn = {
   id: string;
   author: string;
   text: string;
   toolCalls: ToolCall[];
+  components: ChatComponent[];
+  invalidComponent?: boolean;
 };
 
 export type ChatRequest = {
@@ -15,8 +25,32 @@ export type ChatRequest = {
   message: string;
 };
 
-export type ChatResponse = {
+export type ChatSource = "agent" | "mock";
+
+export type ChatErrorCode =
+  | "bad_request"
+  | "agent_unreachable"
+  | "agent_error"
+  | "timeout"
+  | "session_lost"
+  | "empty_reply";
+
+export type ChatError = {
+  code: ChatErrorCode;
+  message: string;
+  retryable: boolean;
+};
+
+export type ChatSuccess = {
+  ok: true;
   sessionId: string;
   turns: ChatTurn[];
-  source: "agent" | "mock";
+  source: ChatSource;
 };
+
+export type ChatFailure = {
+  ok: false;
+  error: ChatError;
+};
+
+export type ChatResponse = ChatSuccess | ChatFailure;

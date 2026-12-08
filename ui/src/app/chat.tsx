@@ -1,113 +1,83 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import type { ChatResponse, ChatTurn, ToolCall } from "@/lib/chat-types";
-import styles from "./chat.module.css";
+import { useState } from "react";
+import type { CardActions } from "@/components/chat-cards/chat-component-view";
+import { Composer } from "@/components/chat-shell/composer";
+import { BottomNav, NavRail } from "@/components/chat-shell/nav";
+import styles from "@/components/chat-shell/shell.module.css";
+import { SidePanel } from "@/components/chat-shell/side-panel";
+import { tabLabel, type TabId } from "@/components/chat-shell/tabs";
+import { Thread } from "@/components/chat-shell/thread";
+import { latestOfKind } from "@/components/chat-shell/thread-items";
+import { ComingSoon, TopBar } from "@/components/chat-shell/top-bar";
+import { useChatSession } from "@/components/chat-shell/use-chat-session";
+import { useOnline } from "@/components/chat-shell/use-online";
+import { usePanelOpen } from "@/components/chat-shell/use-panel-open";
+import { orderMessage } from "@/lib/typed-order";
 
-function formatToolCall(call: ToolCall): string {
-  const args = Object.entries(call.args)
-    .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
-    .join(", ");
-  return `${call.name}(${args})`;
-}
+export const saveAgainMessage = "Save the schedule again.";
 
 export function Chat() {
-  const [turns, setTurns] = useState<ChatTurn[]>([]);
-  const [sessionId, setSessionId] = useState<string | undefined>();
-  const [source, setSource] = useState<ChatResponse["source"] | undefined>();
-  const [draft, setDraft] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | undefined>();
+  const online = useOnline();
+  const [panelOpen, setPanelOpen] = usePanelOpen();
+  const [tab, setTab] = useState<TabId>("chat");
+  const chat = useChatSession(online);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const message = draft.trim();
-    if (!message || pending) {
-      return;
-    }
-    setDraft("");
-    setError(undefined);
-    setPending(true);
-    setTurns((current) => [
-      ...current,
-      { id: `user-${Date.now()}`, author: "you", text: message, toolCalls: [] },
-    ]);
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, message }),
-      });
-      const reply = await response.json();
-      if (!response.ok) {
-        throw new Error(reply.error ?? `Request failed with ${response.status}`);
-      }
-      const data = reply as ChatResponse;
-      setSessionId(data.sessionId);
-      setSource(data.source);
-      setTurns((current) => [...current, ...data.turns]);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  function startOver() {
-    setTurns([]);
-    setSessionId(undefined);
-    setError(undefined);
-  }
+  const actions: CardActions = {
+    onUseOrder: (order) => chat.send(orderMessage(order)),
+    onRetrySave: () => chat.send(saveAgainMessage),
+    disabled: chat.pending || !online,
+  };
 
   return (
-    <main className={styles.chat}>
-      <header className={styles.header}>
-        <div className={styles.heading}>
-          <span className={styles.label}>
-            {source === "mock" ? "Mock agent" : source === "agent" ? "Live agent" : "Agent test"}
-            {source === "agent" && sessionId ? ` · Session ${sessionId.slice(0, 8)}` : ""}
-          </span>
-          <h1 className={styles.title}>Clinic Plan chat</h1>
-        </div>
-        <button type="button" className={styles.secondary} onClick={startOver}>
-          New session
-        </button>
-      </header>
-
-      <ol className={styles.turns}>
-        {turns.length === 0 && (
-          <li className={styles.empty}>
-            Ask for a plan, for example: Plan four Saturday stops in Fulton County.
-          </li>
-        )}
-        {turns.map((turn) => (
-          <li key={turn.id} className={turn.author === "you" ? styles.userTurn : styles.agentTurn}>
-            <span className={styles.label}>{turn.author}</span>
-            {turn.toolCalls.map((call, index) => (
-              <code key={index} className={styles.tool}>
-                {formatToolCall(call)}
-              </code>
-            ))}
-            {turn.text && <p className={styles.text}>{turn.text}</p>}
-          </li>
-        ))}
-        {pending && <li className={styles.label}>Agents are working</li>}
-      </ol>
-
-      {error && <p className={styles.error}>{error}</p>}
-
-      <form className={styles.composer} onSubmit={send}>
-        <input
-          className={styles.input}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Message the agents"
-          aria-label="Message"
+    <div className={styles.shell}>
+      <span className={styles.desktopOnly}>
+        <NavRail tab={tab} onTab={setTab} panelOpen={panelOpen} onTogglePanel={() => setPanelOpen(!panelOpen)} />
+      </span>
+      <main className={styles.column}>
+        <TopBar
+          source={chat.source}
+          sessionId={chat.sessionId}
+          onNewPlan={chat.startOver}
+          onOpenSchedule={() => setTab("schedule")}
         />
-        <button type="submit" className={styles.primary} disabled={pending || !draft.trim()}>
-          Send
-        </button>
-      </form>
-    </main>
+        {tab === "chat" ? (
+          <>
+            <div className={styles.scroll}>
+              <div className={`${styles.content} ${chat.items.length === 0 ? styles.contentFull : ""}`}>
+                <Thread
+                  items={chat.items}
+                  pending={chat.pending}
+                  panelOpen={panelOpen}
+                  actions={actions}
+                  onRetry={chat.retry}
+                />
+              </div>
+            </div>
+            <Composer
+              draft={chat.draft}
+              error={chat.composerError}
+              online={online}
+              pending={chat.pending}
+              onChange={chat.changeDraft}
+              onSubmit={chat.submitDraft}
+            />
+          </>
+        ) : (
+          <div className={styles.scroll}>
+            <ComingSoon label={tabLabel(tab)} />
+          </div>
+        )}
+      </main>
+      {panelOpen && (
+        <SidePanel
+          ranking={latestOfKind(chat.items, "ranking")}
+          schedule={latestOfKind(chat.items, "schedule")}
+          pending={chat.pending}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
+      <BottomNav tab={tab} onTab={setTab} />
+    </div>
   );
 }

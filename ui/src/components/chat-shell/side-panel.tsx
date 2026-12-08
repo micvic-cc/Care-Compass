@@ -1,0 +1,85 @@
+import { BearAvatar } from "@/components/bear/bear";
+import { CloseIcon } from "@/components/icons/icons";
+import type { RankingComponent, ScheduleComponent } from "@/lib/chat-types";
+import styles from "./side-panel.module.css";
+
+type SidePanelProps = {
+  ranking?: RankingComponent;
+  schedule?: ScheduleComponent;
+  pending: boolean;
+  onClose: () => void;
+};
+
+const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const dayFormat = new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "UTC" });
+const countFormat = new Intl.NumberFormat("en-US");
+
+function PlanRow({ small, large, title, detail }: { small?: string; large: string; title: string; detail: string }) {
+  return (
+    <li className={styles.planRow}>
+      <span className={styles.planKey}>
+        {small && <span className={styles.planKeySmall}>{small}</span>}
+        <span className={styles.planKeyLarge}>{large}</span>
+      </span>
+      <span className={styles.planText}>
+        <span className={styles.planTitle}>{title}</span>
+        <span className={styles.planDetail}>{detail}</span>
+      </span>
+    </li>
+  );
+}
+
+function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "schedule">) {
+  if (schedule) {
+    return (
+      <ol className={styles.plan}>
+        {schedule.days.map((day) => {
+          const date = new Date(day.date);
+          const reach = `${countFormat.format(day.reach)} ${day.reachUnit}`;
+          return (
+            <PlanRow
+              key={`${day.date}-${day.label}`}
+              small={monthFormat.format(date)}
+              large={dayFormat.format(date)}
+              title={day.label}
+              detail={schedule.saved ? reach : `${reach}, not saved yet`}
+            />
+          );
+        })}
+      </ol>
+    );
+  }
+  if (ranking) {
+    return (
+      <ol className={styles.plan}>
+        {ranking.items.map((item, index) => (
+          <PlanRow key={item.id} large={String(index + 1)} title={item.label} detail={item.detail} />
+        ))}
+      </ol>
+    );
+  }
+  return <p className={styles.planEmpty}>No plan yet. Ask for one in the chat.</p>;
+}
+
+/**
+ * Shows the bear and the current plan beside the chat on wide screens.
+ * The schedule wins over the ranking, because it is the later step.
+ */
+export function SidePanel({ ranking, schedule, pending, onClose }: SidePanelProps) {
+  return (
+    <aside className={styles.panel} aria-label="Current plan">
+      <button type="button" className={styles.close} aria-label="Close plan panel" onClick={onClose}>
+        <CloseIcon size={20} />
+      </button>
+      <div className={styles.profile}>
+        <BearAvatar size={120} />
+        <p className={styles.name}>Nurse Bear</p>
+        <p className={styles.status}>
+          <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />
+          {pending ? "3 helpers working" : "Ready"}
+        </p>
+      </div>
+      <PlanList ranking={ranking} schedule={schedule} />
+    </aside>
+  );
+}

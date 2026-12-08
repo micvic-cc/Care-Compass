@@ -1,0 +1,126 @@
+# MCP Toolbox for Databases: the Google-managed MCP server this agent consumes.
+#
+# Every tool here is fixed SQL. The model chooses WHICH tool to call and never writes a
+# query, so it cannot rank on the 12 km air grid, UNION shortage areas with shortage
+# facilities, or reach the audit data from the planning side.
+#
+# Two toolsets, and the split is the point:
+#   planner  reads the health dataset only. No race or ethnicity column exists there.
+#   audit    reads the audit dataset. Only the equity auditor is given these tools.
+#
+# Values in ${...} come from the environment (app/tools/toolbox_mcp.py sets them).
+
+kind: source
+name: lab-bigquery
+type: bigquery
+project: ${GOOGLE_CLOUD_PROJECT}
+location: US
+---
+kind: tool
+name: county_snapshot
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  One row describing what this county's data can and cannot support, before any tract is
+  ranked: how many census tracts and residents, how widely the uninsured rate varies, how
+  far tracts are from a safety-net clinic (straight line), whether a transport measure is
+  published, how many federal shortage areas are live, whether any week of respiratory
+  illness data exists, and how little average air quality varies. Call this first.
+statement: |
+  SELECT
+    (SELECT COUNT(*) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`) AS census_tracts,
+    (SELECT SUM(total_pop) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`) AS residents,
+    (SELECT ROUND(APPROX_QUANTILES(pct_uninsured, 10)[OFFSET(1)], 1)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`) AS uninsured_pct_10th_percentile_tract,
+    (SELECT ROUND(APPROX_QUANTILES(pct_uninsured, 10)[OFFSET(9)], 1)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`) AS uninsured_pct_90th_percentile_tract,
+    (SELECT ROUND(APPROX_QUANTILES(km_to_safety_net, 10)[OFFSET(5)], 2)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access`) AS median_km_to_safety_net_clinic,
+    (SELECT ROUND(APPROX_QUANTILES(km_to_safety_net, 10)[OFFSET(9)], 2)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access`) AS km_to_safety_net_clinic_90th_percentile_tract,
+    (SELECT ROUND(MAX(km_to_safety_net), 2)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access`) AS farthest_tract_km_to_safety_net_clinic,
+    (SELECT COUNTIF(extra_km_if_uninsured > 0)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access`) AS tracts_farther_from_safety_net_than_from_any_care,
+    (SELECT COUNTIF(pct_no_vehicle IS NULL)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`) AS tracts_with_no_vehicle_figure_missing,
+    (SELECT COUNT(*) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.shortage_areas`) AS live_federal_shortage_areas,
+    (SELECT COUNTIF(percent_visits_covid IS NOT NULL)
+       FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.disease_weekly`) AS weeks_with_regional_respiratory_data,
+    (SELECT COUNT(*) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.disease_weekly`) AS weeks_in_respiratory_table,
+    (SELECT ROUND(MIN(mean_pm), 2) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.exposure_tracts`) AS lowest_tract_mean_pm25_on_12km_grid,
+    (SELECT ROUND(MAX(mean_pm), 2) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.exposure_tracts`) AS highest_tract_mean_pm25_on_12km_grid
+---
+kind: tool
+name: tract_profile
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  The planning figures for one census tract: residents, uninsured adults, routine checkups,
+  diabetes, high blood pressure, households with no vehicle, mobility difficulty, limited
+  English, and straight-line distance to care. Illness and insurance figures are modeled
+  estimates (CDC PLACES); distances are straight lines to federally recognized sites.
+statement: |
+  SELECT b.geo_id, b.total_pop, b.pct_uninsured, b.pct_checkup, b.pct_diabetes, b.pct_high_bp,
+         b.pct_no_vehicle, b.pct_mobility_difficulty, b.pct_limited_english,
+         a.km_to_any_care, a.km_to_safety_net, a.extra_km_if_uninsured
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` b
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access` a USING (geo_id)
+  WHERE b.geo_id = @geo_id
+parameters:
+  - name: geo_id
+    type: string
+    description: The 11-character census tract id, leading zero included, for example 36005002300.
+---
+kind: tool
+name: tract_transit
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Transit access for one census tract, from the team's own transit table: the neighborhood
+  name, distance to the nearest subway station and to the nearest wheelchair-accessible
+  one, bus stops within 400 m, and the share of workers with a commute of an hour or more.
+  Distances are straight lines from the tract center, not walking routes. Only counties
+  the team has loaded transit data for have this table.
+statement: |
+  SELECT geo_id, nearest_nta_name AS neighborhood,
+         ROUND(meters_to_nearest_subway) AS meters_to_nearest_subway, nearest_subway_name,
+         ROUND(meters_to_nearest_ada_subway) AS meters_to_nearest_accessible_subway,
+         nearest_ada_subway_name, bus_stops_400m, pct_commute_public_transit,
+         pct_commute_60_plus_min, resolution_note
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}`
+  WHERE geo_id = @geo_id
+parameters:
+  - name: geo_id
+    type: string
+    description: The 11-character census tract id, leading zero included.
+---
+kind: tool
+name: county_demographic_baseline
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  AUDIT ONLY. The county-wide share of residents by race and ethnicity, from census survey
+  estimates (CDC/ATSDR SVI 2022, ACS 2018-2022). This is the baseline a finished plan is
+  compared against. It is never an input to ranking.
+statement: |
+  SELECT COUNT(*) AS census_tracts,
+         SUM(total_pop) AS residents,
+         ROUND(SUM(black_pop) / SUM(total_pop), 4) AS share_black,
+         ROUND(SUM(hispanic_pop) / SUM(total_pop), 4) AS share_hispanic_or_latino,
+         ROUND(SUM(asian_pop) / SUM(total_pop), 4) AS share_asian,
+         ROUND(SUM(white_pop) / SUM(total_pop), 4) AS share_white
+  FROM `${GOOGLE_CLOUD_PROJECT}.a4i_audit.tract_demographics`
+  WHERE STARTS_WITH(geo_id, '${A4I_COUNTY_FIPS}')
+---
+kind: toolset
+name: planner
+tools:
+  - county_snapshot
+  - tract_profile
+  - tract_transit
+---
+kind: toolset
+name: audit
+tools:
+  - county_demographic_baseline

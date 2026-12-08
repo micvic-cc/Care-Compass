@@ -1,0 +1,32 @@
+import type { ChatComponent } from "@/lib/chat-types";
+import { CardBoundary } from "./card-boundary";
+import { MapCard } from "./map-card";
+import { RankingCard } from "./ranking-card";
+import { ScheduleCard } from "./schedule-card";
+
+export type CardActions = {
+  onUseOrder: (order: number[]) => void;
+  onRetrySave: () => void;
+  disabled: boolean;
+};
+
+function CardForKind({ component, actions }: { component: ChatComponent; actions: CardActions }) {
+  switch (component.kind) {
+    case "map":
+      return <MapCard component={component} />;
+    case "ranking":
+      return <RankingCard component={component} onUseOrder={actions.onUseOrder} disabled={actions.disabled} />;
+    case "schedule":
+      return <ScheduleCard component={component} onRetrySave={actions.onRetrySave} disabled={actions.disabled} />;
+    default:
+      throw new Error(`Unknown chat component ${JSON.stringify(component)}`);
+  }
+}
+
+export function ChatComponentView({ component, actions }: { component: ChatComponent; actions: CardActions }) {
+  return (
+    <CardBoundary>
+      <CardForKind component={component} actions={actions} />
+    </CardBoundary>
+  );
+}

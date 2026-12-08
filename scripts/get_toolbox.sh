@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# Download Google's MCP Toolbox for Databases binary into backend/agents/clinic_plan/bin/.
+# Download Google's MCP Toolbox for Databases binary into api/app/bin/.
 #
-# The agent starts this binary over stdio as its MCP server (backend/agents/clinic_plan/toolbox/
+# The agent starts this binary over stdio as its MCP server (api/app/toolbox/
 # tools.yaml holds our fixed-SQL tools). The binary is about 300 MB and differs per
 # platform, so it is not committed. Run this once, from the repo root:
 #
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 VERSION="1.19.0"
-DEST="backend/agents/clinic_plan/bin"
+DEST="api/app/bin"
 
 case "$(uname -s)" in
   Linux*)               os="linux";   name="toolbox" ;;

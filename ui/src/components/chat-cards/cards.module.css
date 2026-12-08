@@ -1,0 +1,170 @@
+.card {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--ink-line);
+  border-radius: 16px;
+}
+
+.padded {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.fallback {
+  padding: 12px;
+  font-size: var(--step--1);
+  line-height: 20px;
+  border: 1px dashed var(--ink-border);
+  border-radius: 10px;
+}
+
+.mapArt {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tract {
+  fill: var(--ink);
+  stroke: var(--ink-border);
+}
+
+.stop,
+.stopFlagged {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.stop {
+  fill: var(--accent);
+}
+
+.stopFlagged {
+  fill: var(--paper);
+  stroke-dasharray: 4 3;
+}
+
+.stopNumber {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-size: 16px;
+  fill: var(--ink);
+}
+
+.caption {
+  padding: 12px 16px;
+  font-size: var(--step--1);
+  line-height: 20px;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--ink-line);
+}
+
+.prompt,
+.hint,
+.note {
+  font-size: var(--step--1);
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+
+.note:empty {
+  display: none;
+}
+
+.actions,
+.unsaved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.unsaved {
+  justify-content: space-between;
+}
+
+.unsavedText {
+  line-height: 18px;
+}
+
+.pill,
+.primaryPill,
+.smallPrimaryPill {
+  font: inherit;
+  font-size: var(--step--1);
+  line-height: 20px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pill {
+  padding: 10px 16px;
+  background: transparent;
+  border: 1px solid var(--ink-border);
+  border-radius: 20px;
+}
+
+.primaryPill {
+  padding: 12px 20px;
+  font-size: var(--step-0);
+  background: var(--accent);
+  border: 0;
+  border-radius: 22px;
+}
+
+.smallPrimaryPill {
+  padding: 6px 14px;
+  line-height: 18px;
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+}
+
+.pill:disabled,
+.primaryPill:disabled,
+.smallPrimaryPill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scheduleHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 24px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  text-align: center;
+  background: var(--ink-wash);
+  border-radius: 12px;
+}
+
+.tileDate {
+  font-size: var(--step-1);
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+.tileReach {
+  font-size: var(--step--1);
+  line-height: 16px;
+  color: var(--ink-muted);
+}

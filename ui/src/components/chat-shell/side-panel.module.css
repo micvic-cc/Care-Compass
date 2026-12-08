@@ -1,0 +1,125 @@
+.panel {
+  display: none;
+}
+
+.close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--ink-wash);
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.name {
+  font-size: var(--step-1);
+  line-height: 28px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--step--1);
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+
+.dot,
+.dotBusy {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot {
+  background: var(--ink-line);
+}
+
+.dotBusy {
+  background: var(--accent);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.planRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.planKey {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  width: 44px;
+}
+
+.planKeySmall {
+  font-size: var(--step--2);
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.planKeyLarge {
+  font-size: var(--step-1);
+  line-height: 24px;
+}
+
+.planText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.planTitle {
+  line-height: 20px;
+}
+
+.planDetail,
+.planEmpty {
+  font-size: var(--step--1);
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+@media (min-width: 900px) {
+  .panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    width: 360px;
+    padding: 32px 24px;
+    overflow-y: auto;
+    border-left: 1px solid var(--ink-line);
+  }
+}

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:bear": "node scripts/build-bear-assets.mjs",
     "start": "next start",
     "lint": "eslint"
   },

@@ -1,0 +1,155 @@
+.rankingBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rankList {
+  overflow: visible;
+}
+
+.rankRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--ink-line);
+  border-radius: 0;
+  touch-action: pan-y;
+}
+
+.rankRow:first-child {
+  border-radius: 16px 16px 0 0;
+}
+
+.rankRow:last-child {
+  border-bottom: 0;
+  border-radius: 0 0 16px 16px;
+}
+
+.rankRow:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.rankRowDragging {
+  z-index: 1;
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 8px 20px var(--ink-line);
+  transform: translateY(var(--drag-shift)) rotate(-1deg);
+}
+
+.grip {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 16px;
+  height: 44px;
+  color: var(--ink-muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip::before {
+  position: absolute;
+  inset: 0 -12px;
+  content: "";
+}
+
+.rankRowDragging .grip {
+  color: var(--ink);
+  cursor: grabbing;
+}
+
+.badge,
+.badgeFlagged {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  font-size: var(--step--1);
+  border-radius: 50%;
+}
+
+.badge {
+  background: var(--accent);
+}
+
+.badgeFlagged {
+  border: 2px solid var(--accent);
+}
+
+.rankText {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  line-height: 20px;
+}
+
+.rankDetail {
+  font-size: var(--step--1);
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+
+.stepButtons {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.iconButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.iconButton:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.useOrder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rankRowDragging {
+    transform: translateY(var(--drag-shift));
+  }
+}
+
+@media (max-width: 599px) {
+  .rankRow {
+    gap: 10px;
+    padding: 6px 4px 6px 12px;
+  }
+
+  .stepButtons {
+    flex-direction: column;
+  }
+
+  .iconButton {
+    width: 40px;
+    height: 30px;
+  }
+}

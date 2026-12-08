@@ -27,6 +27,6 @@ Thumbs.db
 .adk/
 
 # MCP Toolbox binary (300 MB, per platform). Fetch it with scripts/get_toolbox.sh
-backend/agents/clinic_plan/bin/
+api/app/bin/
 # agents-cli local run output
 .google-agents-cli/
