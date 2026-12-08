@@ -4,9 +4,14 @@
 # query, so it cannot rank on the 12 km air grid, UNION shortage areas with shortage
 # facilities, or reach the audit data from the planning side.
 #
-# Two toolsets, and the split is the point:
-#   planner  reads the health dataset only. No race or ethnicity column exists there.
-#   audit    reads the audit dataset. Only the equity auditor is given these tools.
+# Three toolsets, and the split is the point:
+#   planner   reads the health dataset only. No race or ethnicity column exists there.
+#   audit     reads the audit dataset. Only the auditor is given these tools.
+#   outreach  transit, language and clinic details for the chosen stops. For the explainer.
+#
+# The tools named get_* and audit_* come from mcp_toolbox/bronx_extended_tools.yaml,
+# which records their data sources and licences. This file is the copy the agent runs,
+# because it has to ship inside the package.
 #
 # Values in ${...} come from the environment (app/tools/toolbox_mcp.py sets them).
 
@@ -113,14 +118,485 @@ statement: |
   FROM `${GOOGLE_CLOUD_PROJECT}.a4i_audit.tract_demographics`
   WHERE STARTS_WITH(geo_id, '${A4I_COUNTY_FIPS}')
 ---
+kind: tool
+name: get_tract_burden_and_transit
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns ranked census tracts with CDC PLACES chronic disease burden,
+  uninsured rates (18-64 and all-ages), SVI transport/mobility barriers,
+  Bronx transit and ADA subway accessibility gap, and designated HRSA HPSA
+  shortage scores. Contains NO race or ethnicity data.
+parameters:
+  - name: min_pop
+    type: integer
+    description: Minimum tract population to include (recommended 500 to exclude industrial/unpopulated tracts).
+  - name: limit_rows
+    type: integer
+    description: Maximum number of top candidate tracts to return (e.g. 20).
+statement: |
+  WITH hpsa AS (
+    SELECT
+      GEO_ID AS geo_id,
+      MAX(HPSA_SCORE) AS max_hpsa_score,
+      STRING_AGG(DISTINCT HPSA_NM, '; ' ORDER BY HPSA_NM) AS hpsa_names
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.shortage_areas`
+    WHERE HPSA_STATUS_DESC = 'Designated'
+    GROUP BY GEO_ID
+  )
+  SELECT
+    b.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    b.total_pop,
+    ROUND(b.pct_uninsured, 1) AS pct_uninsured_18_64,
+    ROUND(b.pct_uninsured_all_ages, 1) AS pct_uninsured_all_ages,
+    ROUND(b.uninsured_gap, 1) AS uninsured_gap,
+    ROUND(b.pct_checkup, 1) AS pct_routine_checkup,
+    ROUND(b.pct_asthma, 1) AS pct_asthma,
+    ROUND(b.pct_copd, 1) AS pct_copd,
+    ROUND(b.pct_diabetes, 1) AS pct_diabetes,
+    ROUND(b.pct_high_bp, 1) AS pct_high_bp,
+    ROUND(b.pct_mobility_difficulty, 1) AS pct_mobility_difficulty,
+    ROUND(b.pct_lack_transport, 1) AS pct_lack_transport,
+    ROUND(b.pct_no_vehicle, 1) AS pct_no_vehicle_svi,
+    ROUND(t.pct_hh_no_vehicle_acs2024, 1) AS pct_no_vehicle_acs2024,
+    ROUND(b.pct_age_65_plus, 1) AS pct_age_65_plus,
+    ROUND(b.pct_limited_english, 1) AS pct_limited_english,
+    ROUND(b.pct_no_internet, 1) AS pct_no_internet,
+    t.meters_to_nearest_subway,
+    t.nearest_subway_name,
+    t.nearest_subway_ada,
+    t.meters_to_nearest_ada_subway,
+    t.ada_subway_gap_m,
+    t.bus_stops_400m,
+    t.bus_shelters_400m,
+    t.pct_commute_public_transit,
+    t.pct_commute_60_plus_min,
+    h.max_hpsa_score,
+    h.hpsa_names
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  LEFT JOIN hpsa AS h USING (geo_id)
+  WHERE b.total_pop >= @min_pop
+  ORDER BY (
+    COALESCE(b.pct_uninsured, 0) * 0.30
+    + COALESCE(b.pct_lack_transport, 0) * 0.25
+    + COALESCE(b.pct_mobility_difficulty, 0) * 0.25
+    + (100 - COALESCE(b.pct_checkup, 75)) * 0.20
+    + LEAST(COALESCE(t.ada_subway_gap_m, 0) / 100.0, 15.0)
+  ) DESC
+  LIMIT @limit_rows;
+---
+kind: tool
+name: get_county_care_access
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns tracts ranked by distance to federally recognized safety-net care
+  sites (FQHCs and HRSA health centers), including the extra distance for
+  uninsured residents and nearby clinic weekly operating hours. Straight-line
+  upper bounds covering federal CMS/HRSA facilities only.
+parameters:
+  - name: min_pop
+    type: integer
+    description: Minimum tract population to include (recommended 500).
+  - name: limit_rows
+    type: integer
+    description: Maximum number of tracts to return (e.g. 20).
+statement: |
+  WITH safety_net_sites AS (
+    SELECT
+      FACILITY_NM,
+      site_kind,
+      TOT_OPER_HR_PER_WEEK,
+      ST_GEOGPOINT(longitude, latitude) AS geom
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.care_sites`
+    WHERE site_kind IN ('FQHC', 'Health Center site')
+  ),
+  nearest_hrsa AS (
+    SELECT
+      b.geo_id,
+      s.FACILITY_NM AS nearest_safety_net_name,
+      s.site_kind AS nearest_safety_net_kind,
+      s.TOT_OPER_HR_PER_WEEK AS nearest_safety_net_hrs_wk,
+      ROUND(ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), s.geom) / 1000.0, 2) AS km_to_nearest_hrs_site
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+    CROSS JOIN safety_net_sites AS s
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY b.geo_id
+      ORDER BY ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), s.geom) ASC
+    ) = 1
+  ),
+  capacity_1km AS (
+    SELECT
+      b.geo_id,
+      COUNTIF(ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), s.geom) <= 1000) AS safety_net_sites_1km,
+      SUM(IF(ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), s.geom) <= 1000, COALESCE(s.TOT_OPER_HR_PER_WEEK, 0), 0)) AS reported_hrsa_hrs_wk_1km
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+    CROSS JOIN safety_net_sites AS s
+    GROUP BY b.geo_id
+  )
+  SELECT
+    a.geo_id,
+    a.total_pop,
+    ROUND(a.km_to_any_care, 2) AS km_to_any_care,
+    ROUND(a.km_to_safety_net, 2) AS km_to_safety_net,
+    ROUND(a.extra_km_if_uninsured, 2) AS extra_km_if_uninsured,
+    n.nearest_safety_net_name,
+    n.nearest_safety_net_kind,
+    n.nearest_safety_net_hrs_wk,
+    c.safety_net_sites_1km,
+    c.reported_hrsa_hrs_wk_1km,
+    'Upper-bound straight-line distances to federal CMS/HRSA facilities only; local/free clinics excluded' AS resolution_note
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access` AS a
+  LEFT JOIN nearest_hrsa AS n USING (geo_id)
+  LEFT JOIN capacity_1km AS c USING (geo_id)
+  WHERE a.total_pop >= @min_pop
+  ORDER BY a.km_to_safety_net DESC, a.extra_km_if_uninsured DESC
+  LIMIT @limit_rows;
+---
+kind: tool
+name: get_nearby_clinics_for_tract
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Lists federally recognized care sites (FQHCs, HRSA Health Center sites with
+  weekly operating hours, and Hospitals) within a straight-line radius of a
+  specific census tract centroid. Use to verify whether nearby sites are
+  limited-hour, school-based, or hospitals rather than full-time safety-net care.
+parameters:
+  - name: geo_id
+    type: string
+    description: 11-character census tract FIPS code (e.g. '36005002701').
+  - name: radius_km
+    type: float
+    description: Search radius in kilometers (e.g. 1.5).
+statement: |
+  WITH target AS (
+    SELECT geo_id, ST_GEOGPOINT(longitude, latitude) AS centroid
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts`
+    WHERE geo_id = @geo_id
+  )
+  SELECT
+    c.FACILITY_NM AS facility_name,
+    c.site_kind,
+    c.CMS_PROVIDER_ADDRESS AS address,
+    c.CMS_PROVIDER_CITY AS city,
+    c.CMS_PROVIDER_ZIP_CD AS zip_code,
+    c.TOT_OPER_HR_PER_WEEK AS operating_hours_per_week,
+    ROUND(ST_DISTANCE(t.centroid, ST_GEOGPOINT(c.longitude, c.latitude)) / 1000.0, 2) AS straight_line_km
+  FROM target AS t
+  CROSS JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.care_sites` AS c
+  WHERE ST_DISTANCE(t.centroid, ST_GEOGPOINT(c.longitude, c.latitude)) <= @radius_km * 1000.0
+  ORDER BY straight_line_km ASC
+  LIMIT 15;
+---
+kind: tool
+name: get_regional_context_and_caveats
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns scale-honest diagnostics for coarse-resolution layers: EPA 12 km PM2.5
+  spread (p90/p10 ratio), CDC NSSP disease_weekly usable weeks (0 of 201 in
+  Bronx, multi-county HSA), and separate counts of HPSA shortage_areas vs
+  shortage_facilities. Always call this to populate 'What we could not tell you'.
+statement: |
+  WITH pm AS (
+    SELECT
+      COUNT(*) AS exposure_tract_rows,
+      ROUND(MIN(mean_pm), 2) AS min_mean_pm25,
+      ROUND(MAX(mean_pm), 2) AS max_mean_pm25,
+      ROUND(APPROX_QUANTILES(mean_pm, 100)[OFFSET(10)], 2) AS p10_mean_pm25,
+      ROUND(APPROX_QUANTILES(mean_pm, 100)[OFFSET(90)], 2) AS p90_mean_pm25,
+      ROUND(SAFE_DIVIDE(
+        APPROX_QUANTILES(mean_pm, 100)[OFFSET(90)],
+        APPROX_QUANTILES(mean_pm, 100)[OFFSET(10)]
+      ), 3) AS pm25_p90_to_p10_ratio
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.exposure_tracts`
+  ),
+  dis AS (
+    SELECT
+      COUNT(*) AS disease_total_weeks,
+      COUNTIF(percent_visits_combined IS NOT NULL) AS disease_usable_weeks,
+      ANY_VALUE(hsa) AS health_service_area,
+      ANY_VALUE(hsa_counties) AS hsa_counties
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.disease_weekly`
+  ),
+  hpsa AS (
+    SELECT
+      (SELECT COUNT(*) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.shortage_areas` WHERE HPSA_STATUS_DESC = 'Designated') AS designated_shortage_area_rows,
+      (SELECT COUNT(*) FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.shortage_facilities`) AS shortage_facility_rows
+  )
+  SELECT
+    pm.*,
+    '12 km EPA modeling grid projected onto tract centroids; do NOT rank neighborhoods on PM2.5' AS pm25_scale_caveat,
+    dis.*,
+    'Multi-county Health Service Area metric written to county key; 0 usable weeks in Bronx (CDC Data Unavailable)' AS disease_scale_caveat,
+    hpsa.*,
+    'shortage_areas = underserved neighborhoods (siting signal); shortage_facilities = existing clinics (never UNION)' AS hpsa_caveat
+  FROM pm CROSS JOIN dis CROSS JOIN hpsa;
+---
+kind: tool
+name: get_tracts_by_ids
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Fetches the full non-demographic planning profile (burden, care access,
+  transit/ADA gap, and HPSA score) for a comma-separated list of census tract
+  geo_ids. Useful during plan-audit-revise iterations.
+parameters:
+  - name: geo_ids_csv
+    type: string
+    description: Comma-separated 11-character geo_id list (e.g. '36005002701,36005005002').
+statement: |
+  WITH ids AS (
+    SELECT TRIM(id) AS geo_id
+    FROM UNNEST(SPLIT(@geo_ids_csv, ',')) AS id
+    WHERE TRIM(id) != ''
+  ),
+  hpsa AS (
+    SELECT GEO_ID AS geo_id, MAX(HPSA_SCORE) AS max_hpsa_score
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.shortage_areas`
+    WHERE HPSA_STATUS_DESC = 'Designated'
+    GROUP BY GEO_ID
+  )
+  SELECT
+    b.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    b.total_pop,
+    ROUND(b.pct_uninsured, 1) AS pct_uninsured_18_64,
+    ROUND(b.pct_checkup, 1) AS pct_routine_checkup,
+    ROUND(b.pct_asthma, 1) AS pct_asthma,
+    ROUND(b.pct_copd, 1) AS pct_copd,
+    ROUND(b.pct_diabetes, 1) AS pct_diabetes,
+    ROUND(b.pct_high_bp, 1) AS pct_high_bp,
+    ROUND(b.pct_mobility_difficulty, 1) AS pct_mobility_difficulty,
+    ROUND(b.pct_lack_transport, 1) AS pct_lack_transport,
+    ROUND(b.pct_no_vehicle, 1) AS pct_no_vehicle_svi,
+    ROUND(t.pct_hh_no_vehicle_acs2024, 1) AS pct_no_vehicle_acs2024,
+    ROUND(a.km_to_any_care, 2) AS km_to_any_care,
+    ROUND(a.km_to_safety_net, 2) AS km_to_safety_net,
+    ROUND(a.extra_km_if_uninsured, 2) AS extra_km_if_uninsured,
+    t.meters_to_nearest_subway,
+    t.meters_to_nearest_ada_subway,
+    t.ada_subway_gap_m,
+    t.bus_stops_400m,
+    t.bus_shelters_400m,
+    h.max_hpsa_score
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+  INNER JOIN ids USING (geo_id)
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.tract_access` AS a USING (geo_id)
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  LEFT JOIN hpsa AS h USING (geo_id);
+---
+kind: tool
+name: audit_plan_demographics
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  AUDIT ONLY (never expose to Siting Planner). Joins the planner's selected
+  tracts to a4i_audit.tract_demographics and compares population-weighted
+  race/ethnicity, limited-English, no-internet, and age-65+ shares against the
+  county baseline.
+parameters:
+  - name: selected_geo_ids_csv
+    type: string
+    description: Comma-separated 11-character geo_ids selected by the planner (e.g. '36005002701,36005005002,36005009302,36005016100').
+statement: |
+  WITH selected AS (
+    SELECT TRIM(id) AS geo_id
+    FROM UNNEST(SPLIT(@selected_geo_ids_csv, ',')) AS id
+    WHERE TRIM(id) != ''
+  ),
+  joined AS (
+    SELECT
+      b.geo_id,
+      (s.geo_id IS NOT NULL) AS is_selected,
+      d.total_pop,
+      d.minority_pop,
+      d.hispanic_pop,
+      d.black_pop,
+      d.white_pop,
+      d.asian_pop,
+      b.pct_limited_english,
+      b.pct_no_internet,
+      b.pct_age_65_plus
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+    INNER JOIN `${GOOGLE_CLOUD_PROJECT}.a4i_audit.tract_demographics` AS d USING (geo_id)
+    LEFT JOIN selected AS s USING (geo_id)
+    WHERE STARTS_WITH(b.geo_id, '${A4I_COUNTY_FIPS}')
+  ),
+  agg AS (
+    SELECT
+      'SELECTED_PLAN' AS cohort,
+      COUNT(*) AS n_tracts,
+      SUM(total_pop) AS total_pop,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(minority_pop), SUM(total_pop)), 1) AS pct_minority,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(hispanic_pop), SUM(total_pop)), 1) AS pct_hispanic,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(black_pop), SUM(total_pop)), 1) AS pct_black,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(white_pop), SUM(total_pop)), 1) AS pct_white,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(asian_pop), SUM(total_pop)), 1) AS pct_asian,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_limited_english, 0) * total_pop), SUM(IF(pct_limited_english IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_limited_english,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_no_internet, 0) * total_pop), SUM(IF(pct_no_internet IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_no_internet,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_age_65_plus, 0) * total_pop), SUM(IF(pct_age_65_plus IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_age_65_plus
+    FROM joined
+    WHERE is_selected
+    UNION ALL
+    SELECT
+      'COUNTY_BASELINE' AS cohort,
+      COUNT(*) AS n_tracts,
+      SUM(total_pop) AS total_pop,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(minority_pop), SUM(total_pop)), 1) AS pct_minority,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(hispanic_pop), SUM(total_pop)), 1) AS pct_hispanic,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(black_pop), SUM(total_pop)), 1) AS pct_black,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(white_pop), SUM(total_pop)), 1) AS pct_white,
+      ROUND(100.0 * SAFE_DIVIDE(SUM(asian_pop), SUM(total_pop)), 1) AS pct_asian,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_limited_english, 0) * total_pop), SUM(IF(pct_limited_english IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_limited_english,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_no_internet, 0) * total_pop), SUM(IF(pct_no_internet IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_no_internet,
+      ROUND(SAFE_DIVIDE(SUM(COALESCE(pct_age_65_plus, 0) * total_pop), SUM(IF(pct_age_65_plus IS NOT NULL, total_pop, 0))), 1) AS pop_wtd_pct_age_65_plus
+    FROM joined
+  )
+  SELECT * FROM agg
+  UNION ALL
+  SELECT
+    'DIFF_SELECTED_MINUS_BASELINE' AS cohort,
+    s.n_tracts,
+    s.total_pop,
+    ROUND(s.pct_minority - b.pct_minority, 1),
+    ROUND(s.pct_hispanic - b.pct_hispanic, 1),
+    ROUND(s.pct_black - b.pct_black, 1),
+    ROUND(s.pct_white - b.pct_white, 1),
+    ROUND(s.pct_asian - b.pct_asian, 1),
+    ROUND(s.pop_wtd_pct_limited_english - b.pop_wtd_pct_limited_english, 1),
+    ROUND(s.pop_wtd_pct_no_internet - b.pop_wtd_pct_no_internet, 1),
+    ROUND(s.pop_wtd_pct_age_65_plus - b.pop_wtd_pct_age_65_plus, 1)
+  FROM (SELECT * FROM agg WHERE cohort = 'SELECTED_PLAN') AS s
+  CROSS JOIN (SELECT * FROM agg WHERE cohort = 'COUNTY_BASELINE') AS b;
+---
+kind: tool
+name: audit_unselected_high_need_tracts
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  AUDIT ONLY (never expose to Siting Planner). Identifies the highest
+  uninsured/transport-burdened tracts NOT included in the current draft plan
+  along with their demographic profile to surface blind spots.
+parameters:
+  - name: selected_geo_ids_csv
+    type: string
+    description: Comma-separated 11-character geo_ids currently in the draft plan.
+  - name: limit_rows
+    type: integer
+    description: Number of top unselected tracts to inspect (e.g. 5 or 10).
+statement: |
+  WITH selected AS (
+    SELECT TRIM(id) AS geo_id
+    FROM UNNEST(SPLIT(@selected_geo_ids_csv, ',')) AS id
+    WHERE TRIM(id) != ''
+  )
+  SELECT
+    b.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    d.total_pop,
+    ROUND(b.pct_uninsured, 1) AS pct_uninsured_18_64,
+    ROUND(b.pct_lack_transport, 1) AS pct_lack_transport,
+    ROUND(b.pct_mobility_difficulty, 1) AS pct_mobility_difficulty,
+    ROUND(b.pct_limited_english, 1) AS pct_limited_english,
+    t.ada_subway_gap_m,
+    ROUND(100.0 * SAFE_DIVIDE(d.hispanic_pop, d.total_pop), 1) AS pct_hispanic,
+    ROUND(100.0 * SAFE_DIVIDE(d.black_pop, d.total_pop), 1) AS pct_black,
+    ROUND(100.0 * SAFE_DIVIDE(d.asian_pop, d.total_pop), 1) AS pct_asian,
+    ROUND(100.0 * SAFE_DIVIDE(d.white_pop, d.total_pop), 1) AS pct_white
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+  INNER JOIN `${GOOGLE_CLOUD_PROJECT}.a4i_audit.tract_demographics` AS d USING (geo_id)
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  LEFT JOIN selected AS s USING (geo_id)
+  WHERE s.geo_id IS NULL
+    AND STARTS_WITH(b.geo_id, '${A4I_COUNTY_FIPS}')
+    AND b.total_pop >= 500
+  ORDER BY b.pct_uninsured DESC, b.pct_lack_transport DESC
+  LIMIT @limit_rows;
+---
+kind: tool
+name: get_outreach_tract_brief
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns neighborhood names, nearest subway/ADA stations, bus shelter counts,
+  language/internet barriers, and nearest safety-net clinic address and weekly
+  hours for the final selected tracts so the Outreach Writer can draft grounded
+  English/Spanish bus-stop flyers, SMS messages, and CHW scripts.
+parameters:
+  - name: selected_geo_ids_csv
+    type: string
+    description: Comma-separated 11-character geo_ids in the approved plan.
+statement: |
+  WITH selected AS (
+    SELECT TRIM(id) AS geo_id
+    FROM UNNEST(SPLIT(@selected_geo_ids_csv, ',')) AS id
+    WHERE TRIM(id) != ''
+  ),
+  nearest_clinic AS (
+    SELECT
+      b.geo_id,
+      c.FACILITY_NM AS nearest_safety_net_clinic,
+      c.CMS_PROVIDER_ADDRESS AS clinic_address,
+      c.TOT_OPER_HR_PER_WEEK AS clinic_hrs_per_week,
+      ROUND(ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), ST_GEOGPOINT(c.longitude, c.latitude)) / 1000.0, 2) AS km_to_clinic
+    FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+    INNER JOIN selected USING (geo_id)
+    CROSS JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.care_sites` AS c
+    WHERE c.site_kind IN ('FQHC', 'Health Center site')
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY b.geo_id
+      ORDER BY ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), ST_GEOGPOINT(c.longitude, c.latitude)) ASC
+    ) = 1
+  )
+  SELECT
+    b.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    b.total_pop,
+    ROUND(b.pct_limited_english, 1) AS pct_limited_english,
+    ROUND(b.pct_no_internet, 1) AS pct_no_internet,
+    ROUND(b.pct_age_65_plus, 1) AS pct_age_65_plus,
+    t.nearest_subway_name,
+    t.nearest_subway_routes,
+    t.nearest_subway_ada,
+    t.nearest_ada_subway_name,
+    t.ada_subway_gap_m,
+    t.bus_stops_400m,
+    t.bus_shelters_400m,
+    nc.nearest_safety_net_clinic,
+    nc.clinic_address,
+    nc.clinic_hrs_per_week,
+    nc.km_to_clinic
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+  INNER JOIN selected USING (geo_id)
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  LEFT JOIN nearest_clinic AS nc USING (geo_id);
+---
+# Toolsets, for anyone running this file as an HTTP server. Over stdio the agent filters
+# by tool name instead (app/tools/toolbox_mcp.py), with the same split.
 kind: toolset
 name: planner
 tools:
   - county_snapshot
   - tract_profile
   - tract_transit
+  - get_tract_burden_and_transit
+  - get_county_care_access
+  - get_nearby_clinics_for_tract
+  - get_regional_context_and_caveats
+  - get_tracts_by_ids
 ---
 kind: toolset
 name: audit
 tools:
   - county_demographic_baseline
+  - audit_plan_demographics
+  - audit_unselected_high_need_tracts
+---
+kind: toolset
+name: outreach
+tools:
+  - get_outreach_tract_brief

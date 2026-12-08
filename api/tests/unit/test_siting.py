@@ -200,8 +200,17 @@ def test_mcp_tools_are_split_between_planner_and_auditor():
     assert not set(mcp_tools.PLANNER_TOOLS) & set(mcp_tools.AUDIT_TOOLS)
     docs = [d for d in TOOLBOX.read_text(encoding="utf-8").split("\n---\n") if "kind: tool\n" in d]
     names = {re.search(r"^name: (\S+)", d, re.MULTILINE).group(1): d for d in docs}
-    assert set(names) == set(mcp_tools.PLANNER_TOOLS) | set(mcp_tools.AUDIT_TOOLS)
-    for tool in mcp_tools.PLANNER_TOOLS:  # no planner tool may read the audit dataset
+    everything = (
+        set(mcp_tools.PLANNER_TOOLS) | set(mcp_tools.AUDIT_TOOLS) | set(mcp_tools.OUTREACH_TOOLS)
+    )
+    assert set(names) == everything
+    assert len(mcp_tools.PLANNER_TOOLS + mcp_tools.AUDIT_TOOLS + mcp_tools.OUTREACH_TOOLS) == len(
+        everything
+    )  # no tool on two sides of the line
+    # No planner or explainer tool may read the audit dataset. Every audit tool does.
+    for tool in mcp_tools.AUDIT_TOOLS:
+        assert "a4i_audit" in names[tool], tool
+    for tool in mcp_tools.PLANNER_TOOLS + mcp_tools.OUTREACH_TOOLS:
         assert "a4i_audit" not in names[tool], tool
         for col in AUDIT_COLUMNS:
             assert col not in names[tool], (tool, col)
@@ -215,7 +224,10 @@ def test_the_planner_agent_is_not_handed_the_audit_tool():
     assert "run_equity_audit" in auditor_tools
     writer_tools = list(agent.explainer.tools)
     assert "run_equity_audit" not in planner_tools and "score_and_rank_tracts" in planner_tools
-    assert writer_tools == []
+    assert "run_equity_audit" not in {getattr(t, "__name__", "") for t in writer_tools}
+    # The explainer's MCP tools are filtered to the outreach list, never the audit list.
+    for toolset in writer_tools:
+        assert toolset.tool_filter.tool_names == set(mcp_tools.OUTREACH_TOOLS)
 
 
 # --- the audit maths, against a hand-built county ------------------------------------------
@@ -362,3 +374,16 @@ def test_mcp_tools_show_only_for_the_county_the_request_is_about():
     assert only_bronx(tool, in_bronx) is True
     assert only_bronx(tool, in_fulton) is False
     assert only_bronx(audit_tool, in_bronx) is False  # never a planner tool
+
+
+def test_the_agents_copy_of_the_extended_tools_has_not_drifted():
+    """mcp_toolbox/ documents the eight extended tools; the agent runs a copy of them."""
+    source = TOOLBOX.parents[3] / "mcp_toolbox" / "bronx_extended_tools.yaml"
+    if not source.is_file():
+        pytest.skip("mcp_toolbox/ is not in this checkout")
+    wanted = set(
+        re.findall(r"^name: (get_\w+|audit_\w+)$", source.read_text(encoding="utf-8"), re.M)
+    )
+    have = set(re.findall(r"^name: (\S+)$", TOOLBOX.read_text(encoding="utf-8"), re.M))
+    wanted = {name for name in wanted if not name.endswith("_extended")}  # those are toolsets
+    assert len(wanted) == 8 and wanted <= have

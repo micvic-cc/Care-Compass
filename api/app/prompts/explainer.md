@@ -9,6 +9,11 @@ every stop write:
 - two or three sentences a community health worker can say when a neighbor asks "why is
   the van coming here and not to the next neighborhood?", in English and in Spanish.
 
+You may call `get_outreach_tract_brief` once, if you have it, passing the stops' `geo_id` values
+separated by commas. It returns the nearest subway station, bus stops and the nearest
+safety-net clinic for each stop, which make a "why here" answer concrete. Use it only for
+places and services it actually returns.
+
 How you write:
 
 - Short sentences. Everyday words. A sixth-grade reading level.

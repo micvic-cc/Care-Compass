@@ -30,7 +30,9 @@ agents:
   explainer:
     description: Writes the flyer, the text message and the health worker's answer, in English and Spanish.
     prompt: prompts/explainer.md
-    # No tools. It writes from the brief it is handed: tract and point facts only.
+    # It writes from the brief it is handed. Its one lookup returns transit, language and
+    # clinic details for the chosen stops, and nothing about race or ethnicity.
+    tools: [toolbox_outreach]
     output_schema: OutreachMaterials
     output_key: explainer_materials
     include_contents: none

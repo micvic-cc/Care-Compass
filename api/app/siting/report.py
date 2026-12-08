@@ -165,6 +165,14 @@ def limits(context: dict, candidates: dict) -> list[str]:
             "Neighborhood names are the nearest named area to the tract center and may not "
             "match what residents call the place."
         )
+    named = any(s.get("neighborhood") for c in candidates["candidates"] for s in c["stops"])
+    if named and not sig.get("transit_published"):
+        out.append(
+            "**Place names here are cities, not neighborhoods.** Each is the Census place "
+            "that contains the center of the tract, with a compass direction from the city's "
+            'center for large cities ("Atlanta (southwest)"). No transit figures are loaded '
+            "for this county."
+        )
     out.append(
         f"**Air quality cannot separate neighborhoods here.** Average PM2.5 runs from "
         f"{air['min_mean_pm']} to {air['max_mean_pm']} across {air['tracts']} tracts because "

@@ -19,8 +19,9 @@ The two counties tell different stories, and showing both is worth doing:
 | | Bronx | Fulton |
 |---|---|---|
 | Distance to a safety-net clinic | Does not separate neighborhoods (nine tracts in ten within 1.2 km), so it is reported, not ranked on | Separates them (one tract in ten is 15 km or more away), so it is ranked on |
-| Equity audit of the three rankings | All three pass | All three are rejected; the plan ships the smallest shortfall, labelled a draft |
+| Equity audit of the three rankings | All three pass | "Cannot get there" passes; "Most people" and "Screenable conditions" are rejected. If the planner's first choice is one of those two, the chat shows the rejection and the replacement |
 | Respiratory illness data | None at all | Regional, and months old |
+| Stop names | Neighborhoods, from the team's transit table | Cities with a compass direction ("Atlanta (southwest)"); no transit figures |
 
 To add a county, add a profile in `app/siting/params.py`, a dataset setting in
 `app/app_utils/settings.py`, and load its audit rows with `scripts/load_audit.py`.
@@ -33,6 +34,7 @@ From the repo root:
 bash scripts/get_toolbox.sh           # Google's MCP Toolbox binary, about 300 MB (or: make toolbox)
 python scripts/load_audit.py --project YOUR_PROJECT_ID --county 36005
 python scripts/load_audit.py --project YOUR_PROJECT_ID --county 13121
+bash scripts/load_fulton_extras.sh YOUR_PROJECT_ID    # transport measure, place names
 ```
 
 In `api/.env`, set `GOOGLE_CLOUD_PROJECT`, and `BRONX_DATASET` and
@@ -46,8 +48,12 @@ In BigQuery, in the project named by `GOOGLE_CLOUD_PROJECT`:
   holds whichever county was loaded last, and was half Bronx and half Fulton for part of
   the event. The agent refuses to plan when the tables hold another county or disagree
   with each other.
-- **`bronx_tract_transit`** in the Bronx dataset. It adds neighborhood names and distance
-  to an accessible subway station. A county without such a table is planned by tract id.
+- **`bronx_tract_transit`** in the Bronx dataset (`scripts/load_bronx_transit.py`). It adds
+  neighborhood names and distance to an accessible subway station.
+- **`fulton_tract_transit`** in the Fulton dataset (`scripts/load_fulton_extras.sh`). Same
+  columns, with a place name per tract and the transit columns empty. The same script
+  adds the CDC transport measure the Fulton snapshot lacked. A county with neither table
+  is planned by tract id.
 - **`a4i_audit.tract_demographics`**, built by `scripts/load_audit.py`. Race and ethnicity
   by tract, for the audit only.
 
@@ -55,9 +61,9 @@ In BigQuery, in the project named by `GOOGLE_CLOUD_PROJECT`:
 
 | Agent | Stance | Tools it may call | Writes to state |
 |---|---|---|---|
-| `planner` | Chooses between three rankings; exact about evidence | `score_and_rank_tracts` (ours) and the MCP Toolbox tools `county_snapshot`, `tract_profile`, `tract_transit` | `candidates`, `draft_plan` |
-| `auditor` | Skeptical; cites and qualifies | `run_equity_audit` (ours) and the MCP Toolbox tool `county_demographic_baseline` | `audit_numbers`, `audit_report`, `audit_status` |
-| `explainer` | Warm, plain, sixth-grade, no hedging | none | `outreach_materials` |
+| `planner` | Chooses between three rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
+| `auditor` | Skeptical; cites and qualifies | `run_equity_audit` (ours) and three MCP Toolbox audit tools | `audit_numbers`, `audit_report`, `audit_status` |
+| `explainer` | Warm, plain, sixth-grade, no hedging | one MCP Toolbox lookup, `get_outreach_tract_brief` | `outreach_materials` |
 
 Their prompts are in `app/prompts/` and their tools are listed in
 `app/config/agents.yaml`. Everything between them is plain code in
@@ -65,6 +71,18 @@ Their prompts are in `app/prompts/` and their tools are listed in
 (`burden_summary`, `access_summary`, `regional_context`), the check that refuses bad
 tables, the route that sends a rejected ranking back for the next one, and the assembled
 plan. `app/agent.py` has the graph.
+
+## What the map UI reads
+
+The UI draws from three session-state keys, written by code from what the agents decided:
+
+- `plan`: the draft on the table, in the shape of `schemas.Plan`. It is rewritten when a
+  ranking is rejected, so the map redraws as the plan changes.
+- `audit`: `approve` or `revise`, with one finding per stop, in the shape of `schemas.Audit`.
+- `explanation`: the flyers, English then Spanish.
+
+Checked through `/run_sse` with the UI's parsing rules. A run takes 60 to 110 seconds;
+the UI's stream route gives up at 120.
 
 ## The rule the design rests on
 
@@ -101,10 +119,12 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 ## The MCP servers
 
 - **MCP Toolbox for Databases** is the one the agents use. `app/toolbox/tools.yaml`
-  holds fixed SQL, so a model picks a tool and never writes a query.
+  holds fixed SQL for twelve tools, so a model picks a tool and never writes a query.
+  Eight of them (`get_*`, `audit_*`) are a copy of `mcp_toolbox/bronx_extended_tools.yaml`,
+  which records their sources and licences; a test fails if the copy loses one.
   `tools/toolbox_mcp.py` starts the binary over stdio, one server per county, and shows an
   agent only the tools for the county the request is about. To add a tool, add it to
-  `tools.yaml` and to `PLANNER_TOOLS` or `AUDIT_TOOLS`.
+  `tools.yaml` and to `PLANNER_TOOLS`, `AUDIT_TOOLS` or `OUTREACH_TOOLS`.
 - **BigQuery's own MCP server** (`tools/bigquery_mcp.py`) stays in the registry as
   `bigquery`, unused by the three agents for the reason above.
 
@@ -115,4 +135,5 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 - Any message starts a full plan. Follow-up questions are not handled.
 - `evals/` still holds the template's smoke set, written for the placeholder agents.
 - The flyer leaves place, time and cost blank on purpose. Nobody has confirmed them.
-- The transit table's source and licence have not been written down.
+- Fulton has no transit figures, only place names.
+- A Bronx run has taken up to 106 seconds. The map UI's 120-second limit leaves little room.

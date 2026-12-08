@@ -4,6 +4,8 @@ Which agent gets which tool is the design, not a detail:
 
     score_and_rank_tracts, toolbox_planner   planning-side data only. For the planner.
     run_equity_audit, toolbox_audit          can read race and ethnicity. For the auditor only.
+    toolbox_outreach                         transit and clinic details for chosen stops.
+                                             For the explainer.
     bigquery                                 BigQuery's own MCP server: read-only, but any
                                              SQL the model writes. Not given to the planner,
                                              because it could read the audit dataset.
@@ -33,4 +35,5 @@ def build_tool_registry(settings: Settings) -> dict[str, Callable[[], ToolEntry]
         "run_equity_audit": lambda: run_equity_audit,
         "toolbox_planner": lambda: toolbox_mcp.toolsets(toolbox_mcp.PLANNER_TOOLS),
         "toolbox_audit": lambda: toolbox_mcp.toolsets(toolbox_mcp.AUDIT_TOOLS),
+        "toolbox_outreach": lambda: toolbox_mcp.toolsets(toolbox_mcp.OUTREACH_TOOLS),
     }

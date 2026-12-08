@@ -6,6 +6,7 @@ handed only the tools on its side of the line:
 
     PLANNER_TOOLS   read the health dataset. No race or ethnicity column exists there.
     AUDIT_TOOLS     read the audit dataset. Given to the auditor only.
+    OUTREACH_TOOLS  details for stops already chosen. Given to the explainer.
 
 One server runs per county, each pointed at that county's dataset. A filter shows an
 agent only the tools of the county the current request is about, so the same tool name
@@ -25,8 +26,23 @@ from mcp import StdioServerParameters
 
 from ..siting import params as config
 
-PLANNER_TOOLS = ["county_snapshot", "tract_profile", "tract_transit"]
-AUDIT_TOOLS = ["county_demographic_baseline"]
+PLANNER_TOOLS = [
+    "county_snapshot",
+    "tract_profile",
+    "tract_transit",
+    "get_tract_burden_and_transit",
+    "get_county_care_access",
+    "get_nearby_clinics_for_tract",
+    "get_regional_context_and_caveats",
+    "get_tracts_by_ids",
+]
+AUDIT_TOOLS = [
+    "county_demographic_baseline",
+    "audit_plan_demographics",
+    "audit_unselected_high_need_tracts",
+]
+# Transit, language and clinic details for stops already chosen. No race or ethnicity.
+OUTREACH_TOOLS = ["get_outreach_tract_brief"]
 
 # Both live inside the package, so `adk deploy` ships them with the agent.
 _ROOT = pathlib.Path(__file__).resolve().parent.parent

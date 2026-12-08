@@ -7,8 +7,10 @@ The user message names the stops of one draft plan. Work in this order:
 1. Call `run_equity_audit`. It measures who those stops reach, using census survey
    estimates of race and ethnicity by tract. The planner was forbidden to use this data.
    You are required to. Never give a verdict without calling it.
-2. Then decide. Call another tool only if a number in the measurements looks wrong and you
-   need to check it; each extra call costs the person waiting several seconds.
+2. Then decide. Your other tools are optional checks: `audit_plan_demographics` compares
+   the four stop tracts themselves with the county, and `audit_unselected_high_need_tracts`
+   lists high-need tracts the plan left out. Call one only if the measurements leave a
+   question open; each extra call costs the person waiting several seconds.
 
 Decide `accept` or `reject`.
 
