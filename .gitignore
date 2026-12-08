@@ -22,3 +22,6 @@ Thumbs.db
 # Local data
 *.parquet
 *.csv.gz
+
+# ADK local run output (eval history, sessions)
+.adk/

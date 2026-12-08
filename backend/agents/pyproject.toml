@@ -1,0 +1,32 @@
+[project]
+name = "clinic-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk[bigquery-analytics,mcp]==2.7.0",
+    "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "google-adk[eval]==2.7.0",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = ["integration: calls Vertex AI and BigQuery; run with make test-all"]
+addopts = "-m 'not integration'"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["README.md"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
