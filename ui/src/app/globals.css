@@ -31,6 +31,7 @@
   --rise-card: 12px;
   --press-scale: 0.96;
   --fade-size: 96px;
+  --fade-bottom: 56px;
 }
 
 * {

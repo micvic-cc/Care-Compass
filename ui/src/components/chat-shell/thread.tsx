@@ -7,6 +7,7 @@ import styles from "./thread.module.css";
 import type { ThreadItem } from "./thread-items";
 import { ErrorNotice, PendingLine, SessionNote } from "./thread-notices";
 import { TurnView } from "./turn-view";
+import { threadScrollSelector } from "./use-turn-reveal";
 
 type ThreadProps = {
   items: ThreadItem[];
@@ -57,7 +58,8 @@ export function Thread({ items, pending, actions, onRetry, onRevealed, onSuggest
 
   useEffect(() => {
     if (!replyRevealingRef.current) {
-      endRef.current?.scrollIntoView({ block: "end" });
+      const scroller = endRef.current?.closest<HTMLElement>(threadScrollSelector);
+      scroller?.scrollTo({ top: scroller.scrollHeight });
     }
   }, [items.length, pending]);
 

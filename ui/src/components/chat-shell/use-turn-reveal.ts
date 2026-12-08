@@ -3,13 +3,12 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { settleDelayMs, type TurnReveal } from "./reveal-timing";
 
-const threadScrollSelector = "[data-thread-scroll]";
-const bottomGapPx = 24;
+export const threadScrollSelector = "[data-thread-scroll]";
 
 /**
  * Scrolls the thread so that a turn that starts to appear is in view.
- * The top of the turn stays below the fade, so a tall turn shows its
- * start first.
+ * The turn stays clear of the top and bottom fades, and a tall turn
+ * shows its start first.
  */
 function scrollTurnIntoView(element: HTMLElement) {
   const scroller = element.closest<HTMLElement>(threadScrollSelector);
@@ -18,8 +17,10 @@ function scrollTurnIntoView(element: HTMLElement) {
   }
   const box = element.getBoundingClientRect();
   const port = scroller.getBoundingClientRect();
-  const fadeSize = parseFloat(getComputedStyle(scroller).getPropertyValue("--fade-size")) || 0;
-  const delta = Math.min(box.bottom - port.bottom + bottomGapPx, box.top - port.top - fadeSize);
+  const scrollerStyle = getComputedStyle(scroller);
+  const fadeTop = parseFloat(scrollerStyle.getPropertyValue("--fade-size")) || 0;
+  const fadeBottom = parseFloat(scrollerStyle.getPropertyValue("--fade-bottom")) || 0;
+  const delta = Math.min(box.bottom - port.bottom + fadeBottom, box.top - port.top - fadeTop);
   if (delta > 0) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     scroller.scrollBy({ top: delta, behavior: reduced ? "auto" : "smooth" });

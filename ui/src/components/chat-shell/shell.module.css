@@ -29,11 +29,18 @@
 }
 
 .fadeAll {
-  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-size));
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-size),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent
+  );
 }
 
 .fadeAll .content {
   padding-top: var(--fade-size);
+  padding-bottom: var(--fade-bottom);
 }
 
 .cutout {
