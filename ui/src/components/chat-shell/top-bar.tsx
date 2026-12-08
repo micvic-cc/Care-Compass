@@ -1,12 +1,11 @@
 import { Bear, BearAvatar } from "@/components/bear/bear";
-import { CalendarIcon, PlusIcon } from "@/components/icons/icons";
+import { CalendarIcon } from "@/components/icons/icons";
 import type { ChatSource } from "@/lib/chat-types";
 import styles from "./shell.module.css";
 
 type TopBarProps = {
   source?: ChatSource;
   sessionId?: string;
-  onNewPlan: () => void;
   onOpenSchedule: () => void;
 };
 
@@ -21,26 +20,21 @@ function sourceLabel(source?: ChatSource, sessionId?: string): string {
 }
 
 /**
- * The bar above the chat. Wide screens show the agent source and a "New
- * plan" button. Phones show the bear in the middle, with round buttons
- * for a new plan and for the schedule on each side.
+ * The bar above the chat. Wide screens show the agent source. Phones show
+ * the bear in the middle and a round schedule button on the right. The
+ * app keeps one long chat, so there is no button to start a new plan.
  */
-export function TopBar({ source, sessionId, onNewPlan, onOpenSchedule }: TopBarProps) {
+export function TopBar({ source, sessionId, onOpenSchedule }: TopBarProps) {
   return (
     <header className={styles.topBar}>
       <span className={`${styles.label} ${styles.wideOnly}`}>{sourceLabel(source, sessionId)}</span>
-      <button type="button" className={`${styles.roundButton} ${styles.narrowOnly}`} aria-label="New plan" onClick={onNewPlan}>
-        <PlusIcon size={18} />
-      </button>
+      <span className={`${styles.roundSpacer} ${styles.narrowOnly}`} aria-hidden="true" />
       <div className={`${styles.bearChip} ${styles.narrowOnly}`}>
         <BearAvatar size={56} />
         <span className={styles.bearName}>Nurse Bear</span>
       </div>
       <button type="button" className={`${styles.roundButton} ${styles.narrowOnly}`} aria-label="Schedule" onClick={onOpenSchedule}>
         <CalendarIcon size={18} />
-      </button>
-      <button type="button" className={`${styles.newPlan} ${styles.wideOnly}`} onClick={onNewPlan}>
-        New plan
       </button>
     </header>
   );

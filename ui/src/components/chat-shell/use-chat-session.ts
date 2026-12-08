@@ -101,13 +101,6 @@ export function useChatSession(online: boolean) {
     setComposerError(undefined);
   }
 
-  function startOver() {
-    setSessionId(undefined);
-    setItems([]);
-    setComposerError(undefined);
-    setSource(undefined);
-  }
-
   return {
     items,
     draft,
@@ -119,6 +112,5 @@ export function useChatSession(online: boolean) {
     submitDraft,
     retry,
     changeDraft,
-    startOver,
   };
 }

@@ -71,18 +71,10 @@
   line-height: 18px;
 }
 
-.newPlan {
+.roundSpacer {
   flex-shrink: 0;
-  padding: 8px 16px;
-  font: inherit;
-  font-size: var(--step--1);
-  line-height: 20px;
-  color: var(--ink);
-  white-space: nowrap;
-  background: transparent;
-  border: 1px solid var(--ink-border);
-  border-radius: 20px;
-  cursor: pointer;
+  width: 40px;
+  height: 40px;
 }
 
 .wideOnly {

@@ -38,7 +38,6 @@ export function Chat() {
         <TopBar
           source={chat.source}
           sessionId={chat.sessionId}
-          onNewPlan={chat.startOver}
           onOpenSchedule={() => setTab("schedule")}
         />
         {tab === "chat" ? (
