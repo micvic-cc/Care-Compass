@@ -183,8 +183,6 @@ rankings rejected, the third accepted), and a Bronx plan through the UI's chat r
 
 ## Not done yet
 
-- The UI's browser-side limit is 100 seconds (`clientTimeoutMs`). A Fulton run with
-  three audits takes about 95, so some will time out in the browser until it is raised.
 - Any message starts a full plan. Follow-up questions are not handled, and the operator
   cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `tests/eval/` holds 24 use-case cases. Their reasoning rubrics were written before this
