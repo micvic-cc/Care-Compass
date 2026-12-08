@@ -1,8 +1,23 @@
-import { AdkHttpError, createSession, readAdkConfig, runAgent, type AdkConfig } from "@/lib/adk-client";
+import {
+  AdkHttpError,
+  createSession,
+  fetchAdkSessionState,
+  readAdkConfig,
+  runAgent,
+  type AdkConfig,
+} from "@/lib/adk-client";
 import { chatFailure, httpStatusFor } from "@/lib/chat-errors";
-import type { ChatErrorCode, ChatRequest, ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
+import type {
+  ChatErrorCode,
+  ChatRequest,
+  ChatSource,
+  ChatSuccess,
+  ChatTurn,
+  ChatWorkspaceSync,
+} from "@/lib/chat-types";
 import type { CountyKey } from "@/lib/map-types";
 import { detectCountyFromMessage } from "@/lib/mock-agent";
+import { extractWorkspaceState } from "@/lib/stream-parser";
 
 const agentTimeoutMs = 300_000;
 const missingSessionStatus = 404;
@@ -28,11 +43,16 @@ function failureResponse(code: ChatErrorCode) {
   return Response.json(chatFailure(code), { status: httpStatusFor(code) });
 }
 
-function successResponse(sessionId: string, turns: ChatTurn[], source: ChatSource) {
+function successResponse(
+  sessionId: string,
+  turns: ChatTurn[],
+  source: ChatSource,
+  synced: ChatWorkspaceSync = {},
+) {
   if (turns.length === 0) {
     return failureResponse("empty_reply");
   }
-  const reply: ChatSuccess = { ok: true, sessionId, turns, source };
+  const reply: ChatSuccess = { ok: true, sessionId, turns, source, ...synced };
   return Response.json(reply);
 }
 
@@ -104,7 +124,9 @@ export async function POST(request: Request) {
     try {
       const agentMessage = withCountyContext(input.message, input.county);
       const { sessionId, turns } = await runWithSession(config, input.sessionId, agentMessage, signal);
-      return successResponse(sessionId, turns, "agent");
+      const state = await fetchAdkSessionState(config, sessionId, signal);
+      const synced = state ? extractWorkspaceState(state) : {};
+      return successResponse(sessionId, turns, "agent", synced);
     } catch (error) {
       console.error("Agent call failed", error);
       return failureResponse(errorCodeFor(error, signal));

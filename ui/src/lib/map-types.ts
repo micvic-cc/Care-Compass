@@ -138,10 +138,18 @@ export type AgentAudit = {
   caveats?: string[];
 };
 
+export type FlyerStopBlock = {
+  saturday: number;
+  geo_id: string | null;
+  english: string;
+  spanish: string;
+};
+
 export type BilingualFlyer = {
   english: string;
   spanish: string;
   raw: string;
+  stops?: FlyerStopBlock[];
 };
 
 export type TractProperties = {

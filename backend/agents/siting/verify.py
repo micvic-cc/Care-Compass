@@ -178,7 +178,7 @@ def check_materials(materials: dict | None, brief: dict | None, extra=()) -> dic
             continue
         facts = stop.get("facts", []) + stop.get("next_neighborhood", [])
         ratios = {(f["plain"]["n"], f["plain"]["m"]) for f in facts if f.get("plain")}
-        allowed = numbers_from(stop, list(extra))
+        allowed = numbers_from(stop, (brief or {}).get("what_the_van_offers"), list(extra))
         found = []
         for field, text in m.items():
             if field == "geo_id" or not isinstance(text, str):

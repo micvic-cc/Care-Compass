@@ -23,8 +23,8 @@ import { MapWorkspace } from "@/components/map-workspace/map-workspace";
 import { MissionLaunchScreen } from "@/components/map-workspace/mission-launch-screen";
 import { ScheduleScreen } from "@/components/map-workspace/schedule-screen";
 import { useClinicWorkspace } from "@/components/map-workspace/use-clinic-workspace";
-import type { ChatTurn, MapComponent, RankingComponent } from "@/lib/chat-types";
-import type { CountyKey, PipelineStages, PlanStop, StageState } from "@/lib/map-types";
+import type { ChatSuccess, MapComponent, RankingComponent } from "@/lib/chat-types";
+import type { ChatStreamEvent, CountyKey, PipelineStages, PlanStop, StageState } from "@/lib/map-types";
 import { orderMessage } from "@/lib/typed-order";
 
 export const saveAgainMessage = "Save the schedule again.";
@@ -49,14 +49,22 @@ export function Chat() {
   const [tab, setTab] = useState<TabId>("map");
   const ws = useClinicWorkspace();
 
-  const handleChatReplyTurns = useCallback(
-    (turns: ChatTurn[], activeCounty: CountyKey) => {
-      if (activeCounty !== ws.county) {
-        ws.switchCounty(activeCounty);
+  const handleChatStreamEvent = useCallback(
+    (ev: ChatStreamEvent, activeCounty: CountyKey) => {
+      ws.syncFromChatStreamEvent(ev, activeCounty);
+    },
+    [ws],
+  );
+
+  const handleChatReply = useCallback(
+    (reply: ChatSuccess, activeCounty: CountyKey) => {
+      ws.syncFromChatReply(reply, activeCounty);
+      if (reply.plan) {
+        return;
       }
       let mapComp: MapComponent | undefined;
       let rankComp: RankingComponent | undefined;
-      for (const turn of turns) {
+      for (const turn of reply.turns) {
         for (const comp of turn.components) {
           if (comp.kind === "map") mapComp = comp;
           if (comp.kind === "ranking") rankComp = comp;
@@ -78,7 +86,7 @@ export function Chat() {
     [ws],
   );
 
-  const chat = useChatSession(online, ws.county, handleChatReplyTurns);
+  const chat = useChatSession(online, ws.county, handleChatReply, handleChatStreamEvent);
   const motionReady = useMotionReady();
   const lastItem = chat.items.at(-1);
   const replied = lastItem?.type === "turn" && lastItem.turn.author !== "you";
@@ -166,15 +174,21 @@ export function Chat() {
       }
     }
 
+    const hasLiveStage =
+      ws.stages.planner !== "idle" || ws.stages.auditor !== "idle" || ws.stages.explainer !== "idle";
     const stages: PipelineStages = chat.pending
-      ? { planner: "running", auditor: "running", explainer: "idle" }
-      : entries.length > 0 && (sawPlanner || sawAuditor || sawExplainer)
-        ? {
-            planner: sawPlanner ? "done" : "idle",
-            auditor: sawAuditor ? (sawAuditorFlag ? "revise" : "done") : "idle",
-            explainer: sawExplainer ? "done" : "idle",
-          }
-        : ws.stages;
+      ? hasLiveStage
+        ? ws.stages
+        : { planner: "running", auditor: "idle", explainer: "idle" }
+      : hasLiveStage
+        ? ws.stages
+        : entries.length > 0 && (sawPlanner || sawAuditor || sawExplainer)
+          ? {
+              planner: sawPlanner ? "done" : "idle",
+              auditor: sawAuditor ? (sawAuditorFlag ? "revise" : "done") : "idle",
+              explainer: sawExplainer ? "done" : "idle",
+            }
+          : ws.stages;
 
     return { supportingAgents: entries, chatStages: stages };
   }, [chat.items, chat.pending, ws.stages, ws.turns]);

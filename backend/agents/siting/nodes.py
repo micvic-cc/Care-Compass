@@ -3,6 +3,7 @@
 State keys, and who writes and reads them:
 
     county_fips          choose_county           -> every step and tool (which county)
+    van_profile          choose_county           -> check_evidence (planner brief), brief_writer
     burden_summary, access_summary, regional_context
                          gather_* (in parallel)  -> score_and_rank_tracts tool, audit, report
     candidates           the planner's tool      -> record_plan
@@ -62,10 +63,15 @@ def _message_text(node_input) -> str:
 
 
 def choose_county(ctx: Context, node_input):
-    """Pick the county from the message. A county named earlier in the chat sticks."""
-    named = config.county_from_text(_message_text(node_input))
-    earlier = config.COUNTIES.get(ctx.state.get("county_fips") or "")
+    """Pick the county and any onboard van toolkit from the message. Earlier choices stick."""
+    msg = _message_text(node_input)
+    named = config.county_from_text(msg)
+    earlier_fips = ctx.state.get("county_fips") or ""
+    earlier = config.COUNTIES.get(earlier_fips)
     county = named or earlier or config.COUNTIES[config.DEFAULT_FIPS]
+    van_named = config.van_from_text(msg)
+    same_county = not earlier or earlier.fips == county.fips
+    van_profile = van_named or (ctx.state.get("van_profile") if same_county else None)
     others = ", ".join(c.name for c in config.COUNTIES.values() if c.fips != county.fips)
     if named:
         note = f"Planning for {county.name} County."
@@ -76,8 +82,13 @@ def choose_county(ctx: Context, node_input):
             f"No county named, so planning for {county.name} County. "
             f"Name another to switch: {others}."
         )
+    if van_profile:
+        note += f" Onboard van equipment: {van_profile['equipment_summary']}."
     yield Event(message=note)
-    yield Event(output=county.fips, state={"county_fips": county.fips})
+    yield Event(
+        output=county.fips,
+        state={"county_fips": county.fips, "van_profile": van_profile},
+    )
 
 
 # --- evidence, gathered in parallel. Each branch writes its own key. ----------------
@@ -154,12 +165,16 @@ def check_evidence(ctx: Context):
         message=f"Gathered {len(ctx.state['burden_summary'])} census tracts for "
         f"{config.COUNTY_NAME} County from three tables in parallel. {mcp}"
     )
+    van_profile = ctx.state.get("van_profile")
     brief = {
         "county": config.COUNTY_NAME,
         "county_fips": config.COUNTY_FIPS,
         "task": "Fill four Saturdays for one mobile clinic van.",
         "stops_needed": config.STOPS_PER_PLAN,
     }
+    if van_profile:
+        brief["van_equipment"] = van_profile["equipment_summary"]
+        brief["clinical_focus"] = van_profile["conditions_targeted"]
     yield Event(
         output=_text(brief),
         route="ok",
@@ -445,10 +460,11 @@ def brief_writer(ctx: Context):
             }
         )
     numbers = ctx.state.get("audit_numbers") or {}
+    van_profile = ctx.state.get("van_profile") or {}
     brief = {
         "county": config.COUNTY_NAME,
         "what_the_van_offers": (
-            "blood pressure checks and blood sugar checks with a nurse practitioner"
+            van_profile.get("what_the_van_offers") or config.DEFAULT_VAN_OFFERS
         ),
         "fill_in_exactly": ["[place]", "[date and time]", "[cost and insurance: confirm]"],
         # Language and internet barriers near the stops. This is why the flyer is bilingual

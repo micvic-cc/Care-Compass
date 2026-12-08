@@ -40,10 +40,49 @@ export class AdkHttpError extends Error {
   }
 }
 
-async function postJson(url: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+const cachedIdTokens = new Map<string, { token: string; expiresAt: number }>();
+
+/**
+ * On Cloud Run (`K_SERVICE` set), fetches a Google-signed OIDC identity token
+ * for `AGENT_URL` so `clinic-plan-api` can remain private (`--no-allow-unauthenticated`).
+ * Returns empty headers in local development or if the metadata server is unavailable.
+ */
+export async function adkAuthHeaders(baseUrl: string): Promise<Record<string, string>> {
+  if (!process.env.K_SERVICE || !baseUrl.startsWith("https://")) {
+    return {};
+  }
+  let audience: string;
+  try {
+    audience = new URL(baseUrl).origin;
+  } catch {
+    return {};
+  }
+  const now = Date.now();
+  const cached = cachedIdTokens.get(audience);
+  if (cached && cached.expiresAt > now) {
+    return { Authorization: `Bearer ${cached.token}` };
+  }
+  try {
+    const metaUrl = `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(audience)}`;
+    const res = await fetch(metaUrl, {
+      headers: { "Metadata-Flavor": "Google" },
+      signal: AbortSignal.timeout(2_000),
+    });
+    if (!res.ok) return {};
+    const token = (await res.text()).trim();
+    if (!token) return {};
+    cachedIdTokens.set(audience, { token, expiresAt: now + 45 * 60 * 1000 });
+    return { Authorization: `Bearer ${token}` };
+  } catch {
+    return {};
+  }
+}
+
+async function postJson(url: string, baseUrl: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+  const auth = await adkAuthHeaders(baseUrl);
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...auth },
     body: JSON.stringify(body),
     signal,
   });
@@ -57,10 +96,30 @@ async function postJson(url: string, body: unknown, signal?: AbortSignal): Promi
 export async function createSession(config: AdkConfig, signal?: AbortSignal): Promise<string> {
   const session = (await postJson(
     `${config.baseUrl}/apps/${config.appName}/users/${config.userId}/sessions`,
+    config.baseUrl,
     {},
     signal,
   )) as { id: string };
   return session.id;
+}
+
+export async function fetchAdkSessionState(
+  config: AdkConfig,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const auth = await adkAuthHeaders(config.baseUrl);
+    const res = await fetch(
+      `${config.baseUrl}/apps/${config.appName}/users/${config.userId}/sessions/${sessionId}`,
+      { headers: auth, signal },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { state?: Record<string, unknown> };
+    return data.state ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function runAgent(
@@ -71,6 +130,7 @@ export async function runAgent(
 ): Promise<ChatTurn[]> {
   const events = (await postJson(
     `${config.baseUrl}/run`,
+    config.baseUrl,
     {
       appName: config.appName,
       userId: config.userId,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ChatSuccess } from "@/lib/chat-types";
 import type {
   AgentAudit,
   AgentPlan,
@@ -74,6 +75,7 @@ export function useClinicWorkspace() {
   const [flyer, setFlyer] = useState<BilingualFlyer | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const countyRef = useRef<CountyKey>("bronx");
   const focusSeqRef = useRef(0);
   const fetchedParkingTractsRef = useRef(new Set<string>());
 
@@ -115,7 +117,8 @@ export function useClinicWorkspace() {
 
   const switchCounty = useCallback(
     (next: CountyKey) => {
-      if (next === county) return;
+      if (next === countyRef.current) return;
+      countyRef.current = next;
       abortRef.current?.abort();
       setCounty(next);
       setMapError(null);
@@ -139,7 +142,7 @@ export function useClinicWorkspace() {
       setStreamError(null);
       setPending(false);
     },
-    [county, metric],
+    [metric],
   );
 
   const sendPrompt = useCallback(
@@ -556,6 +559,72 @@ export function useClinicWorkspace() {
     });
   }, []);
 
+  const syncFromChatStreamEvent = useCallback(
+    (ev: ChatStreamEvent, targetCounty: CountyKey) => {
+      if (targetCounty !== countyRef.current) {
+        switchCounty(targetCounty);
+      }
+      if (ev.type === "meta") {
+        setSessionId(ev.sessionId);
+        setSource(ev.source);
+      } else if (ev.type === "stage") {
+        setStages((prev) => ({ ...prev, [ev.agent]: ev.state }));
+      } else if (ev.type === "plan") {
+        setPlan(ev.plan);
+        setAuditStale(false);
+      } else if (ev.type === "ranked_locations") {
+        setRankedLocations(ev.locations);
+      } else if (ev.type === "audit") {
+        setAudit(ev.audit);
+        setAuditStale(false);
+      } else if (ev.type === "explanation") {
+        setFlyer(ev.flyer);
+      } else if (ev.type === "error") {
+        setStages(IDLE_STAGES);
+      }
+    },
+    [switchCounty],
+  );
+
+  const syncFromChatReply = useCallback(
+    (reply: ChatSuccess, targetCounty: CountyKey) => {
+      if (targetCounty !== countyRef.current) {
+        switchCounty(targetCounty);
+      }
+      if (reply.sessionId) {
+        setSessionId(reply.sessionId);
+      }
+      if (reply.source) {
+        setSource(reply.source);
+      }
+      if (reply.plan) {
+        setPlan(reply.plan);
+        setAuditStale(false);
+      }
+      if (reply.rankedLocations && reply.rankedLocations.length > 0) {
+        setRankedLocations(reply.rankedLocations);
+      }
+      if (reply.audit) {
+        setAudit(reply.audit);
+        setAuditStale(false);
+      }
+      if (reply.flyer) {
+        setFlyer(reply.flyer);
+      }
+      if (reply.turns.length > 0) {
+        setTurns(
+          reply.turns.map((t) => ({
+            id: t.id,
+            author: t.author,
+            text: t.text,
+            toolCalls: t.toolCalls.map((c) => ({ name: c.name, args: c.args ?? {} })),
+          })),
+        );
+      }
+    },
+    [switchCounty],
+  );
+
   const reset = useCallback(() => {
     abortRef.current?.abort();
     setSessionId(undefined);
@@ -647,6 +716,8 @@ export function useClinicWorkspace() {
     removeStopForDay,
     applyDayOrder,
     syncPlanFromChat,
+    syncFromChatStreamEvent,
+    syncFromChatReply,
     reAuditCustomStops,
     sessionId,
     source,

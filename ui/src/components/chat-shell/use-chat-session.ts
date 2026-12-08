@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import type { ChatSource, ChatTurn } from "@/lib/chat-types";
-import type { CountyKey } from "@/lib/map-types";
+import { useEffect, useRef, useState } from "react";
+import type { ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
+import type { ChatStreamEvent, CountyKey } from "@/lib/map-types";
 import { detectCountyFromMessage } from "@/lib/mock-agent";
 import { parseTypedOrder } from "@/lib/typed-order";
 import { planReplyReveals, planReveal } from "./reveal-timing";
@@ -28,7 +28,8 @@ function userTurn(id: string, message: string): ThreadItem {
 export function useChatSession(
   online: boolean,
   county: CountyKey = "bronx",
-  onReplyTurns?: (turns: ChatTurn[], activeCounty: CountyKey) => void,
+  onReply?: (reply: ChatSuccess, activeCounty: CountyKey) => void,
+  onStreamEvent?: (event: ChatStreamEvent, activeCounty: CountyKey) => void,
 ) {
   const [items, setItems] = useState<ThreadItem[]>([]);
   const [draft, setDraft] = useState("");
@@ -37,6 +38,12 @@ export function useChatSession(
   const [source, setSource] = useState<ChatSource | undefined>();
   const [sessionId, setSessionId] = useState<string | undefined>();
   const nextId = useRef(0);
+  const onReplyRef = useRef(onReply);
+  const onStreamEventRef = useRef(onStreamEvent);
+  useEffect(() => {
+    onReplyRef.current = onReply;
+    onStreamEventRef.current = onStreamEvent;
+  }, [onReply, onStreamEvent]);
 
   function itemId(prefix: string) {
     nextId.current += 1;
@@ -47,7 +54,10 @@ export function useChatSession(
     setPending(true);
     const sentSessionId = sessionId;
     const effectiveCounty = detectCountyFromMessage(message, county);
-    const result = await sendChat(message, sentSessionId, effectiveCounty);
+    onStreamEventRef.current?.({ type: "stage", agent: "planner", state: "running" }, effectiveCounty);
+    const result = await sendChat(message, sentSessionId, effectiveCounty, (ev) => {
+      onStreamEventRef.current?.(ev, effectiveCounty);
+    });
     setPending(false);
     if (result.ok) {
       const replaced = sentSessionId !== undefined && result.data.sessionId !== sentSessionId;
@@ -61,9 +71,10 @@ export function useChatSession(
         reveal: reveals[index],
       }));
       setItems((current) => [...current, ...note, ...turns]);
-      onReplyTurns?.(result.data.turns, effectiveCounty);
+      onReplyRef.current?.(result.data, effectiveCounty);
       return;
     }
+    onStreamEventRef.current?.({ type: "error", message: result.code }, effectiveCounty);
     setDraft((current) => current || message);
     if (result.code === "bad_request") {
       setComposerError(emptyMessageText);

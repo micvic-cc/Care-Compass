@@ -10,6 +10,7 @@ constants. They resolve to the active county's profile. Each graph step and tool
 """
 
 import contextvars
+import re
 from dataclasses import dataclass
 
 from ..core.settings import get_agent_settings
@@ -72,6 +73,166 @@ def county_from_text(text: str) -> County | None:
         if county.fips in lowered or any(alias in lowered for alias in county.aliases):
             return county
     return None
+
+
+DEFAULT_VAN_OFFERS = "blood pressure checks and blood sugar checks with a nurse practitioner"
+
+
+@dataclass(frozen=True)
+class VanKit:
+    id: str
+    title: str
+    keywords: tuple[str, ...]
+    conditions: str
+    plain_offer: str
+
+
+VAN_KITS: tuple[VanKit, ...] = (
+    VanKit(
+        id="cardiometabolic",
+        title="Cardiometabolic & Blood Pressure Kit",
+        keywords=(
+            "cardiometabolic",
+            "blood pressure kit",
+            "blood-pressure cuff",
+            "blood pressure cuff",
+            "glucometer",
+            "hba1c",
+            "a1c",
+        ),
+        conditions="high blood pressure and Type 2 diabetes",
+        plain_offer="blood pressure and blood sugar checks",
+    ),
+    VanKit(
+        id="respiratory",
+        title="Asthma & Pulmonary Screening Kit",
+        keywords=(
+            "asthma & pulmonary",
+            "pulmonary screening",
+            "spirometry",
+            "pulse oximet",
+            "oximeter",
+            "nebulizer",
+            "inhaler",
+        ),
+        conditions="adult asthma and chronic COPD flare prevention",
+        plain_offer="asthma and breathing checks and inhaler coaching",
+    ),
+    VanKit(
+        id="primary_care",
+        title="Preventive Exam & Uninsured Navigation",
+        keywords=(
+            "preventive exam & uninsured",
+            "uninsured navigation",
+            "mobile exam table",
+            "sliding-scale",
+            "medicaid enrollment",
+        ),
+        conditions="uninsured working-age adults and overdue routine checkups",
+        plain_offer="preventive adult health checkups and help connecting to local clinics",
+    ),
+    VanKit(
+        id="mobility_access",
+        title="Wheelchair Lift & Street-Level Exam Bay",
+        keywords=(
+            "wheelchair lift",
+            "street-level exam",
+            "ada lift",
+            "sidewalk boarding",
+            "fall-risk",
+        ),
+        conditions="mobility difficulty and no-step transit access barriers",
+        plain_offer="no-step wheelchair lift boarding and mobility checkups",
+    ),
+    VanKit(
+        id="community_chw",
+        title="Bilingual CHW & Printed Bus-Stop Kit",
+        keywords=(
+            "bilingual chw",
+            "printed bus-stop kit",
+            "bilingual health navigation",
+        ),
+        conditions="limited-English and no-home-internet outreach barriers",
+        plain_offer="walk-up health navigation in English and Spanish",
+    ),
+)
+
+# Never carry demographic terms or unconfirmed cost promises from user text into planning
+# or flyers, and strip standalone digits so custom tool notes cannot introduce unverified counts.
+_BLOCKED_VAN_TERMS = re.compile(
+    r"\b(race|racial|ethnic|ethnicity|demographic|demographics|black|african|hispanic|"
+    r"latino|latina|latinx|asian|white|caucasian|minority|minorities|indigenous|"
+    r"free|gratis|no\s+cost|sin\s+costo|no\s+insurance|sin\s+seguro)\b",
+    re.IGNORECASE,
+)
+_STANDALONE_NUM = re.compile(r"(?<![\w\-])\d+(?:[.,]\d+)*(?!\w)")
+_EQUIPPED_LINE = re.compile(r"Equipped van clinical tools:\s*([^.\n]+)", re.IGNORECASE)
+
+
+def _join_phrases(items: list[str]) -> str:
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return ", ".join(items[:-1]) + f", and {items[-1]}"
+
+
+def _sanitize_extra_tools(raw_extra: str) -> list[str]:
+    cleaned: list[str] = []
+    for chunk in re.split(r"[,;]", raw_extra or ""):
+        if _BLOCKED_VAN_TERMS.search(chunk):
+            continue
+        item = _STANDALONE_NUM.sub("", chunk)
+        item = re.sub(r"[^A-Za-zÀ-ÿ0-9 &'/\-()]", " ", item)
+        item = re.sub(r"\s+", " ", item).strip(" -/()")
+        if 2 <= len(item) <= 60:
+            cleaned.append(item)
+        if len(cleaned) >= 3:
+            break
+    return cleaned
+
+
+def van_from_text(text: str) -> dict | None:
+    """Extract sanitized onboard van clinical toolkits and custom equipment from a prompt.
+
+    Returns None when no specific clinical equipment is named, so default behavior stays
+    unchanged. Never forwards demographic words, cost promises, or standalone counts.
+    """
+    if not text:
+        return None
+    header = _EQUIPPED_LINE.search(text)
+    scope = header.group(1) if header else text
+    parts = re.split(r";\s*plus\s+", scope, maxsplit=1, flags=re.IGNORECASE)
+    kit_part = parts[0]
+    extra_part = parts[1] if len(parts) > 1 else ""
+
+    lowered = kit_part.lower()
+    matched = [
+        kit
+        for kit in VAN_KITS
+        if kit.title.lower() in lowered or any(kw in lowered for kw in kit.keywords)
+    ]
+    extras = _sanitize_extra_tools(extra_part)
+    if not matched and not extras:
+        return None
+
+    titles = [k.title for k in matched] + extras
+    conditions = [k.conditions for k in matched]
+    offers = [k.plain_offer for k in matched] + [e.lower() for e in extras]
+    offer_text = _join_phrases(offers)
+    if "nurse practitioner" not in offer_text:
+        offer_text = f"{offer_text} with a nurse practitioner"
+
+    return {
+        "kits": [k.id for k in matched],
+        "equipment_summary": ", ".join(titles),
+        "conditions_targeted": "; ".join(conditions)
+        if conditions
+        else "preventive mobile primary care",
+        "what_the_van_offers": offer_text,
+    }
 
 
 def activate(state) -> County:
