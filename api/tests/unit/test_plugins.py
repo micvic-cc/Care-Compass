@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from clinic_plan.plugins import ToolCallBudgetPlugin
+from app.app_utils.plugins import ToolCallBudgetPlugin
 
 
 def tool(name: str = "execute_sql_readonly"):

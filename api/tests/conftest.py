@@ -4,9 +4,9 @@ os.environ.setdefault("GOOGLE_CLOUD_PROJECT", "offline-test-project")
 
 import pytest  # noqa: E402
 
-from clinic_plan.loader import AgentFactory, AgentsConfig, load_agents_config  # noqa: E402
-from clinic_plan.settings import PACKAGE_DIR, get_settings  # noqa: E402
-from clinic_plan.tools import build_tool_registry  # noqa: E402
+from app.app_utils.loader import AgentFactory, AgentsConfig, load_agents_config  # noqa: E402
+from app.app_utils.settings import PACKAGE_DIR, get_settings  # noqa: E402
+from app.tools import build_tool_registry  # noqa: E402
 
 
 def offline_tool_registry() -> dict:

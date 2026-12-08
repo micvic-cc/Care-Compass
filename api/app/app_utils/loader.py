@@ -14,8 +14,8 @@ from google.adk.skills import load_skill_from_dir
 from google.adk.tools.skill_toolset import SkillToolset
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .schemas import SCHEMA_REGISTRY
-from .tools import ToolEntry
+from ..schemas import SCHEMA_REGISTRY
+from ..tools import ToolEntry
 
 
 class AgentSpec(BaseModel):

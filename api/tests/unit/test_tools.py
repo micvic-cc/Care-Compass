@@ -1,4 +1,4 @@
-from clinic_plan.tools.need_score import score_tract_need
+from app.tools.need_score import score_tract_need
 
 
 def test_need_score_rises_with_uninsured_share():

@@ -1,4 +1,4 @@
-"""Runtime settings, read from the environment and `backend/agents/.env`.
+"""Runtime settings, read from the environment and `api/.env`.
 
 `.env` is loaded into the process environment, not only into `Settings`, because
 the Gemini client reads `GOOGLE_GENAI_USE_ENTERPRISE`, the project and the location
@@ -12,7 +12,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PACKAGE_DIR = Path(__file__).parent
+PACKAGE_DIR = Path(__file__).parent.parent
 ENV_FILE = PACKAGE_DIR.parent / ".env"
 
 
@@ -21,6 +21,11 @@ class Settings(BaseSettings):
 
     `analytics_dataset` turns on the BigQuery Agent Analytics plugin when set.
     It is empty by default because the plugin uses the paid Storage Write API.
+
+    The last four fields configure the API server in `app/fast_api_app.py`.
+    `web_ui` adds the ADK dev UI. `allow_origins` is empty because the UI calls
+    the API from its server, not from the browser. Without `session_service_uri`,
+    sessions live in memory and are lost when the process restarts.
     """
 
     model_config = SettingsConfigDict(extra="ignore")
@@ -32,6 +37,10 @@ class Settings(BaseSettings):
     analytics_dataset: str = ""
     analytics_table: str = "agent_events"
     max_tool_calls_per_agent: int = 15
+    web_ui: bool = False
+    allow_origins: list[str] = []
+    otel_to_cloud: bool = False
+    session_service_uri: str | None = None
 
 
 @lru_cache

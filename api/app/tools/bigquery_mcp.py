@@ -10,7 +10,7 @@ import google.auth.transport.requests
 from google.adk.agents.readonly_context import ReadonlyContext
 from google.adk.tools.mcp_tool import McpToolset, StreamableHTTPConnectionParams
 
-from ..settings import Settings
+from ..app_utils.settings import Settings
 
 BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery"
 READ_ONLY_TOOLS = [

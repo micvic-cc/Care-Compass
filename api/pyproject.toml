@@ -1,7 +1,7 @@
 [project]
-name = "clinic-agent"
+name = "clinic-plan-api"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
     "google-adk[bigquery-analytics,mcp,otel-gcp]==2.7.0",
     "google-cloud-resource-manager>=1.12,<2",
@@ -25,13 +25,14 @@ dev = [
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: calls Vertex AI and BigQuery; run with make test-all"]
 addopts = "-m 'not integration'"
 
 [tool.ruff]
 line-length = 100
 extend-exclude = ["README.md"]
-target-version = "py311"
+target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

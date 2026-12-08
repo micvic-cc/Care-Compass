@@ -14,7 +14,7 @@
           }
         }
       ],
-      "session_input": { "app_name": "clinic_plan", "user_id": "eval", "state": {} }
+      "session_input": { "app_name": "app", "user_id": "eval", "state": {} }
     },
     {
       "eval_id": "county_not_loaded",
@@ -27,7 +27,7 @@
           }
         }
       ],
-      "session_input": { "app_name": "clinic_plan", "user_id": "eval", "state": {} }
+      "session_input": { "app_name": "app", "user_id": "eval", "state": {} }
     }
   ]
 }

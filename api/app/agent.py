@@ -2,18 +2,18 @@
 
 This file holds the shape of the system: which agent runs after which. Each
 agent's content comes from config/agents.yaml and prompts/. The app name must
-match this folder name, because the UI calls the app `clinic_plan`.
+match this folder name (`app`), which is the name the UI calls.
 """
 
 from google.adk.agents import SequentialAgent
 from google.adk.apps import App
 
-from .loader import AgentFactory, load_agents_config
-from .plugins import build_plugins
-from .settings import PACKAGE_DIR, get_settings
+from .app_utils.loader import AgentFactory, load_agents_config
+from .app_utils.plugins import build_plugins
+from .app_utils.settings import PACKAGE_DIR, get_settings
 from .tools import build_tool_registry
 
-APP_NAME = "clinic_plan"
+APP_NAME = "app"
 
 settings = get_settings()
 factory = AgentFactory(

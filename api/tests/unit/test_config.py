@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from clinic_plan.loader import AgentsConfig
+from app.app_utils.loader import AgentsConfig
 
 
 def test_every_configured_agent_builds(agents_config, build_factory):
