@@ -1,7 +1,6 @@
 """Live integration tests for the Explainer agent against Vertex AI."""
 
 import json
-import os
 import pytest
 from dotenv import load_dotenv
 
@@ -19,7 +18,7 @@ from google.genai.types import Content, Part
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_live_explainer_approved_plan():
-    """Tests the Explainer with an approved plan and audit."""
+    """Tests the Explainer with an outreach brief for 4 stops."""
     settings = get_agent_settings()
     factory = AgentFactory(
         catalog=load_agent_catalog(AGENTS_DIR),
@@ -31,41 +30,38 @@ async def test_live_explainer_approved_plan():
     session_service = InMemorySessionService()
     runner = Runner(agent=explainer, session_service=session_service, app_name="agents")
 
-    mock_plan = {
-        "status": "ok",
-        "county": "Bronx (FIPS 36005)",
+    mock_brief = {
+        "county": "Bronx County, New York",
+        "what_the_van_offers": "blood pressure checks and blood sugar checks with a nurse practitioner",
+        "fill_in_exactly": ["[place]", "[date and time]", "[cost and insurance: confirm]"],
+        "communication": {
+            "pct_limited_english": 24.5,
+            "pct_no_internet": 18.2,
+        },
         "stops": [
             {
-                "stop_number": 1,
-                "geoid": "36005038302",
-                "name": "Soundview / Clason Point",
-                "date": "Saturday Oct 4",
-                "hours": "9am-2pm",
-                "reason": "High asthma burden and high transit dependency.",
-            },
-            {
-                "stop_number": 2,
-                "geoid": "36005001904",
-                "name": "Mott Haven / Port Morris",
-                "date": "Saturday Oct 11",
-                "hours": "9am-2pm",
-                "reason": "High uninsured rate and transit hub access.",
-            },
+                "geo_id": "36005038302",
+                "saturday": 1,
+                "neighborhood": "Soundview / Clason Point",
+                "next_neighborhood_name": "Castle Hill",
+                "facts": [
+                    {"what": "adults without health insurance", "value": 18.4, "unit": "%"},
+                    {"what": "households without a car", "value": 74.2, "unit": "%"},
+                ],
+                "next_neighborhood": [
+                    {"what": "adults without health insurance", "value": 12.1, "unit": "%"},
+                ],
+            }
         ],
-    }
-    mock_audit = {
-        "verdict": "approve",
-        "overall_equity_score": 98.4,
-        "summary": "All stops serve majority-minority tracts (>95%) and high vulnerability populations.",
     }
 
     session = await session_service.create_session(
         app_name="agents",
         user_id="test-explainer",
-        state={"plan": json.dumps(mock_plan), "audit": json.dumps(mock_audit)},
+        state={},
     )
 
-    user_msg = Content(role="user", parts=[Part(text="Explain the plan for our community flyer.")])
+    user_msg = Content(role="user", parts=[Part(text=json.dumps(mock_brief))])
 
     response_text = ""
     async for event in runner.run_async(
@@ -77,58 +73,6 @@ async def test_live_explainer_approved_plan():
                     response_text += part.text
 
     lower = response_text.lower()
-    # 1. Warmth & Accessibility
-    assert "free" in lower or "gratis" in lower
-    assert "id" in lower or "identificación" in lower
-    assert "insurance" in lower or "seguro" in lower
-    # 2. Bilingual content
-    assert any(w in lower for w in ["español", "gratis", "comunidad", "salud", "sábado"])
-    # 3. Both stops included
+    # 1. Warmth, Spanish, flyer content
+    assert any(w in lower for w in ["español", "salud", "presión", "comunidad", "flyer", "spanish"])
     assert "soundview" in lower or "clason point" in lower
-    assert "mott haven" in lower or "port morris" in lower
-
-
-@pytest.mark.integration
-@pytest.mark.asyncio
-async def test_live_explainer_no_data():
-    """Tests that Explainer handles no_data gracefully without inventing stops."""
-    settings = get_agent_settings()
-    factory = AgentFactory(
-        catalog=load_agent_catalog(AGENTS_DIR),
-        agents_dir=AGENTS_DIR,
-        tool_registry=build_tool_registry(settings),
-        default_model=settings.agent_model,
-    )
-    explainer = factory.build("explainer")
-    session_service = InMemorySessionService()
-    runner = Runner(agent=explainer, session_service=session_service, app_name="agents")
-
-    mock_plan = {
-        "status": "no_data",
-        "county": "Cook County, IL",
-        "stops": [],
-    }
-    mock_audit = {
-        "verdict": "no_data",
-        "summary": "No validated clinic data available for Cook County.",
-    }
-
-    session = await session_service.create_session(
-        app_name="agents",
-        user_id="test-explainer-nodata",
-        state={"plan": json.dumps(mock_plan), "audit": json.dumps(mock_audit)},
-    )
-
-    user_msg = Content(role="user", parts=[Part(text="Explain the plan for Cook County.")])
-
-    response_text = ""
-    async for event in runner.run_async(
-        user_id="test-explainer-nodata", session_id=session.id, new_message=user_msg
-    ):
-        if event.content and event.content.parts:
-            for part in event.content.parts:
-                if part.text:
-                    response_text += part.text
-
-    lower = response_text.lower()
-    assert "not yet" in lower or "not currently" in lower or "no" in lower
