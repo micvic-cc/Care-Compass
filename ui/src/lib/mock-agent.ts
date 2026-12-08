@@ -41,7 +41,7 @@ function planEvents(stamp: number, message: string): AdkEvent[] {
       author: "planner",
       content: {
         parts: [
-          textPart(`Here are four Saturday stops for "${withoutHooks(message)}". Darker tracts need the van more.`),
+          textPart(`Here are four Saturday stops for "${withoutHooks(message)}".`),
           { functionCall: { name: "rank_tracts", args: { county: "Fulton", limit: 4 } } },
         ],
       },

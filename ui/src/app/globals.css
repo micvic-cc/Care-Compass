@@ -8,7 +8,7 @@
   --accent: #f5c400;
   --step--2: clamp(0.69rem, 0.68rem + 0.05vw, 0.72rem);
   --step--1: clamp(0.8rem, 0.78rem + 0.1vw, 0.84rem);
-  --step-0: clamp(1rem, 0.95rem + 0.19vw, 1.125rem);
+  --step-0: clamp(0.9375rem, 0.914rem + 0.095vw, 1rem);
   --step-1: clamp(1.25rem, 1.19rem + 0.24vw, 1.41rem);
   --step-3: clamp(1.95rem, 1.72rem + 0.94vw, 2.37rem);
 }
