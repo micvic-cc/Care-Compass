@@ -22,8 +22,8 @@ Equity and Preventative Mobile Care Broker. The organizer's brief is in
 | Track | Siting, with accountability and explanation behind it |
 | Counties | Fulton County, GA (default) and Bronx County, NY |
 | Live app | https://carecompass.cloud.run |
-| Pitch deck | TODO |
-| Pitch video | TODO |
+| Pitch deck | [Google Slides](https://docs.google.com/presentation/d/1AulTJ1aX6HYV5DKSsKJh8DVxnN7gGrnzwXNzfqjmFNU/edit?usp=sharing) |
+| Pitch video | [Google Drive](https://drive.google.com/file/d/1f2-4OxptvT1Hbda5quO7e3T8z_KjIQ8K/view?usp=sharing) |
 
 ## Team
 
