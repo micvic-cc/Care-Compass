@@ -45,36 +45,20 @@ export function SessionNote() {
   );
 }
 
-export const pendingTitleText = "The cubs are working";
-export const pendingSteps = [
-  "Planner cub is ranking tracts",
-  "Auditor cub is checking who the plan reaches",
-  "Explainer cub is writing it up",
-];
-const stepIntervalMs = 2_400;
+export const pendingTitleText = "The agents are working";
 
 /**
- * Shows a title while the agents work, with a step line that crossfades to the next helper every 2.4 seconds. After 20 seconds
- * the slow text takes the place of the steps, so the user knows the app
- * did not stop. Only the title and the slow text are in the status
- * region, so a screen reader does not read every step.
+ * Shows a title while the agents work and a step line with the live
+ * status of the run. After 20 seconds the slow text joins the step, so
+ * the user knows the app did not stop.
  */
-export function PendingLine({ slowAfterMs = slowReplyAfterMs }: { slowAfterMs?: number }) {
+export function PendingLine({ step, slowAfterMs = slowReplyAfterMs }: { step: string; slowAfterMs?: number }) {
   const [slow, setSlow] = useState(false);
-  const [stepIndex, setStepIndex] = useState(0);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSlow(true), slowAfterMs);
     return () => window.clearTimeout(timer);
   }, [slowAfterMs]);
-
-  useEffect(() => {
-    if (slow) {
-      return;
-    }
-    const timer = window.setInterval(() => setStepIndex((index) => (index + 1) % pendingSteps.length), stepIntervalMs);
-    return () => window.clearInterval(timer);
-  }, [slow]);
 
   return (
     <div className={styles.pending} role="status">
@@ -86,16 +70,7 @@ export function PendingLine({ slowAfterMs = slowReplyAfterMs }: { slowAfterMs?: 
           <span>.</span>
         </span>
       </p>
-      <p className={styles.pendingStep}>
-        {pendingSteps.map((step, index) => (
-          <span key={step} className={!slow && index === stepIndex ? styles.stepLayerActive : styles.stepLayer} aria-hidden="true">
-            {step}
-          </span>
-        ))}
-        <span className={slow ? styles.stepLayerActive : styles.stepLayer} aria-hidden={slow ? undefined : true}>
-          {slow ? slowReplyText : ""}
-        </span>
-      </p>
+      <p className={styles.pendingStepLive}>{slow ? `${step} ${slowReplyText}` : step}</p>
     </div>
   );
 }

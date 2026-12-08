@@ -25,38 +25,6 @@
   box-shadow: var(--shadow-rest);
 }
 
-.mapArt {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.tract {
-  fill: var(--ink);
-  stroke: var(--ink-border);
-}
-
-.stop,
-.stopFlagged {
-  stroke: var(--ink);
-  stroke-width: 1;
-}
-
-.stop {
-  fill: var(--accent);
-}
-
-.stopFlagged {
-  fill: var(--paper);
-  stroke-dasharray: 4 3;
-}
-
-.stopNumber {
-  font-family: var(--font-dm-sans), system-ui, sans-serif;
-  font-size: 16px;
-  fill: var(--ink);
-}
-
 .chatMapCanvas {
   width: 100%;
   height: 270px;
@@ -96,6 +64,38 @@
   color: var(--ink);
 }
 
+.planResult {
+  display: grid;
+  gap: 12px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--ink-line);
+}
+
+.planResultList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--step-0);
+}
+
+.planResultList li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 8px;
+}
+
+.planResultDay {
+  color: var(--ink-muted);
+}
+
+.planResultActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .mapCaptionSub {
   display: block;
   font-size: var(--step--2);
@@ -107,36 +107,6 @@
   .chatMapCanvas,
   .chatMapLoading {
     height: 220px;
-  }
-}
-
-.caption {
-  padding: 12px 16px;
-  font-size: var(--step--1);
-  line-height: 20px;
-  color: var(--ink-muted);
-  border-top: 1px solid var(--ink-line);
-}
-
-.prompt,
-.hint,
-.note {
-  font-size: var(--step--1);
-  line-height: 20px;
-  color: var(--ink-muted);
-}
-
-.note {
-  animation: fade-in var(--motion-base) var(--ease-out);
-}
-
-.note:empty {
-  display: none;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
   }
 }
 
@@ -263,12 +233,6 @@
   font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
-}
-
-.tileDate {
-  font-size: var(--step-1);
-  line-height: 28px;
-  white-space: nowrap;
 }
 
 .tileReach {

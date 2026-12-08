@@ -1,4 +1,5 @@
 import { toChatTurns, type AdkEvent } from "./adk-events";
+import { agentAuthHeaders } from "./agent-auth";
 import type { ChatTurn } from "./chat-types";
 
 export type AdkConfig = {
@@ -40,39 +41,13 @@ export class AdkHttpError extends Error {
   }
 }
 
-const cachedIdTokens = new Map<string, { token: string; expiresAt: number }>();
-
 /**
- * On Cloud Run (`K_SERVICE` set), fetches a Google-signed OIDC identity token
- * for `AGENT_URL` so `clinic-plan-api` can remain private (`--no-allow-unauthenticated`).
- * Returns empty headers in local development or if the metadata server is unavailable.
+ * Headers that sign a call to the private agent service. See
+ * `agentAuthHeaders` for how the token is found on Cloud Run and on a laptop.
  */
 export async function adkAuthHeaders(baseUrl: string): Promise<Record<string, string>> {
-  if (!process.env.K_SERVICE || !baseUrl.startsWith("https://")) {
-    return {};
-  }
-  let audience: string;
   try {
-    audience = new URL(baseUrl).origin;
-  } catch {
-    return {};
-  }
-  const now = Date.now();
-  const cached = cachedIdTokens.get(audience);
-  if (cached && cached.expiresAt > now) {
-    return { Authorization: `Bearer ${cached.token}` };
-  }
-  try {
-    const metaUrl = `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(audience)}`;
-    const res = await fetch(metaUrl, {
-      headers: { "Metadata-Flavor": "Google" },
-      signal: AbortSignal.timeout(2_000),
-    });
-    if (!res.ok) return {};
-    const token = (await res.text()).trim();
-    if (!token) return {};
-    cachedIdTokens.set(audience, { token, expiresAt: now + 45 * 60 * 1000 });
-    return { Authorization: `Bearer ${token}` };
+    return await agentAuthHeaders(new URL(baseUrl).origin);
   } catch {
     return {};
   }

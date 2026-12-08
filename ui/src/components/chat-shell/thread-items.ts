@@ -1,4 +1,5 @@
 import type { ChatComponent, ChatErrorCode, ChatTurn } from "@/lib/chat-types";
+import type { AgentPlan, CountyKey } from "@/lib/map-types";
 import type { TurnReveal } from "./reveal-timing";
 
 export type RetryableErrorCode = Exclude<ChatErrorCode, "bad_request" | "session_lost">;
@@ -11,7 +12,8 @@ export type RetryableErrorCode = Exclude<ChatErrorCode, "bad_request" | "session
 export type ThreadItem =
   | { type: "turn"; turn: ChatTurn; reveal?: TurnReveal }
   | { type: "error"; id: string; code: RetryableErrorCode; message: string }
-  | { type: "sessionNote"; id: string };
+  | { type: "sessionNote"; id: string }
+  | { type: "plan"; id: string; plan: AgentPlan; county: CountyKey };
 
 export function latestComponent(items: readonly ThreadItem[]): ChatComponent | undefined {
   for (let index = items.length - 1; index >= 0; index -= 1) {

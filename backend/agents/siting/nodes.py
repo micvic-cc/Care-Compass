@@ -62,6 +62,13 @@ def _message_text(node_input) -> str:
     return str(node_input or "")
 
 
+def operator_first(order: list[str], requested: str | None) -> list[str]:
+    """Put the ranking the operator asked for first. The operator decides, the planner advises."""
+    if requested in order:
+        return [requested, *(r for r in order if r != requested)]
+    return order
+
+
 def choose_county(ctx: Context, node_input):
     """Pick the county and any onboard van toolkit from the message. Earlier choices stick."""
     msg = _message_text(node_input)
@@ -85,9 +92,14 @@ def choose_county(ctx: Context, node_input):
     if van_profile:
         note += f" Onboard van equipment: {van_profile['equipment_summary']}."
     yield Event(message=note)
+    requested = config.ranking_from_text(msg)
     yield Event(
         output=county.fips,
-        state={"county_fips": county.fips, "van_profile": van_profile},
+        state={
+            "county_fips": county.fips,
+            "requested_ranking": requested,
+            "van_profile": van_profile,
+        },
     )
 
 
@@ -171,6 +183,7 @@ def check_evidence(ctx: Context):
         "county_fips": config.COUNTY_FIPS,
         "task": "Fill four Saturdays for one mobile clinic van.",
         "stops_needed": config.STOPS_PER_PLAN,
+        "requested_ranking": ctx.state.get("requested_ranking"),
     }
     if van_profile:
         brief["van_equipment"] = van_profile["equipment_summary"]
@@ -232,6 +245,7 @@ def record_plan(ctx: Context, node_input: dict):
     valid = [c["id"] for c in cands["candidates"]]
     order = [r for r in dict.fromkeys(node_input.get("order") or []) if r in valid]
     order += [r for r in valid if r not in order]  # the planner must rank all three
+    order = operator_first(order, ctx.state.get("requested_ranking"))
     reasons: dict[str, dict[str, str]] = {}
     for r in node_input.get("stop_reasons") or []:
         reasons.setdefault(r.get("ranking_id", ""), {})[r.get("geo_id", "")] = r.get("reason", "")

@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { CardActions } from "@/components/chat-cards/chat-component-view";
+import type { ChatTurn } from "@/lib/chat-types";
 import type { CountyKey } from "@/lib/map-types";
-import { suggestedPromptsByCounty, suggestedPromptsTitle } from "./suggested-prompts";
+import { detectAgentRole } from "@/lib/stream-parser";
+import { planFilters, suggestedPromptsTitle } from "./suggested-prompts";
 import styles from "./thread.module.css";
 import type { ThreadItem } from "./thread-items";
 import { ErrorNotice, PendingLine, SessionNote } from "./thread-notices";
@@ -13,38 +15,37 @@ import { threadScrollSelector } from "./use-turn-reveal";
 type ThreadProps = {
   items: ThreadItem[];
   pending: boolean;
-  county?: CountyKey;
+  pendingStep: string;
+  county: CountyKey;
   actions: CardActions;
+  renderPlan: (item: Extract<ThreadItem, { type: "plan" }>) => ReactNode;
   onRetry: (errorId: string, message: string) => void;
   onRevealed: (turnId: string) => void;
   onSuggest: (prompt: string) => void;
-  onOpenAuditDrawer?: () => void;
-  supportingAgentCount?: number;
+  onShowReasoning: () => void;
 };
 
 type EmptyThreadProps = {
-  county?: CountyKey;
+  county: CountyKey;
   onSuggest: (prompt: string) => void;
   disabled: boolean;
 };
 
 /**
- * Shows the suggested prompts on an empty chat. A click sends the prompt
- * on the same path as a typed message, so the chips are off while a
- * reply is pending or the app is offline.
+ * The demo's first screen in the chat: one filter per ranking. A click
+ * sends the filter's prompt on the same path as a typed message.
  */
-export function EmptyThread({ county = "bronx", onSuggest, disabled }: EmptyThreadProps) {
-  const prompts = suggestedPromptsByCounty[county];
+export function EmptyThread({ county, onSuggest, disabled }: EmptyThreadProps) {
   const countyName = county === "fulton" ? "Fulton County, GA" : "The Bronx, NY";
   return (
     <div className={styles.empty}>
       <span className={styles.label}>Planning for {countyName}</span>
       <h1 className={styles.emptyTitle}>{suggestedPromptsTitle}</h1>
       <ul className={styles.suggestions}>
-        {prompts.map((prompt) => (
-          <li key={prompt}>
+        {planFilters(county).map(({ label, prompt }) => (
+          <li key={label}>
             <button type="button" className={styles.suggestion} onClick={() => onSuggest(prompt)} disabled={disabled}>
-              {prompt}
+              {label}
             </button>
           </li>
         ))}
@@ -53,26 +54,59 @@ export function EmptyThread({ county = "bronx", onSuggest, disabled }: EmptyThre
   );
 }
 
-function isSupportingOnlyTurn(item: ThreadItem): boolean {
-  if (item.type !== "turn") return false;
-  const { author, components, invalidComponent } = item.turn;
-  if (author === "you" || components.length > 0 || invalidComponent) {
-    return false;
+type Reply = { turns: ChatTurn[]; rest: ThreadItem[] };
+
+type Block = { kind: "item"; item: ThreadItem } | { kind: "reply"; key: string; reply: Reply; live: boolean };
+
+function isAgentTurn(item: ThreadItem): item is Extract<ThreadItem, { type: "turn" }> {
+  return item.type === "turn" && item.turn.author !== "you";
+}
+
+function toBlocks(items: readonly ThreadItem[], pending: boolean): Block[] {
+  const blocks: Block[] = [];
+  let reply: Reply | null = null;
+  for (const item of items) {
+    if (isAgentTurn(item) || item.type === "plan") {
+      if (!reply) {
+        reply = { turns: [], rest: [] };
+        blocks.push({ kind: "reply", key: item.type === "plan" ? item.id : item.turn.id, reply, live: false });
+      }
+      if (item.type === "plan") reply.rest.push(item);
+      else reply.turns.push(item.turn);
+      continue;
+    }
+    reply = null;
+    blocks.push({ kind: "item", item });
   }
-  const lower = author.toLowerCase();
-  return lower.includes("audit") || lower.includes("explain") || lower.includes("writer");
+  const last = blocks.at(-1);
+  if (pending && last?.kind === "reply") last.live = true;
+  return blocks;
+}
+
+/**
+ * The turns of a finished reply that the thread shows: the planner's
+ * recommendation and any cards. The other agents' work is in Workflow.
+ */
+function visibleTurns(turns: readonly ChatTurn[]): ChatTurn[] {
+  const shown = turns.filter(
+    (turn) => turn.components.length > 0 || turn.invalidComponent || (detectAgentRole(turn.author) === "planner" && turn.text),
+  );
+  if (shown.length > 0) return shown;
+  const lastText = turns.findLast((turn) => turn.text);
+  return lastText ? [lastText] : [];
 }
 
 export function Thread({
   items,
   pending,
-  county = "bronx",
+  pendingStep,
+  county,
   actions,
+  renderPlan,
   onRetry,
   onRevealed,
   onSuggest,
-  onOpenAuditDrawer,
-  supportingAgentCount = 0,
+  onShowReasoning,
 }: ThreadProps) {
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -95,46 +129,51 @@ export function Thread({
     return <EmptyThread county={county} onSuggest={onSuggest} disabled={actions.disabled} />;
   }
 
-  const visibleItems = onOpenAuditDrawer ? items.filter((item) => !isSupportingOnlyTurn(item)) : items;
+  const blocks = toBlocks(items, pending);
+  const waiting = pending && blocks.at(-1)?.kind !== "reply";
 
   return (
     <div className={styles.thread}>
       <ol className={styles.items}>
-        {visibleItems.map((item) => (
-          <li key={item.type === "turn" ? item.turn.id : item.id}>
-            {item.type === "turn" && (
-              <TurnView
-                turn={item.turn}
-                actions={actions}
-                reveal={item.reveal}
-                onRevealed={onRevealed}
-                hideSupportingTrace={Boolean(onOpenAuditDrawer)}
-              />
-            )}
-            {item.type === "error" && (
-              <ErrorNotice code={item.code} disabled={actions.disabled} onRetry={() => onRetry(item.id, item.message)} />
-            )}
-            {item.type === "sessionNote" && <SessionNote />}
-          </li>
-        ))}
-        {onOpenAuditDrawer && supportingAgentCount > 0 && !pending && (
+        {blocks.map((block) => {
+          if (block.kind === "reply") {
+            if (block.live) {
+              return (
+                <li key={block.key}>
+                  <PendingLine step={pendingStep} />
+                </li>
+              );
+            }
+            return (
+              <li key={block.key} className={styles.reply}>
+                {visibleTurns(block.reply.turns).map((turn) => (
+                  <TurnView key={turn.id} turn={turn} actions={actions} onRevealed={onRevealed} hideSupportingTrace />
+                ))}
+                {block.reply.rest.map((item) => (item.type === "plan" ? <div key={item.id}>{renderPlan(item)}</div> : null))}
+                {block.reply.turns.length > 0 && (
+                  <button type="button" className={styles.reasoningButton} onClick={onShowReasoning}>
+                    Show reasoning
+                  </button>
+                )}
+              </li>
+            );
+          }
+          const { item } = block;
+          return (
+            <li key={item.type === "turn" ? item.turn.id : item.id}>
+              {item.type === "turn" && (
+                <TurnView turn={item.turn} actions={actions} reveal={item.reveal} onRevealed={onRevealed} />
+              )}
+              {item.type === "error" && (
+                <ErrorNotice code={item.code} disabled={actions.disabled} onRetry={() => onRetry(item.id, item.message)} />
+              )}
+              {item.type === "sessionNote" && <SessionNote />}
+            </li>
+          );
+        })}
+        {waiting && (
           <li>
-            <button type="button" className={styles.handoffPill} onClick={onOpenAuditDrawer}>
-              <span className={styles.handoffDots} aria-hidden="true">
-                <span className={styles.handoffDot} />
-                <span className={styles.handoffDot} />
-                <span className={styles.handoffDot} />
-              </span>
-              <span className={styles.handoffText}>
-                <strong>Supporting Agents ({supportingAgentCount})</strong> — Planner → Isolated Auditor → Explainer
-              </span>
-              <span className={styles.handoffCta}>View workflow →</span>
-            </button>
-          </li>
-        )}
-        {pending && (
-          <li>
-            <PendingLine />
+            <PendingLine step={pendingStep} />
           </li>
         )}
       </ol>

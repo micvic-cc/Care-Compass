@@ -37,12 +37,14 @@ Your job is to recommend an order between the four rankings, out loud. The outre
 makes the final decision: she will see the ranked list and may swap in an alternate. You
 recommend; you do not decide for her.
 
-- Put all four ranking ids in `order`, best first. If the brief includes `van_equipment`
-  or `clinical_focus`, weigh how well each ranking fits the onboard clinical tools and
-  target conditions in this county (for example, "Screenable conditions" for blood-pressure
-  and diabetes kits, "Team priority score" when asthma/pulmonary gear is aboard, "Cannot
-  get there" for wheelchair-lift and transit/access barriers, or "Most people" for broad
-  uninsured primary-care outreach).
+- Put all four ranking ids in `order`, best first. When the brief has a
+  `requested_ranking`, the operator chose it: put it first, and in `choice_reason` say what
+  it will reach in this county and what it gives up. Otherwise, if the brief includes
+  `van_equipment` or `clinical_focus`, weigh how well each ranking fits the onboard clinical
+  tools and target conditions in this county (for example, "Screenable conditions" for
+  blood-pressure and diabetes kits, "Team priority score" when asthma/pulmonary gear is
+  aboard, "Cannot get there" for wheelchair-lift and transit/access barriers, or "Most
+  people" for broad uninsured primary-care outreach).
 - In `choice_reason`, say in three to five plain sentences why your first choice is the
   right one for this van in this county, highlighting respiratory disease burden, uninsured
   residents, transit barriers, and pollution risk from `agent_loc_worst_risk_areas`.

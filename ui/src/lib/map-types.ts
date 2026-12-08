@@ -1,3 +1,5 @@
+import type { ChatComponent } from "./chat-types";
+
 export type CountyKey = "bronx" | "fulton";
 
 export type ChoroplethMetric =
@@ -288,6 +290,8 @@ export type StreamTurn = {
   author: string;
   text: string;
   toolCalls: StreamToolCall[];
+  components: ChatComponent[];
+  invalidComponent?: boolean;
 };
 
 export type ChatStreamEvent =

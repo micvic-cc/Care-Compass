@@ -36,12 +36,8 @@
   transition: transform var(--motion-panel) var(--ease-out);
 }
 
-.panelToggle {
+.settingsButton {
   margin-top: auto;
-}
-
-.panelToggle[aria-pressed="true"] {
-  background: var(--ink-wash);
 }
 
 .bottom {

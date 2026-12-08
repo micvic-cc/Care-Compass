@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { CheckIcon } from "@/components/icons/icons";
 import type { ScheduleComponent, ScheduleDay } from "@/lib/chat-types";
 import styles from "./cards.module.css";
@@ -30,7 +29,6 @@ type ScheduleCardProps = {
   component: ScheduleComponent;
   onRetrySave: () => void;
   onOpenSchedule?: () => void;
-  onOpenFlyers?: () => void;
   disabled?: boolean;
 };
 
@@ -38,17 +36,14 @@ export function ScheduleCard({
   component,
   onRetrySave,
   onOpenSchedule,
-  onOpenFlyers,
   disabled = false,
 }: ScheduleCardProps) {
-  const [fallbackNote, setFallbackNote] = useState(false);
-
   return (
     <section className={`${styles.card} ${styles.padded}`} aria-label="Schedule">
       {component.saved ? (
         <p className={styles.scheduleHeading}>
           <CheckIcon size={18} />
-          Confirmed {component.days.length} {dayNoun(component.days)} — 1 location per day
+          Confirmed {component.days.length} {dayNoun(component.days)}, one location each
         </p>
       ) : (
         <div className={styles.unsaved}>
@@ -71,25 +66,13 @@ export function ScheduleCard({
           </li>
         ))}
       </ul>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.pill}
-          onClick={() => (onOpenSchedule ? onOpenSchedule() : setFallbackNote(true))}
-        >
-          Open full schedule →
-        </button>
-        <button
-          type="button"
-          className={styles.pill}
-          onClick={() => (onOpenFlyers ? onOpenFlyers() : setFallbackNote(true))}
-        >
-          Open bilingual flyers →
-        </button>
-      </div>
-      <p className={styles.note} role="status">
-        {fallbackNote ? "Use the Schedule or Flyers tab in the navigation bar." : ""}
-      </p>
+      {onOpenSchedule && (
+        <div className={styles.actions}>
+          <button type="button" className={styles.pill} onClick={onOpenSchedule}>
+            Open schedule
+          </button>
+        </div>
+      )}
     </section>
   );
 }

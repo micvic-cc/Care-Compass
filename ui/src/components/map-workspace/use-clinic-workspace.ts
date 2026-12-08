@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChatSuccess } from "@/lib/chat-types";
+import type { PastPlan } from "@/lib/past-plans";
 import type {
   AgentAudit,
   AgentPlan,
-  BilingualFlyer,
   ChatStreamEvent,
   ChoroplethMetric,
   CountyKey,
@@ -14,16 +13,9 @@ import type {
   PipelineStages,
   PlanStop,
   RankedLocation,
-  StreamTurn,
   StreetLineFeature,
   TractProperties,
-  VanKitId,
 } from "@/lib/map-types";
-import {
-  buildMissionPrompt,
-  DEFAULT_VAN_KITS,
-  recommendedMetricForKits,
-} from "@/lib/van-toolkits";
 
 export type StreetFocusState = {
   day: number;
@@ -47,10 +39,6 @@ export function useClinicWorkspace() {
   const [showClinics, setShowClinics] = useState(false);
   const [aerialView, setAerialView] = useState(false);
 
-  const [selectedKits, setSelectedKits] = useState<VanKitId[]>(DEFAULT_VAN_KITS);
-  const [customTools, setCustomTools] = useState("");
-  const [missionBriefingOpen, setMissionBriefingOpen] = useState(true);
-  const [walkthroughBannerOpen, setWalkthroughBannerOpen] = useState(false);
 
   const [mapData, setMapData] = useState<MapDataResponse | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -61,21 +49,14 @@ export function useClinicWorkspace() {
   const [streetFocus, setStreetFocus] = useState<StreetFocusState | null>(null);
   const [droppingCustomPinDay, setDroppingCustomPinDay] = useState<number | null>(null);
 
-  const [sessionId, setSessionId] = useState<string | undefined>(undefined);
-  const [source, setSource] = useState<"agent" | "mock" | null>(null);
-  const [pending, setPending] = useState(false);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [stages, setStages] = useState<PipelineStages>(IDLE_STAGES);
-  const [turns, setTurns] = useState<StreamTurn[]>([]);
   const [plan, setPlan] = useState<AgentPlan | null>(null);
   const [rankedLocations, setRankedLocations] = useState<RankedLocation[]>([]);
   const [audit, setAudit] = useState<AgentAudit | null>(null);
   const [auditStale, setAuditStale] = useState(false);
   const [auditingCustom, setAuditingCustom] = useState(false);
-  const [flyer, setFlyer] = useState<BilingualFlyer | null>(null);
 
-  const abortRef = useRef<AbortController | null>(null);
-  const countyRef = useRef<CountyKey>("bronx");
   const focusSeqRef = useRef(0);
   const fetchedParkingTractsRef = useRef(new Set<string>());
 
@@ -107,6 +88,10 @@ export function useClinicWorkspace() {
     };
   }, [county]);
 
+  const [approvedPlan, setApprovedPlan] = useState<AgentPlan | null>(null);
+  const approved = plan !== null && approvedPlan === plan;
+  const approvePlan = useCallback(() => setApprovedPlan(plan), [plan]);
+
   const tractIndex = useMemo(() => {
     const idx = new Map<string, TractProperties>();
     for (const feat of mapData?.tracts.features ?? []) {
@@ -117,9 +102,7 @@ export function useClinicWorkspace() {
 
   const switchCounty = useCallback(
     (next: CountyKey) => {
-      if (next === countyRef.current) return;
-      countyRef.current = next;
-      abortRef.current?.abort();
+      if (next === county) return;
       setCounty(next);
       setMapError(null);
       setSelectedTract(null);
@@ -134,117 +117,67 @@ export function useClinicWorkspace() {
       setAudit(null);
       setAuditStale(false);
       setAuditingCustom(false);
-      setFlyer(null);
-      setTurns([]);
       setStages(IDLE_STAGES);
-      setSessionId(undefined);
-      setSource(null);
-      setStreamError(null);
-      setPending(false);
+      setAuditError(null);
     },
-    [metric],
+    [county, metric],
   );
 
-  const sendPrompt = useCallback(
-    async (message: string, onPlanOrAudit?: () => void) => {
-      const trimmed = message.trim();
-      if (!trimmed || pending) return;
+  const openPastPlan = useCallback(
+    (past: PastPlan) => {
+      switchCounty(past.county);
+      setPlan(past.plan);
+      setRankedLocations([]);
+      setAudit(null);
+      setAuditStale(false);
+      setStages(IDLE_STAGES);
+      setApprovedPlan(past.status === "approved" ? past.plan : null);
+    },
+    [switchCounty],
+  );
 
-      abortRef.current?.abort();
-      const ctrl = new AbortController();
-      abortRef.current = ctrl;
+  const beginRun = useCallback(() => {
+    setAuditError(null);
+    setStages({ planner: "running", auditor: "idle", explainer: "idle" });
+  }, []);
 
-      setPending(true);
-      setStreamError(null);
-      setStages({ planner: "running", auditor: "idle", explainer: "idle" });
-      setTurns((prev) => [
-        ...prev,
-        { id: `user-${Date.now()}`, author: "you", text: trimmed, toolCalls: [] },
-      ]);
-
-      try {
-        const res = await fetch("/api/chat/stream", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, message: trimmed, county }),
-          signal: ctrl.signal,
-        });
-        if (!res.ok || !res.body) {
-          throw new Error(`Stream request failed (${res.status})`);
-        }
-
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        const handleEvent = (ev: ChatStreamEvent) => {
-          if (ev.type === "meta") {
-            setSessionId(ev.sessionId);
-            setSource(ev.source);
-          } else if (ev.type === "stage") {
-            setStages((prev) => ({ ...prev, [ev.agent]: ev.state }));
-          } else if (ev.type === "turn") {
-            setTurns((prev) => [...prev, ev.turn]);
-          } else if (ev.type === "plan") {
-            setPlan((prev) => {
-              const prevParkingByTract = new Map(
-                (prev?.stops ?? [])
-                  .filter((s): s is PlanStop & { parking: ParkingSpot } => Boolean(s.parking))
-                  .map((s) => [s.tract_geoid, s.parking]),
-              );
-              return {
-                ...ev.plan,
-                stops: ev.plan.stops.map((s) => {
-                  const existingSpot = s.parking ?? prevParkingByTract.get(s.tract_geoid);
-                  return existingSpot ? { ...s, parking: existingSpot } : s;
-                }),
-              };
-            });
-            setAuditStale(false);
-            onPlanOrAudit?.();
-          } else if (ev.type === "ranked_locations") {
-            setRankedLocations(ev.locations);
-          } else if (ev.type === "audit") {
-            setAudit(ev.audit);
-            setAuditStale(false);
-            onPlanOrAudit?.();
-          } else if (ev.type === "explanation") {
-            setFlyer(ev.flyer);
-          } else if (ev.type === "error") {
-            setStreamError(ev.message);
-          }
+  /**
+   * Applies one event from the shared chat stream. The chat owns the
+   * conversation; the workspace keeps the plan, the audit and the agent
+   * stages that the map and the schedule draw.
+   */
+  const applyStreamEvent = useCallback((ev: ChatStreamEvent) => {
+    if (ev.type === "stage") {
+      setStages((prev) => ({ ...prev, [ev.agent]: ev.state }));
+    } else if (ev.type === "plan") {
+      setPlan((prev) => {
+        const prevParkingByTract = new Map(
+          (prev?.stops ?? [])
+            .filter((s): s is PlanStop & { parking: ParkingSpot } => Boolean(s.parking))
+            .map((s) => [s.tract_geoid, s.parking]),
+        );
+        return {
+          ...ev.plan,
+          stops: ev.plan.stops.map((s) => {
+            const existingSpot = s.parking ?? prevParkingByTract.get(s.tract_geoid);
+            return existingSpot ? { ...s, parking: existingSpot } : s;
+          }),
         };
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const frames = buffer.split(/\r?\n\r?\n/);
-          buffer = frames.pop() ?? "";
-          for (const frame of frames) {
-            const dataLines = frame
-              .split(/\r?\n/)
-              .filter((line) => line.startsWith("data:"))
-              .map((line) => line.slice(5).trim());
-            if (dataLines.length > 0) {
-              try {
-                handleEvent(JSON.parse(dataLines.join("\n")) as ChatStreamEvent);
-              } catch {
-                // Ignore malformed partial frame
-              }
-            }
-          }
-        }
-      } catch (err) {
-        if (!(err instanceof DOMException && err.name === "AbortError")) {
-          setStreamError(err instanceof Error ? err.message : String(err));
-        }
-      } finally {
-        setPending(false);
-      }
-    },
-    [county, pending, sessionId],
-  );
+      });
+      setAuditStale(false);
+    } else if (ev.type === "ranked_locations") {
+      setRankedLocations(ev.locations);
+    } else if (ev.type === "audit") {
+      setAudit(ev.audit);
+      setAuditStale(false);
+    } else if (ev.type === "done") {
+      setStages((prev) => ({
+        planner: prev.planner === "running" ? "done" : prev.planner,
+        auditor: prev.auditor === "running" ? "done" : prev.auditor,
+        explainer: prev.explainer === "running" ? "done" : prev.explainer,
+      }));
+    }
+  }, []);
 
   // Automatically attach #1 recommended street-level curb spot to any newly planned stop
   useEffect(() => {
@@ -478,7 +411,7 @@ export function useClinicWorkspace() {
     const stops = plan?.stops ?? [];
     if (stops.length === 0 || auditingCustom) return;
     setAuditingCustom(true);
-    setStreamError(null);
+    setAuditError(null);
     setStages((prev) => ({ ...prev, auditor: "running" }));
     try {
       const res = await fetch("/api/audit-stops", {
@@ -501,7 +434,7 @@ export function useClinicWorkspace() {
         auditor: json.audit!.verdict === "revise" ? "revise" : "done",
       }));
     } catch (err) {
-      setStreamError(err instanceof Error ? err.message : String(err));
+      setAuditError(err instanceof Error ? err.message : String(err));
       setStages((prev) => ({ ...prev, auditor: "idle" }));
     } finally {
       setAuditingCustom(false);
@@ -548,126 +481,18 @@ export function useClinicWorkspace() {
     });
   }, []);
 
-  const syncPlanFromChat = useCallback((stops: PlanStop[], targetCounty: CountyKey) => {
-    if (stops.length === 0) return;
-    const fips = targetCounty === "fulton" ? "13121" : "36005";
-    setPlan({
-      status: "planned",
-      county_fips: fips,
-      stops: stops.slice(0, 4).sort((a, b) => a.saturday - b.saturday),
-      problem: null,
-    });
-  }, []);
-
-  const syncFromChatStreamEvent = useCallback(
-    (ev: ChatStreamEvent, targetCounty: CountyKey) => {
-      if (targetCounty !== countyRef.current) {
-        switchCounty(targetCounty);
-      }
-      if (ev.type === "meta") {
-        setSessionId(ev.sessionId);
-        setSource(ev.source);
-      } else if (ev.type === "stage") {
-        setStages((prev) => ({ ...prev, [ev.agent]: ev.state }));
-      } else if (ev.type === "plan") {
-        setPlan(ev.plan);
-        setAuditStale(false);
-      } else if (ev.type === "ranked_locations") {
-        setRankedLocations(ev.locations);
-      } else if (ev.type === "audit") {
-        setAudit(ev.audit);
-        setAuditStale(false);
-      } else if (ev.type === "explanation") {
-        setFlyer(ev.flyer);
-      } else if (ev.type === "error") {
-        setStages(IDLE_STAGES);
-      }
-    },
-    [switchCounty],
-  );
-
-  const syncFromChatReply = useCallback(
-    (reply: ChatSuccess, targetCounty: CountyKey) => {
-      if (targetCounty !== countyRef.current) {
-        switchCounty(targetCounty);
-      }
-      if (reply.sessionId) {
-        setSessionId(reply.sessionId);
-      }
-      if (reply.source) {
-        setSource(reply.source);
-      }
-      if (reply.plan) {
-        setPlan(reply.plan);
-        setAuditStale(false);
-      }
-      if (reply.rankedLocations && reply.rankedLocations.length > 0) {
-        setRankedLocations(reply.rankedLocations);
-      }
-      if (reply.audit) {
-        setAudit(reply.audit);
-        setAuditStale(false);
-      }
-      if (reply.flyer) {
-        setFlyer(reply.flyer);
-      }
-      if (reply.turns.length > 0) {
-        setTurns(
-          reply.turns.map((t) => ({
-            id: t.id,
-            author: t.author,
-            text: t.text,
-            toolCalls: t.toolCalls.map((c) => ({ name: c.name, args: c.args ?? {} })),
-          })),
-        );
-      }
-    },
-    [switchCounty],
-  );
-
   const reset = useCallback(() => {
-    abortRef.current?.abort();
-    setSessionId(undefined);
-    setSource(null);
     setPlan(null);
     setRankedLocations([]);
     setAudit(null);
     setAuditStale(false);
     setAuditingCustom(false);
-    setFlyer(null);
     setStreetFocus(null);
     setDroppingCustomPinDay(null);
     fetchedParkingTractsRef.current.clear();
-    setTurns([]);
     setStages(IDLE_STAGES);
-    setStreamError(null);
-    setPending(false);
+    setAuditError(null);
   }, []);
-
-  const toggleVanKit = useCallback((kitId: VanKitId) => {
-    setSelectedKits((prev) => {
-      if (prev.includes(kitId)) {
-        return prev.length > 1 ? prev.filter((id) => id !== kitId) : prev;
-      }
-      return [...prev, kitId];
-    });
-  }, []);
-
-  const missionPrompt = useMemo(
-    () => buildMissionPrompt(county, selectedKits, customTools),
-    [county, customTools, selectedKits],
-  );
-
-  const launchMission = useCallback(() => {
-    const nextMetric = recommendedMetricForKits(selectedKits, county);
-    setMetric(nextMetric);
-    setSelectedTract(null);
-    setStreetFocus(null);
-    setDroppingCustomPinDay(null);
-    setMissionBriefingOpen(false);
-    setWalkthroughBannerOpen(true);
-    void sendPrompt(buildMissionPrompt(county, selectedKits, customTools));
-  }, [county, customTools, selectedKits, sendPrompt]);
 
   const countyLabel =
     mapData?.countyName ?? (county === "bronx" ? "The Bronx, NY" : "Fulton County, GA");
@@ -684,16 +509,6 @@ export function useClinicWorkspace() {
     setShowClinics,
     aerialView,
     setAerialView,
-    selectedKits,
-    toggleVanKit,
-    customTools,
-    setCustomTools,
-    missionPrompt,
-    missionBriefingOpen,
-    setMissionBriefingOpen,
-    walkthroughBannerOpen,
-    setWalkthroughBannerOpen,
-    launchMission,
     mapData,
     mapLoading,
     mapError,
@@ -715,24 +530,20 @@ export function useClinicWorkspace() {
     swapStopDays,
     removeStopForDay,
     applyDayOrder,
-    syncPlanFromChat,
-    syncFromChatStreamEvent,
-    syncFromChatReply,
     reAuditCustomStops,
-    sessionId,
-    source,
-    pending,
-    streamError,
     stages,
-    turns,
     plan,
     rankedLocations,
     audit,
     auditStale,
     auditingCustom,
-    flyer,
-    sendPrompt,
     reset,
+    approved,
+    approvePlan,
+    openPastPlan,
+    beginRun,
+    applyStreamEvent,
+    auditError,
   };
 }
 

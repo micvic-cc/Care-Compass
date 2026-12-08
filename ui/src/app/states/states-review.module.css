@@ -56,24 +56,6 @@
   padding: 0;
 }
 
-.state > .cutoutFrame {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 320px;
-  overflow: hidden;
-  border: 1px solid var(--ink-line);
-  border-radius: var(--radius-sm);
-}
-
-.cutoutTurns {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: var(--fade-size) 16px 16px;
-  list-style: none;
-}
-
 .bearMoods {
   display: flex;
   justify-content: space-around;

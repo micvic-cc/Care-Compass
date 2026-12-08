@@ -1,3 +1,5 @@
+import type { ChatComponent } from "./chat-types";
+import { matchComponent } from "./component-guards";
 import type {
   AgentAudit,
   AgentPlan,
@@ -577,6 +579,18 @@ export function splitBilingualFlyer(rawText: string): BilingualFlyer {
   };
 }
 
+function turnComponents(parts: RawAdkPart[]): { components: ChatComponent[]; invalidComponent: boolean } {
+  const components: ChatComponent[] = [];
+  let invalidComponent = false;
+  for (const part of parts) {
+    if (!part.functionResponse) continue;
+    const match = matchComponent(part.functionResponse.name, part.functionResponse.response);
+    if (match.kind === "valid") components.push(match.component);
+    else if (match.kind === "invalid") invalidComponent = true;
+  }
+  return { components, invalidComponent };
+}
+
 export function extractTurnFromAdkEvent(event: RawAdkEvent, fallbackId: string): StreamTurn | null {
   const parts = event.content?.parts ?? [];
   const text = parts
@@ -587,15 +601,18 @@ export function extractTurnFromAdkEvent(event: RawAdkEvent, fallbackId: string):
   const toolCalls: StreamToolCall[] = parts.flatMap((part) =>
     part.functionCall ? [{ name: part.functionCall.name, args: part.functionCall.args ?? {} }] : [],
   );
-  if (!text && toolCalls.length === 0) {
+  const { components, invalidComponent } = turnComponents(parts);
+  if (!text && toolCalls.length === 0 && components.length === 0 && !invalidComponent) {
     return null;
   }
-  return {
+  const turn: StreamTurn = {
     id: event.id ?? fallbackId,
     author: event.author ?? "agent",
     text,
     toolCalls,
+    components,
   };
+  return invalidComponent ? { ...turn, invalidComponent } : turn;
 }
 
 export function detectAgentRole(author: string | undefined): "planner" | "auditor" | "explainer" | null {

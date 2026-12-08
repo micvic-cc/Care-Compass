@@ -11,7 +11,6 @@ export type CardActions = {
   mapData?: MapDataResponse | null;
   onOpenMap?: (tractId?: string) => void;
   onOpenSchedule?: () => void;
-  onOpenFlyers?: () => void;
   disabled: boolean;
 };
 
@@ -27,7 +26,6 @@ function CardForKind({ component, actions }: { component: ChatComponent; actions
           component={component}
           onRetrySave={actions.onRetrySave}
           onOpenSchedule={actions.onOpenSchedule}
-          onOpenFlyers={actions.onOpenFlyers}
           disabled={actions.disabled}
         />
       );
