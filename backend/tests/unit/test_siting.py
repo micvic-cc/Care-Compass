@@ -630,3 +630,67 @@ def test_get_highest_asthma_county_tool():
     assert result["highest_avg_pct_asthma"] == 11.94
 
 
+def test_get_scheduled_van_stops_and_urgent_care_risk_tools():
+    scheduled = [
+        {"geo_id": "13121006802", "schedule_rank": 1, "priority_score": 49.0},
+    ]
+    urgent = [
+        {"geo_id": "13121006802", "pct_asthma": 14.9, "urgent_care_risk_score": 81.2},
+    ]
+    ctx = types.SimpleNamespace(
+        state={
+            "county_fips": "13121",
+            "regional_context": {
+                "scheduled_decision": scheduled,
+                "urgent_care_risk_tracts": urgent,
+                "patient_risk": {"avg_pct_asthma": 9.69, "urgent_care_risk_score": 57.4},
+            },
+        }
+    )
+    sched_res = tools.get_scheduled_van_stops(ctx)
+    assert sched_res["status"] == "success" and sched_res["count"] == 1
+    urgent_res = tools.get_urgent_care_risk_tracts(ctx)
+    assert urgent_res["status"] == "success" and urgent_res["count"] == 1
+    assert urgent_res["patient_risk_summary"]["avg_pct_asthma"] == 9.69
+
+
+def test_no_agent_has_duplicate_tool_names_across_python_and_mcp():
+    from agents import agent
+
+    for llm_agent in (agent.planner, agent.auditor, agent.explainer):
+        python_names = {
+            t.__name__ for t in llm_agent.tools if callable(t) and hasattr(t, "__name__")
+        }
+        mcp_names = set()
+        for t in llm_agent.tools:
+            filt = getattr(t, "tool_filter", None)
+            if filt is not None and hasattr(filt, "tool_names"):
+                mcp_names |= set(filt.tool_names)
+        overlap = python_names & mcp_names
+        assert not overlap, f"{llm_agent.name} has duplicate Python/MCP tools: {overlap}"
+
+
+def test_every_team_bigquery_table_is_queried_by_toolbox():
+    src = TOOLBOX.read_text(encoding="utf-8")
+    expected_tables = (
+        "burden_tracts",
+        "tract_access",
+        "care_sites",
+        "shortage_areas",
+        "shortage_facilities",
+        "exposure_tracts",
+        "disease_weekly",
+        "${A4I_TRANSIT_TABLE}",
+        "a4i_audit.tract_demographics",
+        "agent_scheduled_decision",
+        "agent_loc_worst_risk_areas",
+        "agent_pat_tract_clinic_distances",
+        "agent_pat_urgent_care_risk_analysis",
+        "street_parking_candidates",
+    )
+    for tbl in expected_tables:
+        assert tbl in src, f"tools.yaml does not query {tbl}"
+    assert "COALESCE(avg_pct_asthma" not in src
+
+
+

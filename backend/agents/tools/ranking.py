@@ -8,8 +8,8 @@ audit side, and tests/unit/test_siting.py checks that.
 
 from google.adk.tools import ToolContext
 
+from ..siting import data, scoring
 from ..siting import params as config
-from ..siting import scoring
 
 
 def check_tables(burden: list[dict], access: list[dict]) -> str | None:
@@ -89,10 +89,13 @@ def get_worst_pollution_risk_areas(tool_context: ToolContext) -> dict:
 
 
 def get_highest_clinic_distance_geolocation(tool_context: ToolContext) -> dict:
-    """Identifies the census tract geolocation with the highest distance between clinics and patients using agent_pat_tract_clinic_distances."""
+    """Identifies the tract with the highest distance to a clinic."""
     config.activate(tool_context.state)
     ctx = tool_context.state.get("regional_context") or {}
-    loc = ctx.get("highest_clinic_distance_geolocation") or data.fetch_highest_clinic_distance_geolocation()
+    loc = (
+        ctx.get("highest_clinic_distance_geolocation")
+        or data.fetch_highest_clinic_distance_geolocation()
+    )
     if not loc:
         return {
             "status": "not_available",
@@ -104,15 +107,15 @@ def get_highest_clinic_distance_geolocation(tool_context: ToolContext) -> dict:
         "county_fips": config.COUNTY_FIPS,
         "geolocation": loc,
         "explanation": (
-            f"Census tract {loc.get('geo_id')} in {config.COUNTY_NAME} County has the highest distance "
-            f"to a clinic at {loc.get('distance_km')} km ({loc.get('distance_meters')} meters), "
-            f"representing the greatest clinic access gap for patients in the area."
+            f"Census tract {loc.get('geo_id')} in {config.COUNTY_NAME} County has the highest "
+            f"distance to a clinic at {loc.get('distance_km')} km ({loc.get('distance_meters')} "
+            f"meters), representing the greatest clinic access gap for patients in the area."
         ),
     }
 
 
 def get_highest_asthma_county(tool_context: ToolContext) -> dict:
-    """Identifies which county has the highest rate of asthma cases using agent_pat_urgent_care_risk_analysis."""
+    """Identifies which county has the highest rate of asthma cases."""
     ctx = tool_context.state.get("regional_context") or {}
     asthma_data = ctx.get("highest_asthma_county") or data.fetch_highest_asthma_county()
     if not asthma_data:
@@ -127,6 +130,45 @@ def get_highest_asthma_county(tool_context: ToolContext) -> dict:
         "highest_avg_pct_asthma": asthma_data.get("highest_avg_pct_asthma"),
         "counties": asthma_data.get("counties", []),
         "comparison": asthma_data.get("comparison", ""),
+    }
+
+
+def get_scheduled_van_stops(tool_context: ToolContext) -> dict:
+    """Returns the 8 prioritized Saturday stops from agent_scheduled_decision."""
+    config.activate(tool_context.state)
+    ctx = tool_context.state.get("regional_context") or {}
+    rows = ctx.get("scheduled_decision") or ctx.get("scheduled") or data.fetch_scheduled_decision()
+    if not rows:
+        return {
+            "status": "no_data",
+            "message": f"No scheduled deployment table found for {config.COUNTY_NAME} County.",
+            "stops": [],
+        }
+    return {
+        "status": "success",
+        "county": config.COUNTY_NAME,
+        "count": len(rows),
+        "stops": rows,
+    }
+
+
+def get_urgent_care_risk_tracts(tool_context: ToolContext) -> dict:
+    """Returns top tracts by urgent_care_risk_score from agent_pat_urgent_care_risk_analysis."""
+    config.activate(tool_context.state)
+    ctx = tool_context.state.get("regional_context") or {}
+    rows = ctx.get("urgent_care_risk_tracts") or data.fetch_urgent_care_risk_tracts()
+    if not rows:
+        return {
+            "status": "no_data",
+            "message": f"No urgent care risk table found for {config.COUNTY_NAME} County.",
+            "tracts": [],
+        }
+    return {
+        "status": "success",
+        "county": config.COUNTY_NAME,
+        "count": len(rows),
+        "patient_risk_summary": ctx.get("patient_risk"),
+        "tracts": rows,
     }
 
 

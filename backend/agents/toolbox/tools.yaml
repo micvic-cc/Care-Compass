@@ -633,16 +633,136 @@ name: get_highest_asthma_county
 type: bigquery-sql
 source: lab-bigquery
 description: >
-  Finds what county has the highest rate of asthma cases using
-  agent_pat_urgent_care_risk_analysis.
+  Compares configured counties using agent_pat_urgent_care_risk_analysis to determine
+  which county has the highest average and peak census-tract asthma prevalence.
 statement: |
+  WITH all_counties AS (
+    SELECT county, fips, pct_asthma, urgent_care_risk_score
+    FROM `${GOOGLE_CLOUD_PROJECT}.a4i_health_bronx.agent_pat_urgent_care_risk_analysis`
+    UNION ALL
+    SELECT county, fips, pct_asthma, urgent_care_risk_score
+    FROM `${GOOGLE_CLOUD_PROJECT}.a4i_health_fulton.agent_pat_urgent_care_risk_analysis`
+  )
   SELECT
     county,
     fips,
-    ROUND(AVG(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS avg_pct_asthma,
-    ROUND(MAX(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS max_pct_asthma
-  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_pat_urgent_care_risk_analysis`
-  GROUP BY county, fips;
+    COUNT(*) AS census_tracts,
+    ROUND(AVG(pct_asthma), 2) AS avg_pct_asthma,
+    ROUND(MAX(pct_asthma), 2) AS max_pct_asthma,
+    ROUND(AVG(urgent_care_risk_score), 2) AS avg_urgent_care_risk_score
+  FROM all_counties
+  GROUP BY county, fips
+  ORDER BY avg_pct_asthma DESC;
+---
+kind: tool
+name: get_scheduled_van_stops
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns the pre-computed 8-week Saturday mobile van deployment schedule from the
+  team's agent_scheduled_decision view (agent_scheduled_table), including schedule_rank,
+  scheduled_week, target_saturday_date, priority_score, neighborhood, and
+  resident_explanation.
+statement: |
+  SELECT
+    s.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    s.schedule_rank,
+    s.scheduled_week,
+    CAST(s.target_saturday_date AS STRING) AS target_saturday_date,
+    ROUND(s.priority_score, 2) AS priority_score,
+    s.total_pop,
+    ROUND(s.pct_asthma, 1) AS pct_asthma,
+    ROUND(s.pct_uninsured, 1) AS pct_uninsured,
+    ROUND(s.pct_no_vehicle, 1) AS pct_no_vehicle,
+    ROUND(s.km_to_safety_net, 2) AS km_to_safety_net,
+    ROUND(s.extra_km_if_uninsured, 2) AS extra_km_if_uninsured,
+    s.resident_explanation
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_scheduled_decision` AS s
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  ORDER BY s.schedule_rank ASC;
+---
+kind: tool
+name: get_urgent_care_risk_tracts
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns the top census tracts by urgent_care_risk_score from
+  agent_pat_urgent_care_risk_analysis, combining chronic respiratory and metabolic
+  burden (pct_asthma, pct_copd, pct_diabetes, pct_high_bp) with county weekly ED
+  surveillance (county_weekly_visit_pct).
+parameters:
+  - name: limit_rows
+    type: integer
+    description: Maximum number of high-risk tracts to return (e.g. 10).
+statement: |
+  SELECT
+    u.geo_id,
+    t.nearest_nta_name AS neighborhood,
+    u.county,
+    u.fips,
+    CAST(u.week_end AS STRING) AS week_end,
+    u.county_weekly_visit_pct,
+    ROUND(u.pct_asthma, 1) AS pct_asthma,
+    ROUND(u.pct_copd, 1) AS pct_copd,
+    ROUND(u.pct_diabetes, 1) AS pct_diabetes,
+    ROUND(u.pct_high_bp, 1) AS pct_high_bp,
+    ROUND(u.urgent_care_risk_score, 2) AS urgent_care_risk_score
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_pat_urgent_care_risk_analysis` AS u
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
+  ORDER BY u.urgent_care_risk_score DESC, u.geo_id ASC
+  LIMIT @limit_rows;
+---
+kind: tool
+name: get_stop_parking_curbs
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Returns the top ADA-accessible van curb and transit-plaza candidates near each
+  selected census tract from street_parking_candidates (label, street_address,
+  cross_street, corner_or_bay, ada_accessible, van_clearance_note, distance_meters).
+parameters:
+  - name: selected_geo_ids_csv
+    type: string
+    description: Comma-separated 11-character geo_ids in the approved plan.
+statement: |
+  WITH selected AS (
+    SELECT TRIM(id) AS geo_id
+    FROM UNNEST(SPLIT(@selected_geo_ids_csv, ',')) AS id
+    WHERE TRIM(id) != ''
+  )
+  SELECT
+    b.geo_id,
+    p.spot_kind,
+    p.label,
+    p.street_address,
+    p.cross_street,
+    p.corner_or_bay,
+    p.ada_accessible,
+    p.van_clearance_note,
+    CAST(ROUND(ST_DISTANCE(
+      ST_GEOGPOINT(b.longitude, b.latitude),
+      ST_GEOGPOINT(p.longitude, p.latitude)
+    )) AS INT64) AS distance_meters
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b
+  INNER JOIN selected USING (geo_id)
+  INNER JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.street_parking_candidates` AS p
+    ON ST_DWITHIN(
+      ST_GEOGPOINT(b.longitude, b.latitude),
+      ST_GEOGPOINT(p.longitude, p.latitude),
+      1800
+    )
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY b.geo_id
+    ORDER BY
+      CASE p.spot_kind
+        WHEN 'sheltered_curb' THEN 0
+        WHEN 'ada_transit_plaza' THEN 1
+        ELSE 2
+      END,
+      ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), ST_GEOGPOINT(p.longitude, p.latitude)) ASC
+  ) <= 2
+  ORDER BY b.geo_id, distance_meters ASC;
 ---
 # Toolsets, for anyone running this file as an HTTP server. Over stdio the agent filters
 # by tool name instead (app/tools/toolbox_mcp.py), with the same split.
@@ -660,6 +780,8 @@ tools:
   - get_worst_pollution_risk_areas
   - get_highest_clinic_distance_geolocation
   - get_highest_asthma_county
+  - get_scheduled_van_stops
+  - get_urgent_care_risk_tracts
 ---
 kind: toolset
 name: audit
@@ -672,3 +794,4 @@ kind: toolset
 name: outreach
 tools:
   - get_outreach_tract_brief
+  - get_stop_parking_curbs

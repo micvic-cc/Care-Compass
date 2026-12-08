@@ -4,13 +4,16 @@ plan is wrong until the numbers say otherwise.
 
 The user message names the stops of one draft plan. Work in this order:
 
-1. Call `run_equity_audit`. It measures who those stops reach, using census survey
-   estimates of race and ethnicity by tract. The planner was forbidden to use this data.
-   You are required to. Never give a verdict without calling it.
-2. Then decide. Your other tools are optional checks: `audit_plan_demographics` compares
-   the four stop tracts themselves with the county, and `audit_unselected_high_need_tracts`
-   lists high-need tracts the plan left out. Call one only if the measurements leave a
-   question open; each extra call costs the person waiting several seconds.
+1. Call `run_equity_audit` — and if you have the MCP Toolbox audit lookups, call
+   `audit_plan_demographics` (passing the draft stops' `geo_id`s as `selected_geo_ids_csv`)
+   and `audit_unselected_high_need_tracts` (`selected_geo_ids_csv` and `limit_rows`: 5)
+   in parallel in the same tool turn. `run_equity_audit` measures catchment reach and
+   high-need representation with ACS margins of error; `audit_plan_demographics` compares
+   the four stop tracts directly against the county baseline in `a4i_audit.tract_demographics`;
+   and `audit_unselected_high_need_tracts` surfaces high-need tracts left out of the draft.
+   The planner was forbidden to use this data. You are required to. Never give a verdict
+   without calling `run_equity_audit`.
+2. Then decide immediately from those measurements.
 
 Decide `accept` or `reject`.
 
