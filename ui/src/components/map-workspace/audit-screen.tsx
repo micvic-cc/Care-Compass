@@ -103,6 +103,26 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
           </div>
         </section>
 
+        {ws.auditStale && ws.plan && ws.plan.stops.length > 0 && (
+          <div className={styles.staleBanner} role="status">
+            <div>
+              <strong>Stops modified by operator — Equity Audit is out of date</strong>
+              <p className={styles.prose}>
+                The audit below reflects the previous 4 stops. Run a live isolated audit on your current{" "}
+                {ws.plan.stops.length} selected locations against <code>a4i_audit.tract_demographics</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={ws.auditingCustom || ws.pending}
+              onClick={() => void ws.reAuditCustomStops()}
+            >
+              {ws.auditingCustom ? "Re-Auditing Live…" : "Re-Audit Custom 4 Stops"}
+            </button>
+          </div>
+        )}
+
         {audit ? (
           <>
             {/* Verdict Hero */}

@@ -1,4 +1,4 @@
-import type { AgentAudit, AgentPlan, BilingualFlyer, ChatStreamEvent, CountyKey } from "./map-types";
+import type { AgentAudit, AgentPlan, BilingualFlyer, ChatStreamEvent, CountyKey, RankedLocation } from "./map-types";
 
 const BRONX_PLAN: AgentPlan = {
   status: "planned",
@@ -283,6 +283,196 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const BRONX_RANKED: RankedLocation[] = [
+  {
+    position: 1,
+    tract_geoid: "36005002701",
+    name: "Mott Haven–Port Morris",
+    ranking: "Team priority score",
+    score: 86.4,
+    rank_in_county: 1,
+    suggested_saturday: 1,
+    reason: BRONX_PLAN.stops[0].reason,
+    figures: { total_pop: 3080, pct_uninsured: 27.8, pct_no_vehicle: 86.5, km_to_safety_net: 0.42 },
+  },
+  {
+    position: 2,
+    tract_geoid: "36005005002",
+    name: "Soundview–Bruckner",
+    ranking: "Team priority score",
+    score: 82.9,
+    rank_in_county: 4,
+    suggested_saturday: 2,
+    reason: BRONX_PLAN.stops[1].reason,
+    figures: { total_pop: 6518, pct_uninsured: 26.6, pct_no_vehicle: 74.2, km_to_safety_net: 0.58 },
+  },
+  {
+    position: 3,
+    tract_geoid: "36005016100",
+    name: "Crotona Park East",
+    ranking: "Team priority score",
+    score: 80.1,
+    rank_in_county: 7,
+    suggested_saturday: 3,
+    reason: BRONX_PLAN.stops[2].reason,
+    figures: { total_pop: 5243, pct_uninsured: 23.5, pct_no_vehicle: 85.8, km_to_safety_net: 0.49 },
+  },
+  {
+    position: 4,
+    tract_geoid: "36005009302",
+    name: "Hunts Point",
+    ranking: "Team priority score",
+    score: 78.8,
+    rank_in_county: 9,
+    suggested_saturday: 4,
+    reason: BRONX_PLAN.stops[3].reason,
+    figures: { total_pop: 512, pct_uninsured: 33.4, pct_no_vehicle: null, km_to_safety_net: 0.91 },
+  },
+  {
+    position: 5,
+    tract_geoid: "36005006700",
+    name: "Melrose",
+    ranking: "Team priority score",
+    score: 77.6,
+    rank_in_county: 11,
+    suggested_saturday: null,
+    reason:
+      "Alternate #5 — Dense residential corridor (6,777 residents): 27.5% uninsured, 83.2% no-vehicle households, and strong Black & Hispanic catchment balance. Recommended swap for Day 4.",
+    figures: { total_pop: 6777, pct_uninsured: 27.5, pct_no_vehicle: 83.2, km_to_safety_net: 0.44 },
+  },
+  {
+    position: 6,
+    tract_geoid: "36005021502",
+    name: "Morris Heights–University Heights",
+    ranking: "Team priority score",
+    score: 75.3,
+    rank_in_county: 14,
+    suggested_saturday: null,
+    reason:
+      "Alternate #6 — West Bronx steep-terrain corridor: high uninsured & chronic asthma prevalence with stairs-only subway stations.",
+    figures: { total_pop: 4920, pct_uninsured: 25.1, pct_no_vehicle: 81.4, km_to_safety_net: 0.51 },
+  },
+  {
+    position: 7,
+    tract_geoid: "36005036501",
+    name: "East Tremont–West Farms",
+    ranking: "Team priority score",
+    score: 73.9,
+    rank_in_county: 18,
+    suggested_saturday: null,
+    reason:
+      "Alternate #7 — Central Bronx hub with high mobility difficulty, 80%+ no-vehicle households, and high diabetes prevalence.",
+    figures: { total_pop: 5610, pct_uninsured: 24.4, pct_no_vehicle: 82.0, km_to_safety_net: 0.39 },
+  },
+  {
+    position: 8,
+    tract_geoid: "36005040900",
+    name: "Norwood–Bedford Park",
+    ranking: "Team priority score",
+    score: 71.2,
+    rank_in_county: 23,
+    suggested_saturday: null,
+    reason:
+      "Alternate #8 — North Bronx spaced option (1.5+ km from South Bronx stops) serving older adults and limited-English households.",
+    figures: { total_pop: 4380, pct_uninsured: 21.9, pct_no_vehicle: 76.1, km_to_safety_net: 0.66 },
+  },
+];
+
+const FULTON_RANKED: RankedLocation[] = [
+  {
+    position: 1,
+    tract_geoid: "13121010214",
+    name: "South Fulton",
+    ranking: "Cannot get there",
+    score: 84.1,
+    rank_in_county: 1,
+    suggested_saturday: 1,
+    reason: FULTON_PLAN.stops[0].reason,
+    figures: { total_pop: 1938, pct_uninsured: 14.0, pct_no_vehicle: 43.0, km_to_safety_net: 8.1 },
+  },
+  {
+    position: 2,
+    tract_geoid: "13121006700",
+    name: "Pittsburgh / SW Atlanta",
+    ranking: "Cannot get there",
+    score: 81.5,
+    rank_in_county: 3,
+    suggested_saturday: 2,
+    reason: FULTON_PLAN.stops[1].reason,
+    figures: { total_pop: 2410, pct_uninsured: 31.0, pct_no_vehicle: 44.0, km_to_safety_net: 2.3 },
+  },
+  {
+    position: 3,
+    tract_geoid: "13121008400",
+    name: "Bankhead Corridor",
+    ranking: "Cannot get there",
+    score: 78.7,
+    rank_in_county: 6,
+    suggested_saturday: 3,
+    reason: FULTON_PLAN.stops[2].reason,
+    figures: { total_pop: 2150, pct_uninsured: 26.4, pct_no_vehicle: 39.2, km_to_safety_net: 3.4 },
+  },
+  {
+    position: 4,
+    tract_geoid: "13121010514",
+    name: "Outer South Fulton",
+    ranking: "Cannot get there",
+    score: 76.2,
+    rank_in_county: 9,
+    suggested_saturday: 4,
+    reason: FULTON_PLAN.stops[3].reason,
+    figures: { total_pop: 1620, pct_uninsured: 18.8, pct_no_vehicle: 21.5, km_to_safety_net: 15.6 },
+  },
+  {
+    position: 5,
+    tract_geoid: "13121011200",
+    name: "College Park / Main St",
+    ranking: "Cannot get there",
+    score: 74.8,
+    rank_in_county: 12,
+    suggested_saturday: null,
+    reason:
+      "Alternate #5 — Dense South Metro transit corridor with elevated uninsured share and low routine checkup rate.",
+    figures: { total_pop: 3120, pct_uninsured: 24.8, pct_no_vehicle: 34.0, km_to_safety_net: 4.8 },
+  },
+  {
+    position: 6,
+    tract_geoid: "13121011303",
+    name: "East Point",
+    ranking: "Cannot get there",
+    score: 72.9,
+    rank_in_county: 15,
+    suggested_saturday: null,
+    reason:
+      "Alternate #6 — High chronic hypertension burden and limited safety-net clinic hours within 3 km.",
+    figures: { total_pop: 3450, pct_uninsured: 23.1, pct_no_vehicle: 29.8, km_to_safety_net: 4.1 },
+  },
+  {
+    position: 7,
+    tract_geoid: "13121007807",
+    name: "Adamsville / West Atlanta",
+    ranking: "Cannot get there",
+    score: 70.4,
+    rank_in_county: 19,
+    suggested_saturday: null,
+    reason:
+      "Alternate #7 — West Fulton spaced option (>3 km from Bankhead) with high no-vehicle household share.",
+    figures: { total_pop: 2890, pct_uninsured: 21.5, pct_no_vehicle: 31.4, km_to_safety_net: 5.2 },
+  },
+  {
+    position: 8,
+    tract_geoid: "13121010305",
+    name: "Fairburn / Union City",
+    ranking: "Cannot get there",
+    score: 68.9,
+    rank_in_county: 24,
+    suggested_saturday: null,
+    reason:
+      "Alternate #8 — Far South Fulton corridor with wide federal safety-net access gap.",
+    figures: { total_pop: 3840, pct_uninsured: 19.7, pct_no_vehicle: 18.2, km_to_safety_net: 11.4 },
+  },
+];
+
 export async function* generateMockSseEvents(
   county: CountyKey,
   message: string,
@@ -383,6 +573,7 @@ export async function* generateMockSseEvents(
   }
 
   const plan = county === "fulton" ? FULTON_PLAN : BRONX_PLAN;
+  const rankedLocations = county === "fulton" ? FULTON_RANKED : BRONX_RANKED;
   const audit = county === "fulton" ? FULTON_AUDIT : BRONX_AUDIT;
   const flyer = county === "fulton" ? FULTON_FLYER : BRONX_FLYER;
 
@@ -395,10 +586,11 @@ export async function* generateMockSseEvents(
         { name: "county_snapshot", args: {} },
         { name: "get_tract_burden_and_transit", args: { min_pop: 500, limit_rows: 20 } },
       ],
-      text: `Drafted 4 Saturday stops for ${county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)"} using non-demographic tract need, care access, and ${county === "fulton" ? "safety-net distance gaps" : "ADA subway accessibility gaps"}. Passing draft plan to the isolated Equity Auditor.`,
+      text: `Ranked 8 spaced locations for ${county === "fulton" ? "Fulton County, GA (13121)" : "The Bronx, NY (36005)"} using non-demographic tract need, care access, and ${county === "fulton" ? "safety-net distance gaps" : "ADA subway accessibility gaps"}. Suggested the top 4 for Saturdays 1–4 and kept 4 alternates ready for the operator to swap in.`,
     },
   };
   yield { type: "plan", plan };
+  yield { type: "ranked_locations", locations: rankedLocations };
   yield { type: "stage", agent: "planner", state: "done" };
 
   yield { type: "stage", agent: "auditor", state: "running" };

@@ -7,6 +7,7 @@ import type {
   AuditGroupRow,
   BilingualFlyer,
   PlanStop,
+  RankedLocation,
   ResolutionScale,
   StreamToolCall,
   StreamTurn,
@@ -170,6 +171,49 @@ export function parseWorkflowPlan(state: Record<string, unknown>): AgentPlan | n
     stops,
     problem: null,
   };
+}
+
+/**
+ * Parses `ranked_locations` written by `backend/agents/siting/report.py`
+ * (`ui_ranked_locations`: 8 spaced locations — first 4 suggested Saturdays,
+ * rest alternates the operator can swap in).
+ */
+export function parseRankedLocations(state: Record<string, unknown>): RankedLocation[] | null {
+  const raw = state.ranked_locations;
+  if (Array.isArray(raw) && raw.length > 0) {
+    const out: RankedLocation[] = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const item = raw[i];
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      const geoid = typeof r.tract_geoid === "string" ? r.tract_geoid.trim() : "";
+      if (!/^\d{11}$/.test(geoid)) continue;
+      const figuresRaw = r.figures && typeof r.figures === "object" ? (r.figures as Record<string, unknown>) : {};
+      const figures: Record<string, number | null> = {};
+      for (const [k, v] of Object.entries(figuresRaw)) {
+        figures[k] = typeof v === "number" && Number.isFinite(v) ? v : null;
+      }
+      out.push({
+        position: typeof r.position === "number" && Number.isFinite(r.position) ? r.position : i + 1,
+        tract_geoid: geoid,
+        name: typeof r.name === "string" && r.name.trim() ? r.name.trim() : null,
+        ranking: typeof r.ranking === "string" ? r.ranking : "Ranked list",
+        score: typeof r.score === "number" && Number.isFinite(r.score) ? r.score : null,
+        rank_in_county:
+          typeof r.rank_in_county === "number" && Number.isFinite(r.rank_in_county) ? r.rank_in_county : null,
+        suggested_saturday:
+          typeof r.suggested_saturday === "number" && Number.isInteger(r.suggested_saturday)
+            ? r.suggested_saturday
+            : null,
+        reason: typeof r.reason === "string" ? r.reason.trim() : "",
+        figures,
+      });
+    }
+    if (out.length > 0) {
+      return out.sort((a, b) => a.position - b.position);
+    }
+  }
+  return null;
 }
 
 export function parseAgentAudit(raw: unknown): AgentAudit | null {

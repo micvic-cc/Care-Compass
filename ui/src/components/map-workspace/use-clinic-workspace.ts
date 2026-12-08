@@ -11,6 +11,7 @@ import type {
   MapDataResponse,
   PipelineStages,
   PlanStop,
+  RankedLocation,
   StreamTurn,
   TractProperties,
 } from "@/lib/map-types";
@@ -40,7 +41,10 @@ export function useClinicWorkspace() {
   const [stages, setStages] = useState<PipelineStages>(IDLE_STAGES);
   const [turns, setTurns] = useState<StreamTurn[]>([]);
   const [plan, setPlan] = useState<AgentPlan | null>(null);
+  const [rankedLocations, setRankedLocations] = useState<RankedLocation[]>([]);
   const [audit, setAudit] = useState<AgentAudit | null>(null);
+  const [auditStale, setAuditStale] = useState(false);
+  const [auditingCustom, setAuditingCustom] = useState(false);
   const [flyer, setFlyer] = useState<BilingualFlyer | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -93,7 +97,10 @@ export function useClinicWorkspace() {
         setMetric("km_to_safety_net");
       }
       setPlan(null);
+      setRankedLocations([]);
       setAudit(null);
+      setAuditStale(false);
+      setAuditingCustom(false);
       setFlyer(null);
       setTurns([]);
       setStages(IDLE_STAGES);
@@ -147,9 +154,13 @@ export function useClinicWorkspace() {
             setTurns((prev) => [...prev, ev.turn]);
           } else if (ev.type === "plan") {
             setPlan(ev.plan);
+            setAuditStale(false);
             onPlanOrAudit?.();
+          } else if (ev.type === "ranked_locations") {
+            setRankedLocations(ev.locations);
           } else if (ev.type === "audit") {
             setAudit(ev.audit);
+            setAuditStale(false);
             onPlanOrAudit?.();
           } else if (ev.type === "explanation") {
             setFlyer(ev.flyer);
@@ -234,9 +245,71 @@ export function useClinicWorkspace() {
           problem: null,
         };
       });
+      setAuditStale(true);
     },
     [county],
   );
+
+  const swapAlternateIntoDay = useCallback(
+    (day: number, alt: RankedLocation) => {
+      if (day < 1 || day > 4) return;
+      const countyFips = county === "fulton" ? "13121" : "36005";
+      setPlan((prev) => {
+        const existing = (prev?.stops ?? []).filter(
+          (s) => s.saturday !== day && s.tract_geoid !== alt.tract_geoid,
+        );
+        const nextStop: PlanStop = {
+          saturday: day,
+          tract_geoid: alt.tract_geoid,
+          reason: alt.reason || `Swapped alternate #${alt.position} into Day ${day}.`,
+          resolution: "tract",
+        };
+        const merged = [...existing, nextStop].sort((a, b) => a.saturday - b.saturday);
+        return {
+          status: "planned",
+          county_fips: prev?.county_fips ?? countyFips,
+          stops: merged,
+          problem: null,
+        };
+      });
+      setAuditStale(true);
+    },
+    [county],
+  );
+
+  const reAuditCustomStops = useCallback(async () => {
+    const stops = plan?.stops ?? [];
+    if (stops.length === 0 || auditingCustom) return;
+    setAuditingCustom(true);
+    setStreamError(null);
+    setStages((prev) => ({ ...prev, auditor: "running" }));
+    try {
+      const res = await fetch("/api/audit-stops", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          county,
+          stops: stops.map((s) => s.tract_geoid),
+          label: `Operator Custom Selection (${stops.length} stops)`,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; audit?: AgentAudit; error?: string };
+      if (!res.ok || !json.ok || !json.audit) {
+        throw new Error(json.error ?? `Re-audit failed (${res.status})`);
+      }
+      setAudit(json.audit);
+      setAuditStale(false);
+      setStages((prev) => ({
+        ...prev,
+        auditor: json.audit!.verdict === "revise" ? "revise" : "done",
+      }));
+    } catch (err) {
+      setStreamError(err instanceof Error ? err.message : String(err));
+      setStages((prev) => ({ ...prev, auditor: "idle" }));
+    } finally {
+      setAuditingCustom(false);
+    }
+  }, [auditingCustom, county, plan]);
 
   const swapStopDays = useCallback((dayA: number, dayB: number) => {
     setPlan((prev) => {
@@ -284,7 +357,10 @@ export function useClinicWorkspace() {
     setSessionId(undefined);
     setSource(null);
     setPlan(null);
+    setRankedLocations([]);
     setAudit(null);
+    setAuditStale(false);
+    setAuditingCustom(false);
     setFlyer(null);
     setTurns([]);
     setStages(IDLE_STAGES);
@@ -314,9 +390,11 @@ export function useClinicWorkspace() {
     focusRequest,
     focusStop,
     assignTractToDay,
+    swapAlternateIntoDay,
     swapStopDays,
     applyDayOrder,
     syncPlanFromChat,
+    reAuditCustomStops,
     sessionId,
     source,
     pending,
@@ -324,7 +402,10 @@ export function useClinicWorkspace() {
     stages,
     turns,
     plan,
+    rankedLocations,
     audit,
+    auditStale,
+    auditingCustom,
     flyer,
     sendPrompt,
     reset,

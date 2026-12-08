@@ -9,6 +9,7 @@ import type {
   CountyCaveats,
   CountyKey,
   PipelineStages,
+  RankedLocation,
   StageState,
   StreamTurn,
   TractProperties,
@@ -29,12 +30,17 @@ type AgentDrawerProps = {
   error: string | null;
   turns: StreamTurn[];
   plan: AgentPlan | null;
+  rankedLocations: RankedLocation[];
   audit: AgentAudit | null;
+  auditStale: boolean;
+  auditingCustom: boolean;
   flyer: BilingualFlyer | null;
   caveats: CountyCaveats | null;
   tractIndex: Map<string, TractProperties>;
   selectedTractId: string | null;
   onFocusStop: (geoid: string) => void;
+  onSwapAlternate: (day: number, alt: RankedLocation) => void;
+  onReAuditCustom: () => void;
   onSendPrompt: (message: string) => void;
   onReset: () => void;
 };
@@ -85,12 +91,17 @@ export function AgentDrawer({
   error,
   turns,
   plan,
+  rankedLocations,
   audit,
+  auditStale,
+  auditingCustom,
   flyer,
   caveats,
   tractIndex,
   selectedTractId,
   onFocusStop,
+  onSwapAlternate,
+  onReAuditCustom,
   onSendPrompt,
   onReset,
 }: AgentDrawerProps) {
@@ -231,6 +242,24 @@ export function AgentDrawer({
       <div className={styles.drawerBody}>
         {activeTab === "plan" && (
           <>
+            {auditStale && plan && plan.stops.length > 0 && (
+              <div className={styles.verdictBanner} style={{ background: "#fffbeb", borderColor: "#d97706", color: "#78350f" }}>
+                <span className={styles.verdictHeadline}>Stops Changed — Re-Audit Required</span>
+                <span className={styles.stopReason}>
+                  You modified the 4 daily stops. Run a live isolated equity audit on your current selection.
+                </span>
+                <button
+                  type="button"
+                  className={styles.askTractBtn}
+                  style={{ marginTop: 6 }}
+                  disabled={auditingCustom || pending}
+                  onClick={onReAuditCustom}
+                >
+                  {auditingCustom ? "Re-Auditing Live…" : "Re-Audit Custom 4 Stops"}
+                </button>
+              </div>
+            )}
+
             {audit && (
               <div
                 className={`${styles.verdictBanner} ${
@@ -326,6 +355,55 @@ export function AgentDrawer({
                 </button>
               </div>
             )}
+
+            {plan && plan.stops.length > 0 && rankedLocations.length > 0 && (() => {
+              const activeIds = new Set(plan.stops.map((s) => s.tract_geoid));
+              const alts = rankedLocations.filter((loc) => !activeIds.has(loc.tract_geoid));
+              if (alts.length === 0) return null;
+              return (
+                <section className={styles.caveatsBox} aria-label="Ranked alternate stops">
+                  <span className={styles.microLabel}>
+                    Ranked Alternates (#5–#{rankedLocations.length}) · Swap into any day
+                  </span>
+                  <ol className={styles.stopList}>
+                    {alts.map((alt) => {
+                      const tract = tractIndex.get(alt.tract_geoid);
+                      const hood = alt.name || tract?.neighborhood || tract?.tract_name || `Tract ${alt.tract_geoid}`;
+                      return (
+                        <li key={alt.tract_geoid} className={styles.stopCard} style={{ cursor: "default" }}>
+                          <div className={styles.stopHeader}>
+                            <div className={styles.stopBadgeRow}>
+                              <span className={styles.resBadge}>Rank #{alt.position}</span>
+                              <strong>{hood}</strong>
+                            </div>
+                            <button
+                              type="button"
+                              className={styles.smallBtn}
+                              onClick={() => onFocusStop(alt.tract_geoid)}
+                            >
+                              Map
+                            </button>
+                          </div>
+                          <p className={styles.stopReason}>{alt.reason}</p>
+                          <div className={styles.dayPickerGrid}>
+                            {[1, 2, 3, 4].map((day) => (
+                              <button
+                                key={day}
+                                type="button"
+                                className={styles.dayPickBtn}
+                                onClick={() => onSwapAlternate(day, alt)}
+                              >
+                                → Day {day}
+                              </button>
+                            ))}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </section>
+              );
+            })()}
 
             {caveats && (
               <section className={styles.caveatsBox} aria-label="Data resolution caveats">

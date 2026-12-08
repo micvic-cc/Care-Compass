@@ -50,7 +50,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
   },
 };
 
-const DEFAULT_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? "qwiklabs-gcp-00-dc5cd3908e91";
+export const DEFAULT_PROJECT = process.env.GOOGLE_CLOUD_PROJECT ?? "qwiklabs-gcp-00-dc5cd3908e91";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 const cache = new Map<CountyKey, { expiresAt: number; data: MapDataResponse }>();
@@ -183,7 +183,7 @@ async function runBigQueryViaGcloudRest(project: string, query: string): Promise
   return allRows;
 }
 
-async function runQuery(project: string, query: string): Promise<Record<string, unknown>[]> {
+export async function runQuery(project: string, query: string): Promise<Record<string, unknown>[]> {
   try {
     return await runBigQueryViaSdk(project, query);
   } catch (sdkErr) {

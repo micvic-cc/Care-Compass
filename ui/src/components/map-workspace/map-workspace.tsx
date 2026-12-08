@@ -310,12 +310,17 @@ export function MapWorkspace({ ws }: MapWorkspaceProps) {
           error={ws.streamError}
           turns={ws.turns}
           plan={ws.plan}
+          rankedLocations={ws.rankedLocations}
           audit={ws.audit}
+          auditStale={ws.auditStale}
+          auditingCustom={ws.auditingCustom}
           flyer={ws.flyer}
           caveats={ws.mapData?.caveats ?? null}
           tractIndex={ws.tractIndex}
           selectedTractId={ws.selectedTract?.geo_id ?? null}
           onFocusStop={handleFocusStop}
+          onSwapAlternate={ws.swapAlternateIntoDay}
+          onReAuditCustom={() => void ws.reAuditCustomStops()}
           onSendPrompt={handleSendPrompt}
           onReset={handleReset}
         />

@@ -514,6 +514,41 @@
   gap: 10px;
 }
 
+.staleBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fffbeb;
+  border: 2px solid #d97706;
+  color: #78350f;
+}
+
+.swapRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: auto;
+}
+
+.swapBtn {
+  min-height: 36px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: var(--step--2);
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--accent);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+}
+
+.swapBtn:hover {
+  filter: brightness(0.95);
+}
+
 /* Mobile Demographic Parity Cards (replaces wide 7-col table on small screens) */
 .parityCards {
   display: none;

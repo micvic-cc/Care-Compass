@@ -6,6 +6,7 @@ import {
   extractTurnFromAdkEvent,
   parseAgentAudit,
   parseAgentPlan,
+  parseRankedLocations,
   parseWorkflowAudit,
   parseWorkflowFlyer,
   parseWorkflowPlan,
@@ -164,15 +165,23 @@ export async function POST(request: Request) {
         const mergedState: Record<string, unknown> = {};
 
         const emitStructuredFromState = (stateObj: Record<string, unknown>, forceReconcile = false) => {
-          // 1. Workflow or simple-schema Plan
+          // 1. Workflow or simple-schema Plan (prefer code-built `plan` if present for exact stop reasons)
           if (forceReconcile || stateObj.draft_plan || stateObj.final_plan || stateObj.plan) {
-            const wfPlan = parseWorkflowPlan(mergedState);
             const simplePlan = stateObj.plan ? parseAgentPlan(stateObj.plan) : null;
-            const resolvedPlan = wfPlan ?? simplePlan;
+            const wfPlan = parseWorkflowPlan(mergedState);
+            const resolvedPlan = simplePlan ?? wfPlan;
             if (resolvedPlan) {
               sawPlan = true;
               send({ type: "plan", plan: resolvedPlan });
               send({ type: "stage", agent: "planner", state: "done" });
+            }
+          }
+
+          // 1b. Operator's 8-location ranked list (4 suggested Saturdays + 4 alternates to swap in)
+          if (forceReconcile || stateObj.ranked_locations) {
+            const ranked = parseRankedLocations(mergedState);
+            if (ranked && ranked.length > 0) {
+              send({ type: "ranked_locations", locations: ranked });
             }
           }
 

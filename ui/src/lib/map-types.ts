@@ -17,6 +17,18 @@ export type PlanStop = {
   resolution: ResolutionScale;
 };
 
+export type RankedLocation = {
+  position: number;
+  tract_geoid: string;
+  name: string | null;
+  ranking: string;
+  score: number | null;
+  rank_in_county: number | null;
+  suggested_saturday: number | null;
+  reason: string;
+  figures: Record<string, number | null>;
+};
+
 export type AgentPlan = {
   status: "planned" | "no_data";
   county_fips: string;
@@ -219,6 +231,7 @@ export type ChatStreamEvent =
   | { type: "stage"; agent: "planner" | "auditor" | "explainer"; state: StageState }
   | { type: "turn"; turn: StreamTurn }
   | { type: "plan"; plan: AgentPlan }
+  | { type: "ranked_locations"; locations: RankedLocation[] }
   | { type: "audit"; audit: AgentAudit }
   | { type: "explanation"; flyer: BilingualFlyer }
   | { type: "done" }

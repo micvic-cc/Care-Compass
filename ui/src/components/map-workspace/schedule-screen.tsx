@@ -116,6 +116,26 @@ export function ScheduleScreen({
 
         {stops.length > 0 ? (
           <>
+            {ws.auditStale && (
+              <div className={styles.staleBanner} role="status">
+                <div>
+                  <strong>Custom stop selection changed — Equity Re-Audit required</strong>
+                  <p className={styles.prose}>
+                    The previous equity audit covered the original 4 suggested stops. Re-audit your current 4
+                    locations live against isolated Census/SVI demographics (<code>a4i_audit.tract_demographics</code>).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  disabled={ws.auditingCustom || ws.pending}
+                  onClick={() => void ws.reAuditCustomStops()}
+                >
+                  {ws.auditingCustom ? "Re-Auditing Live…" : "Re-Audit These 4 Stops Now"}
+                </button>
+              </div>
+            )}
+
             <section className={styles.kpiGrid} aria-label="Schedule summary metrics">
               <div className={styles.kpiCard}>
                 <span className={styles.kicker}>Scheduled Stops</span>
@@ -139,7 +159,13 @@ export function ScheduleScreen({
               <div className={styles.kpiCard}>
                 <span className={styles.kicker}>Equity Audit Status</span>
                 <span className={styles.kpiValue}>
-                  {ws.audit ? (ws.audit.verdict === "approve" ? "Approved" : "Revise Flagged") : "Pending"}
+                  {ws.auditStale
+                    ? "Re-Audit Needed"
+                    : ws.audit
+                      ? ws.audit.verdict === "approve"
+                        ? "Approved"
+                        : "Revise Flagged"
+                      : "Pending"}
                 </span>
                 <span className={styles.kpiHint}>
                   <button
@@ -288,6 +314,71 @@ export function ScheduleScreen({
                 );
               })}
             </section>
+
+            {/* Ranked Alternates (#5–#8) from `ranked_locations` */}
+            {ws.rankedLocations.length > 0 && (() => {
+              const activeStopIds = new Set(stops.map((s) => s.tract_geoid));
+              const alternates = ws.rankedLocations.filter((loc) => !activeStopIds.has(loc.tract_geoid));
+              if (alternates.length === 0) return null;
+              return (
+                <section className={styles.panel} aria-label="Ranked alternate locations">
+                  <div className={styles.panelHeaderRow}>
+                    <div>
+                      <span className={styles.kicker}>
+                        Operator Ranked List · {ws.rankedLocations.length} Spaced Locations
+                      </span>
+                      <h2 className={styles.panelTitle}>Alternates Ready to Swap In</h2>
+                      <p className={styles.kpiHint}>
+                        The scheduler ranks and the operator decides. Tap any day button to swap an alternate
+                        neighborhood into that Saturday, then re-audit.
+                      </p>
+                    </div>
+                  </div>
+                  <div className={styles.caveatGrid}>
+                    {alternates.map((alt) => {
+                      const tract = ws.tractIndex.get(alt.tract_geoid);
+                      const hood = alt.name || tract?.neighborhood || tract?.tract_name || `Tract ${alt.tract_geoid}`;
+                      return (
+                        <article key={alt.tract_geoid} className={styles.caveatCard}>
+                          <div className={styles.badgeRow} style={{ justifyContent: "space-between" }}>
+                            <span className={styles.satNumber}>Rank #{alt.position}</span>
+                            {alt.rank_in_county !== null && (
+                              <span className={styles.scaleBadge}>County #{alt.rank_in_county}</span>
+                            )}
+                          </div>
+                          <strong>{hood}</strong>
+                          <span className={styles.kicker}>
+                            Tract {alt.tract_geoid}
+                            {alt.score !== null ? ` · Score ${alt.score.toFixed(1)}` : ""}
+                          </span>
+                          <p className={styles.prose}>{alt.reason}</p>
+                          <div className={styles.swapRow} role="group" aria-label={`Swap ${hood} into a day`}>
+                            {[1, 2, 3, 4].map((day) => (
+                              <button
+                                key={day}
+                                type="button"
+                                className={styles.swapBtn}
+                                onClick={() => ws.swapAlternateIntoDay(day, alt)}
+                              >
+                                → Day {day}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            style={{ marginTop: 4 }}
+                            onClick={() => onInspectOnMap(alt.tract_geoid)}
+                          >
+                            View on Map →
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
 
             <div className={styles.footerActions}>
               <button type="button" className={styles.secondaryBtn} onClick={onOpenAudit}>
