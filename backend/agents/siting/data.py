@@ -139,4 +139,42 @@ def fetch_context() -> dict:
         "care_sites": sites,
         "shortage_areas": shortage,
         "access": gap,
+        "county_line": county_line(),
+    }
+
+
+# A tract counts as affected when a safety-net site over the county line is at least this
+# much closer than the nearest one inside it.
+COUNTY_LINE_KM = 0.5
+
+
+def county_line() -> dict | None:
+    """What the county line does to distance. `tract_access` measures to sites inside the
+    county only. The challenge tables also hold a statewide site list, so where it is
+    loaded we count the tracts with a closer safety-net site over the line. None when the
+    statewide list is not there: then the effect is unmeasured, and the plan says so."""
+    try:
+        if "site_kind" not in _columns("care_sites_state"):
+            return None
+        rows = _rows(f"""
+            WITH s AS (
+              SELECT ST_GEOGPOINT(longitude, latitude) AS g
+              FROM {_table("care_sites_state")}
+              WHERE site_kind IN ('FQHC', 'Health Center site')
+                AND latitude IS NOT NULL AND longitude IS NOT NULL),
+            near AS (
+              SELECT b.geo_id,
+                     MIN(ST_DISTANCE(ST_GEOGPOINT(b.longitude, b.latitude), s.g)) / 1000 AS km
+              FROM {_table("burden_tracts")} b CROSS JOIN s
+              GROUP BY b.geo_id)
+            SELECT a.geo_id, ROUND(a.km_to_safety_net - n.km, 1) AS closer_by_km
+            FROM {_table("tract_access")} a JOIN near n USING (geo_id)
+            WHERE a.km_to_safety_net - n.km > {COUNTY_LINE_KM}
+            ORDER BY closer_by_km DESC, a.geo_id""")
+    except Exception:  # an add-on measurement: its absence must not stop a plan
+        return None
+    return {
+        "threshold_km": COUNTY_LINE_KM,
+        "tracts": [r["geo_id"] for r in rows],
+        "largest_km": rows[0]["closer_by_km"] if rows else 0.0,
     }

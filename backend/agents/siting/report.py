@@ -5,6 +5,7 @@ cannot be softened or dropped by a prompt.
 """
 
 from . import params as config
+from . import verify
 
 
 def _fmt(fact: dict) -> str:
@@ -66,7 +67,7 @@ def planner_turn(candidates: dict, draft: dict) -> str:
     if draft.get("scale_limitations"):
         lines += ["", "**What this county's data cannot carry:**"]
         lines += [f"- {x}" for x in draft["scale_limitations"]]
-    return "\n".join(lines)
+    return "\n".join(lines) + verify.note(draft.get("number_check"), "the planner's argument")
 
 
 def auditor_turn(
@@ -96,7 +97,7 @@ def auditor_turn(
                 "Every ranking has now been rejected. The plan will carry the one "
                 "with the smallest shortfall, and say so.",
             ]
-    return "\n".join(lines)
+    return "\n".join(lines) + verify.note(verdict.get("number_check"), "the auditor's finding")
 
 
 def _fact_value(location: dict, key: str) -> str:
@@ -221,10 +222,45 @@ def limits(context: dict, candidates: dict) -> list[str]:
         "line. Free clinics, county clinics and clinics just over the line are not in it, so "
         "every distance is an upper bound."
     )
+    line = context.get("county_line")
+    if line is None:
+        out.append(
+            "**How much the county line inflates distance was not measured** in this run: "
+            "the statewide site list was not loaded."
+        )
+    else:
+        ranked = {
+            s["geo_id"]
+            for c in candidates["candidates"]
+            for s in c["stops"] + c.get("alternates", [])
+        }
+        hit = len(ranked & set(line["tracts"]))
+        out.append(
+            f"**We measured what the county line does to distance.** Counting federal "
+            f"safety-net sites anywhere in the state, {len(line['tracts'])} of "
+            f"{acc['tracts']} tracts have one over the line that is more than "
+            f"{line['threshold_km']:g} km closer than the nearest inside the county "
+            f"(largest difference: {line['largest_km']:g} km). "
+            + (
+                f"{hit} of the {len(ranked)} locations ranked across this plan's rankings "
+                f"are among them: read their distance as too high."
+                if hit
+                else f"None of the {len(ranked)} locations ranked across this plan's "
+                f"rankings is among them, so the line does not move this plan."
+            )
+        )
     out.append(
         "**Illness, insurance and transportation figures are modeled estimates** (CDC "
         "PLACES), a prediction about people like the people who live in a tract, not a "
         "count. Two tracts a point apart may be the same."
+    )
+    out.append(
+        "**Two uninsured measures are used, on purpose, and they are not the same.** The "
+        "uninsured rate in the rankings, and in the audit's definition of high need, is "
+        "adults aged 18 to 64 (CDC PLACES, modeled). The count of uninsured residents "
+        'behind "Most people" is the all-ages rate (CDC SVI, a survey estimate) times the '
+        "tract's population. The adult rate reads higher where many residents are over 65, "
+        "because Medicare covers them. Do not compare one with the other."
     )
     if sig["transport_measure"] == "pct_no_vehicle":
         out.append(
@@ -285,6 +321,7 @@ def clinic_plan(
     audit_log: list[dict],
     limit_lines: list[str],
     materials: dict | None,
+    flyer_check: dict | None = None,
 ) -> str:
     final_id, first_id = final["ranking_id"], final["order"][0]
     chosen = candidate(candidates, final_id)
@@ -307,7 +344,7 @@ def clinic_plan(
     ]
     if final.get("all_rejected"):
         md += [
-            "**The equity audit rejected this ranking, and both of the others.** It is "
+            "**The equity audit rejected this ranking, and every other one.** It is "
             "shown because its shortfall is the smallest (part 3). Treat this calendar as "
             "a draft for a person to decide on, not as an approved plan.",
             "",
@@ -433,9 +470,15 @@ def clinic_plan(
             ]
         named = {s["geo_id"]: place(s) for s in chosen["stops"]}
         for f in materials["stops"]:
+            held = ((flyer_check or {}).get("problems") or {}).get(f["geo_id"])
+            md += [f"### {named.get(f['geo_id'], 'Tract ' + f['geo_id'])}", ""]
+            if held:
+                md += [
+                    "**Hold before printing.** A code check of this stop's materials "
+                    f"against the brief found: {'; '.join(held)}.",
+                    "",
+                ]
             md += [
-                f"### {named.get(f['geo_id'], 'Tract ' + f['geo_id'])}",
-                "",
                 "**Flyer, English**",
                 "",
                 f["english"],

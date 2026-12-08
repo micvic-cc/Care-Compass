@@ -31,7 +31,7 @@ from google.adk.events.event import Event
 from ..tools import equity_audit as audit_tools
 from ..tools import ranking as tools
 from ..tools import toolbox_mcp as mcp_tools
-from . import data, report
+from . import data, report, verify
 from . import params as config
 
 # Agent names, as the agent folders and the chat UI spell them.
@@ -40,6 +40,11 @@ PLANNER, AUDITOR, WRITER, ROOT = "planner", "auditor", "explainer", "coordinator
 
 def _text(value) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def _tool_numbers(ctx: Context, agent: str) -> list:
+    """Numbers an agent's own lookups returned, recorded by the RecordToolNumbers plugin."""
+    return (ctx.state.get("tool_numbers") or {}).get(agent) or []
 
 
 # --- which county is this request about? --------------------------------------------------
@@ -170,6 +175,9 @@ def check_evidence(ctx: Context):
             "audit_report": [],
             "final_plan": None,
             "outreach_materials": None,
+            "tool_numbers": None,
+            "writer_brief": None,
+            "number_checks": None,
         },
     )
 
@@ -218,6 +226,10 @@ def record_plan(ctx: Context, node_input: dict):
         "reasons": reasons,
         "scale_limitations": node_input.get("scale_limitations") or [],
     }
+    # The argument is the planner's own words. Compare its figures with what it was given.
+    plan["number_check"] = verify.check_planner(
+        plan, cands, ctx.state.get("regional_context"), _tool_numbers(ctx, PLANNER)
+    )
     draft = _draft(cands, plan, 0)
     ctx.event_author = PLANNER
     note = (
@@ -296,6 +308,16 @@ async def route_on_audit(ctx: Context, node_input: dict):
             "The auditor gave this verdict before the measurements were taken; they are "
             "shown below so the verdict can be checked against them."
         ]
+    verdict["number_check"] = verify.check_auditor(
+        verdict,
+        numbers,
+        [
+            *_tool_numbers(ctx, AUDITOR),
+            config.MIN_REPRESENTATION,
+            config.GROUP_FLOOR,
+            config.HIGH_NEED_SHARE,
+        ],
+    )
     log = list(ctx.state.get("audit_report") or [])
     log.append(
         {
@@ -382,12 +404,28 @@ PLAIN_FACTS = {
 }
 
 
+def _plain_fact(f: dict, at_the_stop: float | None = None) -> dict:
+    """A fact for the writer. A rate comes with its wording as people ("about 1 in 5"),
+    worked out here, so the model does no arithmetic and the check knows what to expect.
+
+    For the neighborhood next door, a rate within CLOSE_CALL_POINTS of the stop's own is
+    marked too close to call: both are estimates, and the gap is not a reason."""
+    out = {"what": f["label"], "value": f["value"], "unit": f["unit"]}
+    if f["unit"] == "%":
+        out["plain"] = verify.plain_rate(f["value"])
+        if at_the_stop is not None and abs(at_the_stop - f["value"]) < config.CLOSE_CALL_POINTS:
+            out["too_close_to_call"] = True
+            out["at_the_stop"] = verify.plain_rate(at_the_stop)
+    return out
+
+
 def brief_writer(ctx: Context):
     config.activate(ctx.state)
     final = report.candidate(ctx.state["candidates"], ctx.state["final_plan"]["ranking_id"])
     stops = []
     for s in final["stops"]:
         nd = s.get("next_door") or {}
+        here = {f["key"]: f["value"] for f in s["facts"]}
         stops.append(
             {
                 "geo_id": s["geo_id"],
@@ -395,12 +433,12 @@ def brief_writer(ctx: Context):
                 "neighborhood": s.get("neighborhood"),
                 "next_neighborhood_name": nd.get("neighborhood"),
                 "facts": [
-                    {"what": f["label"], "value": f["value"], "unit": f["unit"]}
+                    _plain_fact(f)
                     for f in s["facts"]
                     if f["key"] in PLAIN_FACTS and f["value"] is not None
                 ],
                 "next_neighborhood": [
-                    {"what": f["label"], "value": f["value"], "unit": f["unit"]}
+                    _plain_fact(f, here.get(f["key"]))
                     for f in nd.get("facts", [])
                     if f["value"] is not None
                 ],
@@ -418,17 +456,31 @@ def brief_writer(ctx: Context):
         "communication": numbers.get("communication"),
         "stops": stops,
     }
-    yield Event(output=_text(brief))
+    yield Event(output=_text(brief), state={"writer_brief": brief})
 
 
 def assemble_clinic_plan(ctx: Context, node_input: dict):
     config.activate(ctx.state)
     materials = node_input if isinstance(node_input, dict) else None
     cands, final = ctx.state["candidates"], ctx.state["final_plan"]
-    limits = report.limits(ctx.state["regional_context"], cands) + [
-        f"**From the planner:** {x}" for x in final.get("scale_limitations") or []
-    ]
-    text = report.clinic_plan(cands, final, ctx.state.get("audit_report") or [], limits, materials)
+    log = ctx.state.get("audit_report") or []
+    audits = [e["number_check"] for e in log if e.get("number_check")]
+    checks = {
+        "planner": final.get("number_check"),
+        "auditor": {
+            "checked": sum(c["checked"] for c in audits),
+            "not_found": [x for c in audits for x in c["not_found"]],
+        },
+        "writer": verify.check_materials(
+            materials, ctx.state.get("writer_brief"), _tool_numbers(ctx, WRITER)
+        ),
+    }
+    limits = (
+        report.limits(ctx.state["regional_context"], cands)
+        + [verify.summary(checks)]
+        + [f"**From the planner:** {x}" for x in final.get("scale_limitations") or []]
+    )
+    text = report.clinic_plan(cands, final, log, limits, materials, checks["writer"])
     if materials and materials.get("stops"):
         ctx.event_author = WRITER
         yield Event(
@@ -439,5 +491,10 @@ def assemble_clinic_plan(ctx: Context, node_input: dict):
     yield Event(message=text)
     yield Event(
         output=text,
-        state={"outreach_materials": materials, "scale_limitations": limits, "clinic_plan": text},
+        state={
+            "outreach_materials": materials,
+            "scale_limitations": limits,
+            "clinic_plan": text,
+            "number_checks": checks,
+        },
     )

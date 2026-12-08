@@ -21,6 +21,7 @@ def build_plugins(settings: AgentSettings) -> list[BasePlugin]:
         GlobalInstructionPlugin(global_instruction=shared_context(settings)),
         ToolCallBudgetPlugin(max_calls_per_agent=settings.max_tool_calls_per_agent),
         HideStructuredTurns(),
+        RecordToolNumbers(),
     ]
     if settings.analytics_dataset:
         plugins.append(
@@ -84,6 +85,36 @@ class ToolCallBudgetPlugin(BasePlugin):
 
     def _forget(self, invocation_id: str) -> None:
         self._calls = {key: n for key, n in self._calls.items() if key[0] != invocation_id}
+
+
+class RecordToolNumbers(BasePlugin):
+    """Keeps the numbers each agent's lookups returned, in `state["tool_numbers"]`.
+
+    siting/verify.py compares the figures an agent writes in its own words with what
+    its tools gave it. The scoring and audit tools already leave their output in state;
+    this covers the MCP Toolbox lookups, whose rows would otherwise be seen only by the
+    model. It records numbers only, never text, and changes no tool result.
+    """
+
+    SKIP = frozenset({"set_model_response", "score_and_rank_tracts", "run_equity_audit"})
+    MAX_PER_AGENT = 4000
+
+    def __init__(self) -> None:
+        super().__init__(name="record_tool_numbers")
+
+    async def after_tool_callback(
+        self, *, tool: BaseTool, tool_args: dict[str, Any], tool_context: ToolContext, result
+    ) -> dict | None:
+        if tool.name in self.SKIP:
+            return None
+        from ..siting import verify  # here, so this module loads without the siting package
+
+        seen = dict(tool_context.state.get("tool_numbers") or {})
+        agent = tool_context.agent_name
+        numbers = set(seen.get(agent) or []) | verify.numbers_from(result)
+        seen[agent] = sorted(numbers)[: self.MAX_PER_AGENT]
+        tool_context.state["tool_numbers"] = seen
+        return None
 
 
 class HideStructuredTurns(BasePlugin):

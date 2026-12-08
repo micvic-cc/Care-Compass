@@ -66,7 +66,7 @@ In BigQuery, in the project named by `GOOGLE_CLOUD_PROJECT`:
 
 | Agent | Stance | Tools it may call | Writes to state |
 |---|---|---|---|
-| `planner` | Chooses between three rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
+| `planner` | Chooses between four rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
 | `auditor` | Skeptical; cites and qualifies | `run_equity_audit` (ours) and three MCP Toolbox audit tools | `audit_numbers`, `audit_report`, `audit_status` |
 | `explainer` | Warm, plain, sixth-grade, no hedging | one MCP Toolbox lookup, `get_outreach_tract_brief` | `outreach_materials` |
 
@@ -143,14 +143,49 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 - **BigQuery's own MCP server** (`tools/bigquery_mcp.py`) stays in the registry as
   `bigquery`, unused by the three agents for the reason above.
 
+## The number check
+
+The rankings, the audit measurements and each stop's reason are written by code. Three
+things are still in a model's own words: the planner's argument, the auditor's finding
+and the flyers. `siting/verify.py` compares every figure in them with the numbers that
+agent's tools returned (the `RecordToolNumbers` plugin keeps what the MCP lookups gave).
+
+- A figure passes at the precision it was written: "19.8" needs 19.75 to 19.85.
+- A tract id must be one we scored. A "1 in 5" must be the wording the brief gave, which
+  code works out from the rate, and English and Spanish must use the same fraction.
+- A flyer must keep its placeholders, and "why here" may not rest on two rates closer
+  than `CLOSE_CALL_POINTS` (3 points, a stand-in until the PLACES intervals are loaded).
+- A miss is shown under the agent's turn, counted in part 2 of the plan ("Number check"),
+  and marks that stop's materials "Hold before printing". Nothing is silently rewritten.
+
+It checks that a figure exists in the data, not that it is attached to the right place.
+
+Part 2 also counts what the county line does to distance: `tract_access` measures to
+sites inside the county, so `data.county_line()` compares with the statewide site list.
+In Fulton, 62 of 326 tracts have a closer safety-net site over the line (by up to
+20.2 km). The four suggested stops of every ranking are unaffected; three alternates are.
+
+## Where it runs
+
+Both on Cloud Run in the lab project, region us-east1, deployed 2026-12-08:
+
+- **`clinic-plan-api`**, the agents and the ADK API server: `make deploy` from `backend/`.
+  The image fetches the Linux MCP Toolbox binary, and the agents start it over stdio with
+  `agents/toolbox/tools.yaml`. One warm instance with 2 GiB, because sessions live in
+  memory. It allows unauthenticated calls, because the UI's server calls it with no
+  identity token.
+- **`ui`**, the Next.js front end, with `AGENT_URL` set to the API's URL. Without that
+  variable the UI answers from mock turns whose numbers are invented.
+
+Checked after deploying: a Fulton plan straight from the API took 95 seconds (two
+rankings rejected, the third accepted), and a Bronx plan through the UI's chat route took
+70 seconds and came back marked as answered by the agent.
+
 ## Not done yet
 
-- Nothing is deployed. `make deploy` builds the `api` folder, so the Linux Toolbox
-  binary must be in `agents/bin/` first; nobody has tried it.
 - Any message starts a full plan. Follow-up questions are not handled, and the operator
   cannot yet say "swap stop 3 for alternate 6 and audit that".
 - `tests/eval/` holds 24 use-case cases. Their reasoning rubrics were written before this
   graph and are being rewritten for it.
 - The flyer leaves place, time and cost blank on purpose. Nobody has confirmed them.
 - Fulton has no transit figures, only place names.
-- A Bronx run has taken up to 106 seconds. The map UI's 120-second limit leaves little room.
