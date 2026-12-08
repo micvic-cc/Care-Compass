@@ -525,6 +525,11 @@ def ui_plan(candidates: dict, draft: dict) -> dict:
                 "tract_geoid": s["geo_id"],
                 "date": s.get("scheduled_date"),
                 "week": s.get("scheduled_week"),
+                "priority_score": s.get("priority_score"),
+                "schedule_rank": s.get("schedule_rank"),
+                "pollution_rank": s.get("pollution_rank"),
+                "mean_pm": s.get("mean_pm"),
+                "composite_bad_score": s.get("composite_bad_score"),
                 "reason": (
                     s.get("resident_explanation")
                     or stop_reason(chosen, s, reasons.get(s["geo_id"]))

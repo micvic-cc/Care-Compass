@@ -50,8 +50,11 @@ def rank_from_state(state) -> dict:
     if problem:
         return {"status": "error", "message": problem + ". Nothing was ranked."}
     context = state.get("regional_context") or {}
-    scheduled = context.get("scheduled")
-    candidates = scoring.build_candidates(burden, access, scheduled=scheduled)
+    scheduled = context.get("scheduled_decision") or context.get("scheduled")
+    worst_risk_areas = context.get("worst_pollution_risk_areas") or context.get("worst_risk_areas")
+    candidates = scoring.build_candidates(
+        burden, access, scheduled=scheduled, worst_risk_areas=worst_risk_areas
+    )
     short = [
         c["label"] for c in candidates["candidates"] if len(c["stops"]) < config.STOPS_PER_PLAN
     ]
@@ -60,6 +63,71 @@ def rank_from_state(state) -> dict:
             f"Fewer than {config.STOPS_PER_PLAN} eligible tracts for: {', '.join(short)}. Say so."
         )
     return {"status": "success", **candidates}
+
+
+def get_worst_pollution_risk_areas(tool_context: ToolContext) -> dict:
+    """Returns census tracts at the highest risk for respiratory disease due to pollution.
+
+    Reads agent_loc_worst_risk_areas (pollution_rank, mean_pm, composite_bad_score)
+    and cross-references with respiratory illness rates (asthma, COPD).
+    """
+    config.activate(tool_context.state)
+    context = tool_context.state.get("regional_context") or {}
+    worst = context.get("worst_pollution_risk_areas") or context.get("worst_risk_areas") or []
+    if not worst:
+        return {
+            "status": "no_data",
+            "message": f"No pollution risk ranking table found for {config.COUNTY_NAME} County.",
+            "locations": [],
+        }
+    return {
+        "status": "success",
+        "county": config.COUNTY_NAME,
+        "count": len(worst),
+        "locations": worst,
+    }
+
+
+def get_highest_clinic_distance_geolocation(tool_context: ToolContext) -> dict:
+    """Identifies the census tract geolocation with the highest distance between clinics and patients using agent_pat_tract_clinic_distances."""
+    config.activate(tool_context.state)
+    ctx = tool_context.state.get("regional_context") or {}
+    loc = ctx.get("highest_clinic_distance_geolocation") or data.fetch_highest_clinic_distance_geolocation()
+    if not loc:
+        return {
+            "status": "not_available",
+            "message": f"No clinic distance data found for {config.COUNTY_NAME} County.",
+        }
+    return {
+        "status": "success",
+        "county": config.COUNTY_NAME,
+        "county_fips": config.COUNTY_FIPS,
+        "geolocation": loc,
+        "explanation": (
+            f"Census tract {loc.get('geo_id')} in {config.COUNTY_NAME} County has the highest distance "
+            f"to a clinic at {loc.get('distance_km')} km ({loc.get('distance_meters')} meters), "
+            f"representing the greatest clinic access gap for patients in the area."
+        ),
+    }
+
+
+def get_highest_asthma_county(tool_context: ToolContext) -> dict:
+    """Identifies which county has the highest rate of asthma cases using agent_pat_urgent_care_risk_analysis."""
+    ctx = tool_context.state.get("regional_context") or {}
+    asthma_data = ctx.get("highest_asthma_county") or data.fetch_highest_asthma_county()
+    if not asthma_data:
+        return {
+            "status": "not_available",
+            "message": "No urgent care asthma risk analysis data found.",
+        }
+    return {
+        "status": "success",
+        "highest_county": asthma_data.get("highest_county"),
+        "highest_fips": asthma_data.get("highest_fips"),
+        "highest_avg_pct_asthma": asthma_data.get("highest_avg_pct_asthma"),
+        "counties": asthma_data.get("counties", []),
+        "comparison": asthma_data.get("comparison", ""),
+    }
 
 
 def score_and_rank_tracts(tool_context: ToolContext) -> dict:

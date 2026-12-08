@@ -44,6 +44,9 @@ PLANNER_TOOLS = [
     "get_nearby_clinics_for_tract",
     "get_regional_context_and_caveats",
     "get_tracts_by_ids",
+    "get_worst_pollution_risk_areas",
+    "get_highest_clinic_distance_geolocation",
+    "get_highest_asthma_county",
 ]
 AUDIT_TOOLS = [
     "county_demographic_baseline",

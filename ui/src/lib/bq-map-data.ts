@@ -25,6 +25,7 @@ type CountyMeta = {
   hasLackTransportCol: boolean;
   hasShortageGeoId: boolean;
   hasScheduledTable?: boolean;
+  hasWorstRiskTable?: boolean;
 };
 
 export const COUNTIES: Record<CountyKey, CountyMeta> = {
@@ -39,7 +40,8 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     hasTransitLayer: true,
     hasLackTransportCol: true,
     hasShortageGeoId: true,
-    hasScheduledTable: false,
+    hasScheduledTable: true,
+    hasWorstRiskTable: true,
   },
   fulton: {
     key: "fulton",
@@ -53,6 +55,7 @@ export const COUNTIES: Record<CountyKey, CountyMeta> = {
     hasLackTransportCol: true,
     hasShortageGeoId: true,
     hasScheduledTable: true,
+    hasWorstRiskTable: true,
   },
 };
 
@@ -271,6 +274,23 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
     ? `LEFT JOIN ${ds}.\`agent_scheduled_table\` AS s USING (geo_id)`
     : "";
 
+  const worstRiskSelect = meta.hasWorstRiskTable
+    ? `
+      w.pollution_rank,
+      w.shortage_rank,
+      w.access_rank,
+      ROUND(w.composite_bad_score, 2) AS composite_bad_score
+    `
+    : `
+      CAST(NULL AS INT64) AS pollution_rank,
+      CAST(NULL AS INT64) AS shortage_rank,
+      CAST(NULL AS INT64) AS access_rank,
+      CAST(NULL AS FLOAT64) AS composite_bad_score
+    `;
+  const worstRiskJoin = meta.hasWorstRiskTable
+    ? `LEFT JOIN ${ds}.\`agent_loc_worst_risk_areas\` AS w USING (geo_id)`
+    : "";
+
   return `
     ${hpsaCte}
     SELECT
@@ -299,7 +319,8 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
       ROUND(e.mean_pm, 2) AS mean_pm,
       ${hpsaSelect},
       ${transitSelect},
-      ${scheduledSelect}
+      ${scheduledSelect},
+      ${worstRiskSelect}
     FROM ${ds}.\`burden_tracts\` AS b
     LEFT JOIN ${ds}.\`tract_geometries\` AS g USING (geo_id)
     LEFT JOIN ${ds}.\`tract_access\` AS a USING (geo_id)
@@ -307,6 +328,7 @@ function buildTractsSql(project: string, meta: CountyMeta): string {
     ${hpsaJoin}
     ${transitJoin}
     ${scheduledJoin}
+    ${worstRiskJoin}
     WHERE g.geom IS NOT NULL
   `;
 }
@@ -453,6 +475,10 @@ export async function loadCountyMapData(county: CountyKey, bypassCache = false):
         target_saturday_date: str(row.target_saturday_date),
         resident_explanation: str(row.resident_explanation),
         priority_score: num(row.priority_score),
+        pollution_rank: num(row.pollution_rank),
+        shortage_rank: num(row.shortage_rank),
+        access_rank: num(row.access_rank),
+        composite_bad_score: num(row.composite_bad_score),
       },
     });
   }

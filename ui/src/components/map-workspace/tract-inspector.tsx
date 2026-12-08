@@ -153,7 +153,7 @@ export function TractInspector({
 
       {tract.schedule_rank && (
         <div className={styles.auditNote} style={{ borderLeft: "3px solid #10b981", background: "rgba(16, 185, 129, 0.08)", marginTop: 8 }}>
-          <strong>BigQuery Siting Priority #{tract.schedule_rank}</strong>
+          <strong>BigQuery Scheduling Priority #{tract.schedule_rank}</strong>
           {tract.target_saturday_date && ` · Date: ${tract.target_saturday_date}`}
           {tract.priority_score !== null && tract.priority_score !== undefined && ` · Score: ${tract.priority_score}`}
           {tract.resident_explanation && (
@@ -161,6 +161,17 @@ export function TractInspector({
               {tract.resident_explanation}
             </p>
           )}
+        </div>
+      )}
+
+      {tract.pollution_rank && (
+        <div className={styles.auditNote} style={{ borderLeft: "3px solid #f59e0b", background: "rgba(245, 158, 11, 0.08)", marginTop: 8 }}>
+          <strong>⚠️ High Pollution & Respiratory Risk (Rank #{tract.pollution_rank})</strong>
+          {tract.mean_pm !== null && tract.mean_pm !== undefined && ` · Annual PM2.5: ${tract.mean_pm.toFixed(2)} µg/m³`}
+          {tract.composite_bad_score !== null && tract.composite_bad_score !== undefined && ` · Risk Score: ${tract.composite_bad_score}`}
+          <p style={{ marginTop: 4, marginBottom: 0, fontSize: "0.82rem", lineHeight: 1.4, color: "inherit" }}>
+            Identified by Siting & Location Agents from BigQuery (<code>agent_loc_worst_risk_areas</code>) as an area where particulate pollution intersects with respiratory vulnerability.
+          </p>
         </div>
       )}
 

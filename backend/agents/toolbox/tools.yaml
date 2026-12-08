@@ -579,6 +579,71 @@ statement: |
   LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.${A4I_TRANSIT_TABLE}` AS t USING (geo_id)
   LEFT JOIN nearest_clinic AS nc USING (geo_id);
 ---
+kind: tool
+name: get_worst_pollution_risk_areas
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Locations at the most risk for respiratory disease due to air pollution, from the
+  team's agent_loc_worst_risk_areas table joined with respiratory burden. Returns
+  the tracts ranked by PM2.5 particulate pollution (mean_pm), pollution_rank,
+  composite_bad_score, asthma rate, and COPD rate.
+statement: |
+  SELECT
+    w.geo_id,
+    ROUND(w.mean_pm, 2) AS mean_pm,
+    w.pollution_rank,
+    w.shortage_rank,
+    w.access_rank,
+    ROUND(w.composite_bad_score, 2) AS composite_bad_score,
+    w.HPSA_SCORE AS hpsa_score,
+    b.total_pop,
+    b.pct_asthma,
+    b.pct_copd,
+    b.pct_uninsured
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_loc_worst_risk_areas` AS w
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b USING (geo_id)
+  ORDER BY w.pollution_rank ASC, w.composite_bad_score ASC
+  LIMIT 10;
+---
+kind: tool
+name: get_highest_clinic_distance_geolocation
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Determines the census tract geolocation with the highest distance between clinics
+  and patients using agent_pat_tract_clinic_distances.
+statement: |
+  SELECT
+    d.geo_id,
+    ROUND(d.min_distance_meters, 1) AS distance_meters,
+    ROUND(d.min_distance_meters / 1000.0, 2) AS distance_km,
+    b.total_pop,
+    b.latitude,
+    b.longitude,
+    b.pct_asthma,
+    b.pct_uninsured
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_pat_tract_clinic_distances` AS d
+  LEFT JOIN `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.burden_tracts` AS b USING (geo_id)
+  ORDER BY d.min_distance_meters DESC
+  LIMIT 1;
+---
+kind: tool
+name: get_highest_asthma_county
+type: bigquery-sql
+source: lab-bigquery
+description: >
+  Finds what county has the highest rate of asthma cases using
+  agent_pat_urgent_care_risk_analysis.
+statement: |
+  SELECT
+    county,
+    fips,
+    ROUND(AVG(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS avg_pct_asthma,
+    ROUND(MAX(COALESCE(avg_pct_asthma, pct_asthma)), 2) AS max_pct_asthma
+  FROM `${GOOGLE_CLOUD_PROJECT}.${A4I_HEALTH_DATASET}.agent_pat_urgent_care_risk_analysis`
+  GROUP BY county, fips;
+---
 # Toolsets, for anyone running this file as an HTTP server. Over stdio the agent filters
 # by tool name instead (app/tools/toolbox_mcp.py), with the same split.
 kind: toolset
@@ -592,6 +657,9 @@ tools:
   - get_nearby_clinics_for_tract
   - get_regional_context_and_caveats
   - get_tracts_by_ids
+  - get_worst_pollution_risk_areas
+  - get_highest_clinic_distance_geolocation
+  - get_highest_asthma_county
 ---
 kind: toolset
 name: audit

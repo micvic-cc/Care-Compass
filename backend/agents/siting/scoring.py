@@ -63,6 +63,10 @@ FACTS = {
     "pct_high_bp": ("adults with high blood pressure", "%", SCALE_MODELED),
     "pct_no_checkup": ("adults with no routine checkup in the past year", "%", SCALE_MODELED),
     "uninsured_residents": ("estimated residents with no health insurance", "", SCALE_DERIVED),
+    "mean_pm": ("annual mean PM2.5 particulate matter level", "ug/m3", SCALE_MODELED),
+    "pollution_rank": ("county pollution rank (1 = highest PM2.5 exposure)", "", SCALE_MODELED),
+    "composite_bad_score": ("composite shortage, access, and pollution score", "", SCALE_DERIVED),
+    "km_to_pat_clinic": ("measured distance from patient tract to nearest clinic", "km", SCALE_POINT),
 }
 
 TIE_TOLERANCE = 0.03  # two composite scores closer than this are not a real difference
@@ -308,15 +312,27 @@ def _next_door(
 
 
 def build_candidates(
-    burden: list[dict], access: list[dict], scheduled: list[dict] | None = None
+    burden: list[dict],
+    access: list[dict],
+    scheduled: list[dict] | None = None,
+    worst_risk_areas: list[dict] | None = None,
 ) -> dict:
     """Four rankings. Each returns a ranked list of spaced locations for the operator:
     the first four are the suggested calendar (`stops`), the rest are `alternates`.
     Every number carries its scale. When scheduling data is available from BigQuery
-    (agent_scheduled_table), target dates, weeks, and resident explanations are attached."""
+    (agent_scheduled_decision / agent_scheduled_table), target dates, weeks, and resident
+    explanations are attached. When worst_risk_areas is provided (agent_loc_worst_risk_areas),
+    locations with high pollution-driven respiratory risk are annotated."""
     tracts = join_tracts(burden, access)
+    risk_map = {r["geo_id"]: r for r in (worst_risk_areas or [])}
+    for t in tracts:
+        if t["geo_id"] in risk_map:
+            t["mean_pm"] = risk_map[t["geo_id"]].get("mean_pm")
+            t["pollution_rank"] = risk_map[t["geo_id"]].get("pollution_rank")
+            t["composite_bad_score"] = risk_map[t["geo_id"]].get("composite_bad_score")
     by_id = {t["geo_id"]: t for t in tracts}
     signals = county_signals(tracts)
+    signals["worst_pollution_risk_count"] = len(worst_risk_areas or [])
     rankings = rankings_for(signals)
     scored = score_tracts(tracts, rankings, signals)
     shown = ["total_pop", "pct_uninsured", signals["transport_measure"], "km_to_safety_net"]
@@ -344,7 +360,15 @@ def build_candidates(
             t = by_id[s["geo_id"]]
             s["list_position"] = i + 1
             s["neighborhood"] = t.get("neighborhood")
-            s["facts"] = [_fact(k, t.get(k)) for k in keys]
+            loc_keys = list(keys)
+            if s["geo_id"] in risk_map:
+                r = risk_map[s["geo_id"]]
+                s["pollution_rank"] = r.get("pollution_rank")
+                s["mean_pm"] = r.get("mean_pm")
+                s["composite_bad_score"] = r.get("composite_bad_score")
+                s["is_worst_pollution_risk"] = True
+                loc_keys = list(dict.fromkeys(loc_keys + ["mean_pm", "pollution_rank"]))
+            s["facts"] = [_fact(k, t.get(k)) for k in loc_keys if t.get(k) is not None or k in keys]
             if s["geo_id"] in sched_map:
                 sc = sched_map[s["geo_id"]]
                 s["scheduled_date"] = sc.get("target_saturday_date")
@@ -373,4 +397,5 @@ def build_candidates(
         "tracts": len(tracts),
         "signals": signals,
         "candidates": candidates,
+        "worst_pollution_risk_areas": worst_risk_areas or [],
     }

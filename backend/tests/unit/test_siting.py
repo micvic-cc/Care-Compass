@@ -498,3 +498,135 @@ def test_a_stop_reason_is_written_from_the_stops_own_figures():
     value = next(f["value"] for f in stop["facts"] if f["key"] == chosen["input_keys"][0])
     assert f"{value:g}" in reason
     assert report.stop_reason(chosen, stop, "The planner said so.") == "The planner said so."
+
+
+def test_build_candidates_annotates_scheduled_and_pollution_risk():
+    burden, access = _county()
+    top_geo = burden[0]["geo_id"]
+    sched_geo = burden[1]["geo_id"]
+    scheduled = [
+        {
+            "geo_id": sched_geo,
+            "schedule_rank": 1,
+            "scheduled_week": "Week 1 (Saturday)",
+            "target_saturday_date": "2026-12-12",
+            "priority_score": 45.5,
+            "resident_explanation": "Prioritized for Saturday mobile deployment.",
+        }
+    ]
+    worst_risk = [
+        {
+            "geo_id": top_geo,
+            "pollution_rank": 1,
+            "mean_pm": 9.85,
+            "composite_bad_score": 35.0,
+            "pct_asthma": 14.5,
+        }
+    ]
+    cands = scoring.build_candidates(
+        burden, access, scheduled=scheduled, worst_risk_areas=worst_risk
+    )
+    assert cands["signals"]["worst_pollution_risk_count"] == 1
+    assert len(cands["worst_pollution_risk_areas"]) == 1
+
+    all_locs = [
+        loc
+        for c in cands["candidates"]
+        for loc in (c["stops"] + c["alternates"])
+    ]
+    top_matches = [loc for loc in all_locs if loc["geo_id"] == top_geo]
+    if top_matches:
+        top_loc = top_matches[0]
+        assert top_loc.get("is_worst_pollution_risk") is True
+        assert top_loc.get("pollution_rank") == 1
+        assert top_loc.get("mean_pm") == 9.85
+        assert any(f["key"] == "pollution_rank" for f in top_loc["facts"])
+
+    sched_matches = [loc for loc in all_locs if loc["geo_id"] == sched_geo]
+    if sched_matches:
+        s_loc = sched_matches[0]
+        assert s_loc.get("scheduled_week") == "Week 1 (Saturday)"
+        assert s_loc.get("schedule_rank") == 1
+        assert s_loc.get("resident_explanation") == "Prioritized for Saturday mobile deployment."
+
+
+def test_get_worst_pollution_risk_areas_tool():
+    burden, access = _county()
+    worst = [
+        {"geo_id": burden[0]["geo_id"], "pollution_rank": 1, "mean_pm": 9.85, "composite_bad_score": 40.0}
+    ]
+    ctx = types.SimpleNamespace(
+        state={
+            "burden_summary": burden,
+            "access_summary": access,
+            "regional_context": {"worst_pollution_risk_areas": worst},
+        }
+    )
+    result = tools.get_worst_pollution_risk_areas(ctx)
+    assert result["status"] == "success"
+    assert result["count"] == 1
+    assert result["locations"][0]["pollution_rank"] == 1
+
+
+def test_ui_plan_includes_schedule_and_pollution_fields():
+    state, _ = _state()
+    chosen = report.candidate(state["candidates"], state["draft_plan"]["ranking_id"])
+    chosen["stops"][0]["priority_score"] = 42.0
+    chosen["stops"][0]["schedule_rank"] = 2
+    chosen["stops"][0]["pollution_rank"] = 5
+    chosen["stops"][0]["mean_pm"] = 8.5
+    chosen["stops"][0]["composite_bad_score"] = 30.0
+
+    plan = report.ui_plan(state["candidates"], state["draft_plan"])
+    stop0 = plan["stops"][0]
+    assert stop0["priority_score"] == 42.0
+    assert stop0["schedule_rank"] == 2
+    assert stop0["pollution_rank"] == 5
+    assert stop0["mean_pm"] == 8.5
+    assert stop0["composite_bad_score"] == 30.0
+
+
+def test_get_highest_clinic_distance_geolocation_tool():
+    burden, access = _county()
+    loc = {
+        "geo_id": "13121010310",
+        "distance_km": 12.44,
+        "distance_meters": 12443.4,
+        "county_name": "Fulton",
+        "county_fips": "13121",
+    }
+    ctx = types.SimpleNamespace(
+        state={
+            "burden_summary": burden,
+            "access_summary": access,
+            "regional_context": {"highest_clinic_distance_geolocation": loc},
+        }
+    )
+    result = tools.get_highest_clinic_distance_geolocation(ctx)
+    assert result["status"] == "success"
+    assert result["geolocation"]["geo_id"] == "13121010310"
+    assert result["geolocation"]["distance_km"] == 12.44
+
+
+def test_get_highest_asthma_county_tool():
+    asthma_data = {
+        "highest_county": "Bronx",
+        "highest_fips": "36005",
+        "highest_avg_pct_asthma": 11.94,
+        "counties": [
+            {"county_name": "Bronx", "county_fips": "36005", "avg_pct_asthma": 11.94},
+            {"county_name": "Fulton", "county_fips": "13121", "avg_pct_asthma": 9.69},
+        ],
+        "comparison": "Bronx has the highest rate of asthma cases at 11.94% average.",
+    }
+    ctx = types.SimpleNamespace(
+        state={
+            "regional_context": {"highest_asthma_county": asthma_data},
+        }
+    )
+    result = tools.get_highest_asthma_county(ctx)
+    assert result["status"] == "success"
+    assert result["highest_county"] == "Bronx"
+    assert result["highest_avg_pct_asthma"] == 11.94
+
+

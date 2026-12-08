@@ -185,6 +185,10 @@ export type TractProperties = {
   target_saturday_date?: string | null;
   resident_explanation?: string | null;
   priority_score?: number | null;
+  pollution_rank?: number | null;
+  shortage_rank?: number | null;
+  access_rank?: number | null;
+  composite_bad_score?: number | null;
 };
 
 export type GeoJsonGeometry = {
