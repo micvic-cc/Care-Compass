@@ -7,8 +7,6 @@ import { parseTypedOrder } from "./typed-order";
 
 export type MockReply = { kind: "turns"; turns: ChatTurn[] } | { kind: "error"; code: ChatErrorCode };
 
-export const slowHookDelayMs = 25_000;
-
 const failHookPattern = /#fail:([a-z_]+)/;
 const orderPrefixPattern = /^use this order:\s*/i;
 const saveAgainPattern = /save the schedule again/i;
@@ -16,10 +14,6 @@ const saveAgainPattern = /save the schedule again/i;
 export function mockFailCode(message: string): ChatErrorCode | null {
   const code = message.match(failHookPattern)?.[1];
   return isChatErrorCode(code) ? code : null;
-}
-
-export function hasSlowHook(message: string): boolean {
-  return message.includes("#slow");
 }
 
 function withoutHooks(message: string): string {
