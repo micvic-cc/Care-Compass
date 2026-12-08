@@ -153,57 +153,26 @@ export function CockpitScheduleDock({
                       : ""
               }`}
             >
+              {/* Row 1: Day & Date + optional Clear */}
               <div className={styles.slotTop}>
                 <span className={styles.slotDayTag}>
                   {stop && <span className={`${styles.slotDot} ${statusDotClass}`} aria-hidden="true" />}
                   Day {day} · {date}
                 </span>
-                <div className={styles.slotMiniActions}>
-                  {stop && day > 1 && (
-                    <button
-                      type="button"
-                      className={styles.slotIconBtn}
-                      aria-label={`Swap Day ${day} with Day ${day - 1}`}
-                      title={`Move to Day ${day - 1}`}
-                      onClick={() => onSwapDays(day, day - 1)}
-                    >
-                      ←
-                    </button>
-                  )}
-                  {stop && day < 4 && (
-                    <button
-                      type="button"
-                      className={styles.slotIconBtn}
-                      aria-label={`Swap Day ${day} with Day ${day + 1}`}
-                      title={`Move to Day ${day + 1}`}
-                      onClick={() => onSwapDays(day, day + 1)}
-                    >
-                      →
-                    </button>
-                  )}
+                {stop && (
                   <button
                     type="button"
-                    className={`${styles.slotPickMini} ${isArmed ? styles.slotPickMiniActive : ""}`}
-                    aria-pressed={isArmed}
-                    title={isArmed ? "Cancel map pick" : `Pick Day ${day} location on map`}
-                    onClick={() => onSelectPickingDay(isArmed ? null : day)}
+                    className={styles.slotClearBtn}
+                    aria-label={`Clear Day ${day} location`}
+                    title={`Clear Day ${day}`}
+                    onClick={() => onClearDay(day)}
                   >
-                    {isArmed ? "Cancel" : stop ? "Pick" : "+ Pick"}
+                    ×
                   </button>
-                  {stop && (
-                    <button
-                      type="button"
-                      className={styles.slotIconBtn}
-                      aria-label={`Clear Day ${day} location`}
-                      title={`Clear Day ${day}`}
-                      onClick={() => onClearDay(day)}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
 
+              {/* Row 2: Selected Neighborhood + Key Stats */}
               {stop ? (
                 <button
                   type="button"
@@ -227,6 +196,43 @@ export function CockpitScheduleDock({
                   {isArmed ? "Tap any tract on map…" : "Tap to assign location"}
                 </button>
               )}
+
+              {/* Row 3: Dedicated Card Action Bar (Swap Arrows + Pick) */}
+              <div className={styles.slotActionRow}>
+                <div className={styles.slotSwapGroup}>
+                  {stop && day > 1 && (
+                    <button
+                      type="button"
+                      className={styles.slotIconBtn}
+                      aria-label={`Swap Day ${day} with Day ${day - 1}`}
+                      title={`Move to Day ${day - 1}`}
+                      onClick={() => onSwapDays(day, day - 1)}
+                    >
+                      ←
+                    </button>
+                  )}
+                  {stop && day < 4 && (
+                    <button
+                      type="button"
+                      className={styles.slotIconBtn}
+                      aria-label={`Swap Day ${day} with Day ${day + 1}`}
+                      title={`Move to Day ${day + 1}`}
+                      onClick={() => onSwapDays(day, day + 1)}
+                    >
+                      →
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className={`${styles.slotPickMini} ${isArmed ? styles.slotPickMiniActive : ""}`}
+                  aria-pressed={isArmed}
+                  title={isArmed ? "Cancel map pick" : `Pick Day ${day} location on map`}
+                  onClick={() => onSelectPickingDay(isArmed ? null : day)}
+                >
+                  {isArmed ? "Cancel" : stop ? "Change" : "+ Pick"}
+                </button>
+              </div>
             </div>
           );
         })}

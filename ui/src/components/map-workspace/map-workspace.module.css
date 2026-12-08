@@ -178,7 +178,7 @@
 .bottomLeft {
   position: absolute;
   left: 12px;
-  bottom: 146px;
+  bottom: 176px;
   z-index: 545;
   display: flex;
   flex-direction: column;
@@ -361,11 +361,12 @@
 .cockpitSlot {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 7px 8px;
+  gap: 5px;
+  padding: 8px 9px;
   background: #fafaf9;
   border: 1px dashed var(--ink-border);
   min-width: 0;
+  overflow: hidden;
 }
 
 .cockpitSlotFilled {
@@ -389,7 +390,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .slotDayTag {
@@ -402,6 +404,32 @@
   text-transform: uppercase;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slotClearBtn {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.slotClearBtn:hover {
+  color: var(--ink);
+  border-color: var(--ink-line);
+  background: var(--ink-wash);
 }
 
 .slotDot {
@@ -428,15 +456,25 @@
   background: #ea580c;
 }
 
-.slotMiniActions {
+.slotActionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px solid var(--ink-line);
+}
+
+.slotSwapGroup {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .slotIconBtn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -445,8 +483,9 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--ink);
-  background: transparent;
+  background: var(--paper);
   border: 1px solid var(--ink-line);
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -456,13 +495,15 @@
 }
 
 .slotPickMini {
-  padding: 2px 5px;
+  padding: 3px 8px;
+  min-height: 24px;
   font: inherit;
   font-size: 10px;
   font-weight: 700;
   color: var(--ink);
   background: var(--paper);
   border: 1px solid var(--ink-border);
+  border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1212,6 +1253,12 @@
   align-items: center;
 }
 
+@media (min-width: 900px) and (max-width: 1180px) {
+  .cockpitDockWithDrawer .cockpitSlots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 899px) {
   .topControls {
     top: 8px;
@@ -1294,7 +1341,7 @@
 
   /* Keep Leaflet zoom buttons cleanly above the mobile 4-Day Cockpit Dock */
   .mapCanvas :global(.leaflet-bottom.leaflet-right) {
-    bottom: 152px;
+    bottom: 186px;
     right: 4px;
   }
 
@@ -1358,9 +1405,26 @@
   }
 
   .cockpitSlot {
-    flex: 0 0 162px;
+    flex: 0 0 186px;
     scroll-snap-align: start;
     border-radius: 10px;
+    padding: 9px 10px;
+    gap: 6px;
+  }
+
+  .slotIconBtn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .slotPickMini {
+    min-height: 28px;
+    padding: 4px 10px;
+  }
+
+  .slotClearBtn {
+    width: 24px;
+    height: 24px;
   }
 
   .mobileFab {
@@ -1428,7 +1492,7 @@
   .legendCard {
     border-radius: 12px;
     padding: 10px 12px;
-    margin-bottom: 144px; /* Clear the mobile 4-Day Cockpit Dock */
+    margin-bottom: 178px; /* Clear the mobile 4-Day Cockpit Dock */
     margin-right: 48px; /* Keep Leaflet zoom +/- buttons unobstructed */
   }
 
@@ -1534,5 +1598,15 @@
 
   .flyerControls {
     flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
+  .mapCanvas :global(.leaflet-bottom.leaflet-right) {
+    bottom: 222px;
+  }
+
+  .legendCard {
+    margin-bottom: 214px;
   }
 }
