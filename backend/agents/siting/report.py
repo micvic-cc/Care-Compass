@@ -254,6 +254,14 @@ def limits(context: dict, candidates: dict) -> list[str]:
         "PLACES), a prediction about people like the people who live in a tract, not a "
         "count. Two tracts a point apart may be the same."
     )
+    out.append(
+        "**Two uninsured measures are used, on purpose, and they are not the same.** The "
+        "uninsured rate in the rankings, and in the audit's definition of high need, is "
+        "adults aged 18 to 64 (CDC PLACES, modeled). The count of uninsured residents "
+        'behind "Most people" is the all-ages rate (CDC SVI, a survey estimate) times the '
+        "tract's population. The adult rate reads higher where many residents are over 65, "
+        "because Medicare covers them. Do not compare one with the other."
+    )
     if sig["transport_measure"] == "pct_no_vehicle":
         out.append(
             "**Transport is measured by vehicle ownership** (a survey estimate), because CDC "

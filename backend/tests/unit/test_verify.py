@@ -206,3 +206,10 @@ def test_two_counts_joined_by_out_of_are_two_figures_not_a_fraction():
     assert r == {"checked": 5, "not_found": []}
     wrong = verify.check_auditor({"finding": said.replace("62,635", "82,635")}, numbers)
     assert wrong["not_found"] == ["82,635"]
+
+
+def test_the_plan_says_which_uninsured_measure_is_which():
+    _, cands = _state()
+    text = " ".join(report.limits(_context(None), cands))
+    assert "adults aged 18 to 64 (CDC PLACES, modeled)" in text
+    assert "all-ages rate (CDC SVI, a survey estimate)" in text
