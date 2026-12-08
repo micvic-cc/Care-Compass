@@ -89,6 +89,16 @@ function TopBearMoods() {
   );
 }
 
+/**
+ * Gives a fake voice level for the review page: two seconds of a slow sine
+ * wave, like speech, then one second of silence.
+ */
+function fakeVoiceLevel(): number {
+  const seconds = performance.now() / 1000;
+  const speaking = seconds % 3 < 2;
+  return speaking ? 0.35 + 0.35 * Math.sin(seconds * 5) * Math.sin(seconds * 1.3) ** 2 : 0;
+}
+
 function subscribeToNothing() {
   return () => {};
 }
@@ -185,6 +195,16 @@ export function StatesReview() {
         </State>
         <State title="E10 bad request">
           <Composer draft="" error={emptyMessageText} online pending={false} onChange={noop} onSubmit={noop} />
+        </State>
+        <State title="Voice input (fake level: speech, then a pause)">
+          <Composer
+            draft=""
+            online
+            pending={false}
+            listeningPreview={fakeVoiceLevel}
+            onChange={noop}
+            onSubmit={noop}
+          />
         </State>
       </div>
     </main>

@@ -49,7 +49,27 @@
   color: var(--ink-muted);
 }
 
-.send {
+.waveform {
+  display: flex;
+  flex-grow: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 24px;
+  overflow: hidden;
+}
+
+.bar {
+  flex-shrink: 0;
+  width: 3px;
+  height: 2px;
+  background: var(--ink);
+  border-radius: var(--radius-pill);
+}
+
+.send,
+.mic {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -69,16 +89,27 @@
     transform var(--motion-press) var(--ease-out);
 }
 
-.send:active:not(:disabled) {
+.mic {
+  background: var(--surface);
+}
+
+.mic[aria-pressed="true"] {
+  background: var(--accent);
+}
+
+.send:active:not(:disabled),
+.mic:active:not(:disabled) {
   transform: scale(var(--press-scale));
 }
 
-.send svg {
+.send svg,
+.mic svg {
   width: 16px;
   height: 16px;
 }
 
-.send:disabled {
+.send:disabled,
+.mic:disabled {
   color: var(--ink-muted);
   background: var(--ink-wash);
   cursor: default;
@@ -92,7 +123,8 @@
 }
 
 @media (hover: hover) {
-  .send:hover:not(:disabled) {
+  .send:hover:not(:disabled),
+  .mic:hover:not(:disabled) {
     box-shadow: inset 0 0 0 999px var(--ink-wash);
   }
 }
@@ -115,12 +147,14 @@
     padding: 14px 20px;
   }
 
-  .send {
+  .send,
+  .mic {
     width: 36px;
     height: 36px;
   }
 
-  .send svg {
+  .send svg,
+  .mic svg {
     width: 18px;
     height: 18px;
   }
