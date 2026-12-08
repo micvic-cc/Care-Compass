@@ -344,7 +344,7 @@ def clinic_plan(
     ]
     if final.get("all_rejected"):
         md += [
-            "**The equity audit rejected this ranking, and both of the others.** It is "
+            "**The equity audit rejected this ranking, and every other one.** It is "
             "shown because its shortfall is the smallest (part 3). Treat this calendar as "
             "a draft for a person to decide on, not as an approved plan.",
             "",

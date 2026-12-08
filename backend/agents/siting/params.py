@@ -129,5 +129,8 @@ CLOSE_CALL_POINTS = 3.0
 HIGH_NEED_SHARE = 0.20  # the fifth of tracts with the highest uninsured rate
 GROUP_FLOOR = 0.05  # only judge groups that are at least 5% of high-need residents
 MIN_REPRESENTATION = _settings.audit_min_representation  # four fifths
-MAX_AUDITS = 3  # the graph has no iteration cap of its own; this is ours
+# The graph has no iteration cap of its own; this is ours. It must cover every ranking the
+# scoring offers (four). At 3, a run could reject three, never audit the fourth, and
+# still report "every ranking rejected": in Fulton the fourth is the one that passes.
+MAX_AUDITS = 4
 WORKFLOW_TIMEOUT_S = 420.0  # a cycle with no timeout runs forever

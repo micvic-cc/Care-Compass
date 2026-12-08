@@ -66,7 +66,7 @@ In BigQuery, in the project named by `GOOGLE_CLOUD_PROJECT`:
 
 | Agent | Stance | Tools it may call | Writes to state |
 |---|---|---|---|
-| `planner` | Chooses between three rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
+| `planner` | Chooses between four rankings; exact about evidence | `score_and_rank_tracts` (ours) and eight MCP Toolbox lookups over planning data | `candidates`, `draft_plan` |
 | `auditor` | Skeptical; cites and qualifies | `run_equity_audit` (ours) and three MCP Toolbox audit tools | `audit_numbers`, `audit_report`, `audit_status` |
 | `explainer` | Warm, plain, sixth-grade, no hedging | one MCP Toolbox lookup, `get_outreach_tract_brief` | `outreach_materials` |
 

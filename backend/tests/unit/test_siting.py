@@ -296,14 +296,16 @@ def _route(state, verdict):
     return last.actions.route
 
 
-def test_three_rejections_end_the_loop_and_ship_the_smallest_shortfall():
+def test_rejecting_every_ranking_ends_the_loop_and_ships_the_smallest_shortfall():
     state, order = _state()
     routes = []
-    for worst in (0.4, 0.7, 0.5):
+    for worst in (0.4, 0.7, 0.5, 0.6):
         state["audit_numbers"] = _numbers(worst)
         routes.append(_route(state, "reject"))
-    assert routes == ["revise", "revise", "proceed"]
-    assert len(state["audit_report"]) == config.MAX_AUDITS == 3
+    assert routes == ["revise", "revise", "revise", "proceed"]
+    # "Every ranking rejected" is only true if every ranking was audited.
+    assert len(state["audit_report"]) == len(order) == 4
+    assert config.MAX_AUDITS >= len(order)
     assert state["final_plan"]["all_rejected"] is True
     assert state["final_plan"]["ranking_id"] == order[1]  # the 0.7 one: smallest shortfall
 
