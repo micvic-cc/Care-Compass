@@ -22,7 +22,10 @@ import re
 ALWAYS = frozenset({1.0, 2.0, 3.0, 4.0, 12.0, 18.0, 64.0, 65.0})
 
 _NUM = re.compile(r"(?<![\w.,\-])\d+(?:[.,]\d+)*(?!\w)")
-_RATIO = re.compile(r"\b(\d+)\s+(?:in|out of|de cada)\s+(\d+)\b", re.IGNORECASE)
+# "1 in 5", never the tail and head of two counts ("62,635 out of 187,502").
+_RATIO = re.compile(
+    r"(?<![\d.,])(\d{1,2})\s+(?:in|out of|de cada)\s+(\d{1,2})(?![.,]?\d)", re.IGNORECASE
+)
 _PLACEHOLDER = re.compile(r"\[[^\]\n]*\]")
 _TRACT_ID = re.compile(r"\d{11}")
 
@@ -124,11 +127,12 @@ def check_text(
     """Count the figures in `text` and list the ones no tool returned."""
     text = _PLACEHOLDER.sub(" ", text or "")
     checked, missing = 0, []
-    for m in _RATIO.finditer(text):
-        checked += 1
-        if ratios is None or (int(m.group(1)), int(m.group(2))) not in ratios:
-            missing.append(m.group())
-    text = _RATIO.sub(" ", text)
+    if ratios is not None:  # only a flyer is held to given fractions
+        for m in _RATIO.finditer(text):
+            checked += 1
+            if (int(m.group(1)), int(m.group(2))) not in ratios:
+                missing.append(m.group())
+        text = _RATIO.sub(" ", text)
     for m in _NUM.finditer(text):
         token = m.group()
         checked += 1

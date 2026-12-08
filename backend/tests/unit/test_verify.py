@@ -192,3 +192,17 @@ def test_why_here_may_not_rest_on_a_gap_too_small_to_call():
     ]["13121000100"]
     assert any("a gap too small to call" in x for x in found)
     assert verify.check_materials(_flyer(), brief)["problems"] == {}
+
+
+def test_two_counts_joined_by_out_of_are_two_figures_not_a_fraction():
+    """From a live Fulton run: the auditor's sentence, and the measurements it had."""
+    numbers = {"catchment_residents": 110079, "high_need_residents_reached": 62635}
+    numbers |= {"high_need_residents": 187502, "overall_coverage": 0.334, "catchment_km": 3.0}
+    said = (
+        "the plan reaches 110,079 residents and 62,635 out of 187,502 high-need residents "
+        "(33.4% overall coverage) within a 3 km radius"
+    )
+    r = verify.check_auditor({"finding": said}, numbers)
+    assert r == {"checked": 5, "not_found": []}
+    wrong = verify.check_auditor({"finding": said.replace("62,635", "82,635")}, numbers)
+    assert wrong["not_found"] == ["82,635"]
