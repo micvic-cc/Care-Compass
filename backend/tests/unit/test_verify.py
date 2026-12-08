@@ -40,7 +40,7 @@ def test_numbers_are_read_out_of_the_json_text_an_mcp_tool_returns():
 
 def test_a_rate_becomes_the_nearest_plain_fraction():
     assert verify.plain_rate(19.8)["english"] == "about 1 in 5"
-    assert verify.plain_rate(19.8)["spanish"] == "aproximadamente 1 de cada 5"
+    assert verify.plain_rate(19.8)["spanish"] == "cerca de 1 de cada 5"
     assert verify.plain_rate(33.0)["english"] == "about 1 in 3"
     assert verify.plain_rate(62.0)["english"] == "about 3 in 5"
     assert verify.plain_rate(2.0)["english"] == "fewer than 1 in 20"
@@ -61,7 +61,7 @@ def _flyer(**kw):
     base = {
         "geo_id": "13121000100",
         "english": "About 1 in 5 adults here has no health insurance. [place] [date and time]",
-        "spanish": "Aproximadamente 1 de cada 5 adultos no tiene seguro. [place] [date and time]",
+        "spanish": "Cerca de 1 de cada 5 adultos no tiene seguro. [place] [date and time]",
         "sms_english": "The health van is coming. [place] [date and time]",
         "sms_spanish": "Viene la clínica móvil. [place] [date and time]",
         "why_here_english": "The nearest clinic is 6.4 km away.",
@@ -186,7 +186,7 @@ def test_why_here_may_not_rest_on_a_gap_too_small_to_call():
     brief["stops"][0]["facts"].append(nodes._plain_fact({**here, "value": 15.2}))
     brief["stops"][0]["next_neighborhood"] = [close]
     said = "About 1 in 7 adults here lack transport, compared to about 1 in 8 next door."
-    dicho = "Aproximadamente 1 de cada 7 adultos, frente a aproximadamente 1 de cada 8."
+    dicho = "Cerca de 1 de cada 7 adultos, frente a cerca de 1 de cada 8."
     found = verify.check_materials(_flyer(why_here_english=said, why_here_spanish=dicho), brief)[
         "problems"
     ]["13121000100"]

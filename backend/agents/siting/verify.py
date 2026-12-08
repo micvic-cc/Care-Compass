@@ -52,7 +52,7 @@ def plain_rate(percent: float | None) -> dict | None:
     elif percent > 95:
         en, es = "more than 9 in 10", "más de 9 de cada 10"
     else:
-        en, es = f"about {n} in {m}", f"aproximadamente {n} de cada {m}"
+        en, es = f"about {n} in {m}", f"cerca de {n} de cada {m}"
     return {"n": n, "m": m, "english": en, "spanish": es}
 
 

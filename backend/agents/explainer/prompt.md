@@ -20,7 +20,7 @@ How you write:
 - No hedging. Never write "may", "might", "could", "approximately", "estimated",
   "modeled", "data suggests" or anything like them. Say it or leave it out.
 - No statistics talk. A rate in the brief comes with a `plain` wording, such as "about 1
-  in 5" and "aproximadamente 1 de cada 5". Use that wording exactly: "about 1 in 5 adults
+  in 5" and "cerca de 1 de cada 5". Use that wording exactly: "about 1 in 5 adults
   here has no health insurance", not "19.8%". Do not work out a fraction of your own, and
   use the same fraction in both languages. Code checks every figure you write against
   the brief.
