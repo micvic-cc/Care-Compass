@@ -40,6 +40,7 @@ type AgentDrawerProps = {
   tractIndex: Map<string, TractProperties>;
   selectedTractId: string | null;
   onFocusStop: (geoid: string) => void;
+  onSwapDays?: (dayA: number, dayB: number) => void;
   onSwapAlternate: (day: number, alt: RankedLocation) => void;
   onReAuditCustom: () => void;
   onSendPrompt: (message: string) => void;
@@ -101,6 +102,7 @@ export function AgentDrawer({
   tractIndex,
   selectedTractId,
   onFocusStop,
+  onSwapDays,
   onSwapAlternate,
   onReAuditCustom,
   onSendPrompt,
@@ -221,7 +223,7 @@ export function AgentDrawer({
           className={`${styles.tabBtn} ${activeTab === "plan" ? styles.tabBtnActive : ""}`}
           onClick={() => onTabChange("plan")}
         >
-          Plan{plan ? ` (${plan.stops.length})` : ""}
+          Schedule{plan ? ` (${plan.stops.length})` : ""}
         </button>
         <button
           type="button"
@@ -311,19 +313,49 @@ export function AgentDrawer({
                           <span className={styles.satBadge}>Day {stop.saturday} · Sat {stop.saturday}</span>
                           <strong>{hood}</strong>
                         </div>
-                        {finding && (
-                          <span
-                            className={`${styles.sevBadge} ${
-                              finding.severity === "fail"
-                                ? styles.sevFail
-                                : finding.severity === "warn"
-                                  ? styles.sevWarn
-                                  : styles.sevPass
-                            }`}
-                          >
-                            {finding.severity}
-                          </span>
-                        )}
+                        <div className={styles.stopBadgeRow}>
+                          {onSwapDays && stop.saturday > 1 && (
+                            <button
+                              type="button"
+                              className={styles.slotIconBtn}
+                              aria-label={`Move ${hood} to Day ${stop.saturday - 1}`}
+                              title={`Move to Day ${stop.saturday - 1}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSwapDays(stop.saturday, stop.saturday - 1);
+                              }}
+                            >
+                              ↑
+                            </button>
+                          )}
+                          {onSwapDays && stop.saturday < 4 && (
+                            <button
+                              type="button"
+                              className={styles.slotIconBtn}
+                              aria-label={`Move ${hood} to Day ${stop.saturday + 1}`}
+                              title={`Move to Day ${stop.saturday + 1}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSwapDays(stop.saturday, stop.saturday + 1);
+                              }}
+                            >
+                              ↓
+                            </button>
+                          )}
+                          {finding && (
+                            <span
+                              className={`${styles.sevBadge} ${
+                                finding.severity === "fail"
+                                  ? styles.sevFail
+                                  : finding.severity === "warn"
+                                    ? styles.sevWarn
+                                    : styles.sevPass
+                              }`}
+                            >
+                              {finding.severity}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className={styles.stopBadgeRow}>
                         <span className={styles.microLabel}>{stop.tract_geoid}</span>

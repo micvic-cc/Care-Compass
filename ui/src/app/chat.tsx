@@ -256,7 +256,13 @@ export function Chat() {
             </>
           )}
 
-          {tab === "map" && <MapWorkspace ws={syncedWs} />}
+          {tab === "map" && (
+            <MapWorkspace
+              ws={syncedWs}
+              onOpenSchedule={() => setTab("schedule")}
+              onOpenAudit={() => setTab("check")}
+            />
+          )}
 
           {tab === "schedule" && (
             <ScheduleScreen

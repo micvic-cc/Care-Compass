@@ -174,17 +174,356 @@
   cursor: pointer;
 }
 
-/* Bottom-left stack: Tract Inspector + Legend */
+/* Bottom-left stack: Tract Inspector or Legend (sits above the Cockpit Schedule Dock on desktop) */
 .bottomLeft {
   position: absolute;
   left: 12px;
-  bottom: 12px;
-  z-index: 500;
+  bottom: 146px;
+  z-index: 545;
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-width: min(360px, calc(100vw - 24px));
   pointer-events: none;
+}
+
+/* Armed "Pick Day N on Map" Banner */
+.pickingBanner {
+  position: absolute;
+  top: 62px;
+  left: 12px;
+  right: 64px;
+  max-width: 660px;
+  z-index: 545;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  font-size: var(--step--1);
+  color: var(--ink);
+  background: var(--accent);
+  border: 1.5px solid var(--ink);
+  box-shadow: 3px 3px 0 rgb(21 23 28 / 0.2);
+}
+
+.pickingBannerWithDrawer {
+  right: 464px;
+}
+
+.pickingCancelBtn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: var(--step--2);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  cursor: pointer;
+}
+
+/* Persistent 4-Day Schedule Cockpit Dock */
+.cockpitDock {
+  position: absolute;
+  left: 12px;
+  right: 64px;
+  bottom: 12px;
+  z-index: 540;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgb(255 255 255 / 0.97);
+  border: 1.5px solid var(--ink);
+  box-shadow: 4px 4px 0 rgb(21 23 28 / 0.18);
+  backdrop-filter: blur(4px);
+}
+
+.cockpitDockWithDrawer {
+  right: 464px;
+}
+
+.cockpitBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cockpitBarLeft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cockpitTitle {
+  font-size: var(--step--1);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.cockpitMeta {
+  font-size: var(--step--2);
+  color: var(--ink-muted);
+}
+
+.cockpitStatusPill {
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cockpitStatusPass {
+  background: #dcfce7;
+  border-color: #15803d;
+  color: #166534;
+}
+
+.cockpitStatusFail {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #991b1b;
+}
+
+.cockpitStatusStale {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #92400e;
+}
+
+.cockpitBarActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cockpitPrimaryBtn {
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--accent);
+  border: 1px solid var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cockpitPrimaryBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cockpitGhostBtn {
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink-border);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cockpitGhostBtn:hover {
+  border-color: var(--ink);
+  background: var(--ink-wash);
+}
+
+.cockpitMobileAgentsBtn {
+  display: none;
+}
+
+.cockpitSlots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cockpitSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  background: #fafaf9;
+  border: 1px dashed var(--ink-border);
+  min-width: 0;
+}
+
+.cockpitSlotFilled {
+  background: var(--paper);
+  border: 1px solid var(--ink);
+}
+
+.cockpitSlotSelected {
+  background: #fffdf0;
+  border: 1.5px solid var(--ink);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.cockpitSlotArmed {
+  background: #fffbeb;
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 2px rgb(245 196 0 / 0.45);
+}
+
+.slotTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.slotDayTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.slotDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+
+.slotDotPass {
+  background: #15803d;
+}
+
+.slotDotWarn {
+  background: #d97706;
+}
+
+.slotDotFail {
+  background: #dc2626;
+}
+
+.slotDotStale {
+  background: #ea580c;
+}
+
+.slotMiniActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.slotIconBtn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink-line);
+  cursor: pointer;
+}
+
+.slotIconBtn:hover {
+  background: var(--ink-wash);
+  border-color: var(--ink);
+}
+
+.slotPickMini {
+  padding: 2px 5px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink-border);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.slotPickMiniActive {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.slotPlaceBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.slotPlaceName {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slotPlaceMeta {
+  font-size: 10px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.slotEmptyBtn {
+  width: 100%;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slotEmptyBtn:hover {
+  color: var(--ink);
 }
 
 .legendCard {
@@ -953,9 +1292,9 @@
     font-size: var(--step--2);
   }
 
-  /* Keep Leaflet zoom buttons cleanly above the floating mobile Agents pill */
+  /* Keep Leaflet zoom buttons cleanly above the mobile 4-Day Cockpit Dock */
   .mapCanvas :global(.leaflet-bottom.leaflet-right) {
-    bottom: 62px;
+    bottom: 152px;
     right: 4px;
   }
 
@@ -965,6 +1304,63 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 10px;
+  }
+
+  .pickingBanner,
+  .pickingBannerWithDrawer {
+    top: 98px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    font-size: var(--step--2);
+  }
+
+  .cockpitDock,
+  .cockpitDockWithDrawer {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgb(21 23 28 / 0.22);
+  }
+
+  .cockpitMeta {
+    display: none;
+  }
+
+  .cockpitMobileAgentsBtn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+
+  .cockpitPrimaryBtn,
+  .cockpitGhostBtn {
+    min-height: 32px;
+  }
+
+  .cockpitSlots {
+    display: flex;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+  }
+
+  .cockpitSlots::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cockpitSlot {
+    flex: 0 0 162px;
+    scroll-snap-align: start;
+    border-radius: 10px;
   }
 
   .mobileFab {
@@ -1032,7 +1428,7 @@
   .legendCard {
     border-radius: 12px;
     padding: 10px 12px;
-    margin-bottom: 54px; /* Clear the mobile FAB */
+    margin-bottom: 144px; /* Clear the mobile 4-Day Cockpit Dock */
     margin-right: 48px; /* Keep Leaflet zoom +/- buttons unobstructed */
   }
 

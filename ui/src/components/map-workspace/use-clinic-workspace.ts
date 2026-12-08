@@ -325,6 +325,16 @@ export function useClinicWorkspace() {
     });
   }, []);
 
+  const removeStopForDay = useCallback((day: number) => {
+    setPlan((prev) => {
+      if (!prev) return prev;
+      const remaining = prev.stops.filter((s) => s.saturday !== day);
+      if (remaining.length === 0) return null;
+      return { ...prev, stops: remaining };
+    });
+    setAuditStale(true);
+  }, []);
+
   const applyDayOrder = useCallback((order: number[]) => {
     setPlan((prev) => {
       if (!prev || prev.stops.length === 0) return prev;
@@ -392,6 +402,7 @@ export function useClinicWorkspace() {
     assignTractToDay,
     swapAlternateIntoDay,
     swapStopDays,
+    removeStopForDay,
     applyDayOrder,
     syncPlanFromChat,
     reAuditCustomStops,
