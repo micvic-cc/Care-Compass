@@ -55,6 +55,7 @@ export function AppShell() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, updateSettings] = useSettings();
+  const [removedPastStops, setRemovedPastStops] = useState<Record<string, readonly string[]>>({});
   const ws = useClinicWorkspace();
 
   const chat = useChatSession({
@@ -177,6 +178,14 @@ export function AppShell() {
 
   const workflowView = <WorkflowView turns={latestRunTurns} stages={ws.stages} audit={ws.audit} />;
 
+  function togglePastStop(planId: string, geoid: string) {
+    setRemovedPastStops((current) => {
+      const removed = current[planId] ?? [];
+      const next = removed.includes(geoid) ? removed.filter((id) => id !== geoid) : [...removed, geoid];
+      return { ...current, [planId]: next };
+    });
+  }
+
   function openPastPlan(past: PastPlan) {
     ws.openPastPlan(past);
     setTab("map");
@@ -222,7 +231,13 @@ export function AppShell() {
             />
           )}
           {tab === "schedule" && (
-            <ScheduleScreen ws={{ ...ws, switchCounty }} onInspectOnMap={showOnMap} onOpenPastPlan={openPastPlan} />
+            <ScheduleScreen
+              ws={{ ...ws, switchCounty }}
+              onInspectOnMap={showOnMap}
+              onOpenPastPlan={openPastPlan}
+              removedStops={removedPastStops}
+              onTogglePastStop={togglePastStop}
+            />
           )}
           {tab === "guide" && <GuideScreen />}
         </div>

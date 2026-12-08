@@ -1,6 +1,7 @@
 "use client";
 
 import type { AgentAudit, AgentPlan, TractProperties } from "@/lib/map-types";
+import { planFirstSaturday, stopDateFrom } from "@/lib/past-plans";
 import styles from "./map-workspace.module.css";
 
 const DAYS = [1, 2, 3, 4];
@@ -22,12 +23,8 @@ type CockpitScheduleDockProps = {
   onOpenPlan: () => void;
 };
 
-function saturdayDate(tract: TractProperties | null | undefined): string | null {
-  if (!tract?.target_saturday_date) return null;
-  return new Date(`${tract.target_saturday_date}T00:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
+function saturdayDate(saturday: number): string {
+  return stopDateFrom(planFirstSaturday, saturday).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 /**
@@ -90,7 +87,7 @@ export function CockpitScheduleDock({
           const isArmed = pickingDay === day;
           const isSelected = Boolean(stop && selectedTractId === stop.tract_geoid);
           const placeName = stop ? tract?.neighborhood || tract?.tract_name || `Census tract ${stop.tract_geoid}` : null;
-          const date = saturdayDate(tract);
+          const date = saturdayDate(day);
           const statusDotClass = auditStale
             ? styles.slotDotStale
             : finding?.severity === "fail"

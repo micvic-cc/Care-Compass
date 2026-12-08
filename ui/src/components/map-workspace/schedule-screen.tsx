@@ -1,9 +1,17 @@
 "use client";
 
-import { type PastPlan, pastPlans } from "@/lib/past-plans";
+import {
+  calendarMonth,
+  decemberPlans,
+  type PastPlan,
+  pastPlans,
+  planFirstSaturday,
+  stopDateFrom,
+  withoutStops,
+} from "@/lib/past-plans";
 import { useState } from "react";
 import { stopName } from "@/components/chat-shell/plan-view";
-import type { PlanStop, TractProperties } from "@/lib/map-types";
+import type { PlanStop } from "@/lib/map-types";
 import styles from "./schedule.module.css";
 import type { ClinicWorkspaceState } from "./use-clinic-workspace";
 
@@ -13,34 +21,92 @@ type ScheduleScreenProps = {
   ws: ClinicWorkspaceState;
   onInspectOnMap: (geoid: string) => void;
   onOpenPastPlan: (past: PastPlan) => void;
+  removedStops: Record<string, readonly string[]>;
+  onTogglePastStop: (planId: string, geoid: string) => void;
 };
 
-const countyNames: Record<PastPlan["county"], string> = { bronx: "The Bronx, NY", fulton: "Fulton County, GA" };
+const countyNames: Record<PastPlan["county"], string> = {
+  bronx: "The Bronx, NY",
+  fulton: "Fulton County, GA",
+};
 
 function formatDate(isoDate: string): string {
-  return new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
-function PastPlans({ onOpen }: { onOpen: (past: PastPlan) => void }) {
+function PastPlans({
+  removedStops,
+  onToggleStop,
+  onOpen,
+}: {
+  removedStops: Record<string, readonly string[]>;
+  onToggleStop: (planId: string, geoid: string) => void;
+  onOpen: (past: PastPlan) => void;
+}) {
   return (
     <section className={styles.past}>
       <h2 className={styles.pastTitle}>Past plans</h2>
-      <p className={styles.pastNote}>Sample plans for the demo. The stops and figures are real tracts.</p>
+      <p className={styles.pastNote}>
+        Sample plans for the demo. The stops and figures are real tracts.
+        Uncheck a stop to remove it.
+      </p>
       <ul className={styles.pastList}>
-        {pastPlans.map((past) => (
-          <li key={past.id} className={styles.pastRow}>
-            <div>
-              <p className={styles.pastName}>{past.title}</p>
-              <p className={styles.pastMeta}>
-                {countyNames[past.county]} · from {formatDate(past.firstSaturday)} · {past.plan.stops.length} stops ·{" "}
-                {past.status === "approved" ? "Approved" : "Draft"}
-              </p>
-            </div>
-            <button type="button" className={styles.textButton} onClick={() => onOpen(past)}>
-              Open
-            </button>
-          </li>
-        ))}
+        {pastPlans.map((original) => {
+          const removed = removedStops[original.id] ?? [];
+          const past = withoutStops(original, removed);
+          const remaining = past.plan.stops.length;
+          return (
+            <li key={past.id} className={styles.pastRow}>
+              <div className={styles.pastHead}>
+                <div>
+                  <p className={styles.pastName}>{past.title}</p>
+                  <p className={styles.pastMeta}>
+                    {countyNames[past.county]} · from{" "}
+                    {formatDate(past.firstSaturday)} · {remaining}{" "}
+                    {remaining === 1 ? "stop" : "stops"} ·{" "}
+                    {past.status === "approved" ? "Approved" : "Draft"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  onClick={() => onOpen(past)}
+                >
+                  Open
+                </button>
+              </div>
+              <ul className={styles.pastStops}>
+                {original.plan.stops.map((stop) => {
+                  const kept = !removed.includes(stop.tract_geoid);
+                  return (
+                    <li key={stop.tract_geoid}>
+                      <label className={styles.pastStop}>
+                        <input
+                          type="checkbox"
+                          className={styles.checkbox}
+                          checked={kept}
+                          disabled={kept && remaining === 1}
+                          onChange={() =>
+                            onToggleStop(original.id, stop.tract_geoid)
+                          }
+                        />
+                        <span
+                          className={kept ? undefined : styles.pastStopRemoved}
+                        >
+                          {stop.name}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -48,40 +114,38 @@ function PastPlans({ onOpen }: { onOpen: (past: PastPlan) => void }) {
 
 const weekdayHeaders = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function stopDate(tract: TractProperties | undefined): Date | null {
-  return tract?.target_saturday_date ? new Date(`${tract.target_saturday_date}T00:00:00`) : null;
-}
-
-function dateLabel(date: Date | null): string | null {
-  return date ? date.toLocaleDateString("en-US", { month: "long", day: "numeric" }) : null;
+function dateLabel(date: Date): string {
+  return date.toLocaleDateString("en-US", { month: "long", day: "numeric" });
 }
 
 function StopCard({
   stop,
-  tract,
   name,
   lastDay,
   onSwap,
   onShowOnMap,
 }: {
   stop: PlanStop;
-  tract: TractProperties | undefined;
   name: string;
   lastDay: number;
   onSwap: (dayA: number, dayB: number) => void;
   onShowOnMap: () => void;
 }) {
-  const date = dateLabel(stopDate(tract));
+  const date = dateLabel(stopDateFrom(planFirstSaturday, stop.saturday));
   return (
     <li className={styles.card}>
       <p className={styles.cardDay}>
         Saturday {stop.saturday}
-        {date && <span className={styles.cardDate}> · {date}</span>}
+        <span className={styles.cardDate}> · {date}</span>
       </p>
       <h2 className={styles.cardTitle}>{name}</h2>
       <p className={styles.cardReason}>{stop.reason}</p>
       <div className={styles.cardActions}>
-        <button type="button" className={styles.textButton} onClick={onShowOnMap}>
+        <button
+          type="button"
+          className={styles.textButton}
+          onClick={onShowOnMap}
+        >
           Show on map
         </button>
         <button
@@ -105,24 +169,69 @@ function StopCard({
   );
 }
 
-function CalendarMonth({ stops, ws }: { stops: PlanStop[]; ws: ClinicWorkspaceState }) {
-  const dated = stops.flatMap((stop) => {
-    const date = stopDate(ws.tractIndex.get(stop.tract_geoid));
-    return date ? [{ stop, date }] : [];
-  });
-  if (dated.length === 0) {
-    return <p className={styles.empty}>The agents did not return dates for these stops.</p>;
+type CalendarEntry = {
+  key: string;
+  date: Date;
+  label: string;
+  current: boolean;
+  onOpen: () => void;
+};
+
+const countyShortNames: Record<PastPlan["county"], string> = {
+  bronx: "Bronx",
+  fulton: "Fulton",
+};
+
+/**
+ * December 2026, with one stop per county each Saturday. The current plan
+ * takes the place of its county's sample plan.
+ */
+function CalendarMonth({
+  ws,
+  onInspectOnMap,
+  onOpenPastPlan,
+}: {
+  ws: ClinicWorkspaceState;
+  onInspectOnMap: (geoid: string) => void;
+  onOpenPastPlan: (past: PastPlan) => void;
+}) {
+  const currentStops = ws.plan?.stops ?? [];
+  const entries: CalendarEntry[] = currentStops.map((stop) => ({
+    key: `current-${stop.saturday}`,
+    date: stopDateFrom(planFirstSaturday, stop.saturday),
+    label: `${countyShortNames[ws.county]} · ${stopName(stop.tract_geoid, ws.tractIndex)}`,
+    current: true,
+    onOpen: () => onInspectOnMap(stop.tract_geoid),
+  }));
+  for (const sample of decemberPlans) {
+    if (currentStops.length > 0 && sample.county === ws.county) continue;
+    for (const stop of sample.plan.stops) {
+      entries.push({
+        key: `${sample.id}-${stop.saturday}`,
+        date: stopDateFrom(sample.firstSaturday, stop.saturday),
+        label: `${countyShortNames[sample.county]} · ${stop.name}`,
+        current: false,
+        onOpen: () => onOpenPastPlan(sample),
+      });
+    }
   }
-  const first = dated[0].date;
-  const monthStart = new Date(first.getFullYear(), first.getMonth(), 1);
-  const lastDate = dated.at(-1)!.date;
-  const monthEnd = new Date(lastDate.getFullYear(), lastDate.getMonth() + 1, 0);
-  const cells: (Date | null)[] = Array.from({ length: monthStart.getDay() }, () => null);
-  for (let day = new Date(monthStart); day <= monthEnd; day.setDate(day.getDate() + 1)) {
+  const monthStart = new Date(calendarMonth.year, calendarMonth.month, 1);
+  const monthEnd = new Date(calendarMonth.year, calendarMonth.month + 1, 0);
+  const cells: (Date | null)[] = Array.from(
+    { length: monthStart.getDay() },
+    () => null,
+  );
+  for (
+    let day = new Date(monthStart);
+    day <= monthEnd;
+    day.setDate(day.getDate() + 1)
+  ) {
     cells.push(new Date(day));
   }
-  const byDay = new Map(dated.map(({ stop, date }) => [date.toDateString(), stop]));
-  const title = monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const title = monthStart.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
   return (
     <div className={styles.calendar}>
       <p className={styles.calendarTitle}>{title}</p>
@@ -133,15 +242,41 @@ function CalendarMonth({ stops, ws }: { stops: PlanStop[]; ws: ClinicWorkspaceSt
           </span>
         ))}
         {cells.map((date, index) => {
-          const stop = date ? byDay.get(date.toDateString()) : undefined;
+          const dayEntries = date
+            ? entries.filter(
+                (entry) => entry.date.toDateString() === date.toDateString(),
+              )
+            : [];
           return (
-            <div key={index} className={stop ? styles.calendarStop : styles.calendarCell}>
-              {date && <span className={styles.calendarNumber}>{date.getDate()}</span>}
-              {stop && <span className={styles.calendarName}>{stopName(stop.tract_geoid, ws.tractIndex)}</span>}
+            <div
+              key={index}
+              className={date ? styles.calendarCell : styles.calendarBlank}
+            >
+              {date && (
+                <span className={styles.calendarNumber}>{date.getDate()}</span>
+              )}
+              {dayEntries.map((entry) => (
+                <button
+                  key={entry.key}
+                  type="button"
+                  className={
+                    entry.current
+                      ? styles.calendarCurrent
+                      : styles.calendarSample
+                  }
+                  onClick={entry.onOpen}
+                >
+                  {entry.label}
+                </button>
+              ))}
             </div>
           );
         })}
       </div>
+      <p className={styles.calendarLegend}>
+        Yellow: the current plan. Outlined: sample plans. Select a stop to open
+        it on the map.
+      </p>
     </div>
   );
 }
@@ -150,8 +285,16 @@ function CalendarMonth({ stops, ws }: { stops: PlanStop[]; ws: ClinicWorkspaceSt
  * The draft plan as one card per Saturday, or as a month calendar. The
  * chat stays open beside it, so the user can ask for changes.
  */
-export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleScreenProps) {
-  const [view, setView] = useState<ScheduleView>("list");
+export function ScheduleScreen({
+  ws,
+  onInspectOnMap,
+  onOpenPastPlan,
+  removedStops,
+  onTogglePastStop,
+}: ScheduleScreenProps) {
+  const [view, setView] = useState<ScheduleView>(
+    ws.plan?.stops.length ? "list" : "calendar",
+  );
   const stops = ws.plan?.stops ?? [];
   const lastDay = stops.at(-1)?.saturday ?? stops.length;
 
@@ -168,13 +311,19 @@ export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleS
                 : `Draft plan for ${ws.countyLabel}. Nothing is final until you approve it.`}
           </p>
         </div>
-        {stops.length > 0 && (
-          <div className={styles.toggle} role="group" aria-label="Schedule view">
+        {
+          <div
+            className={styles.toggle}
+            role="group"
+            aria-label="Schedule view"
+          >
             {(["list", "calendar"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
-                className={view === option ? styles.toggleActive : styles.toggleButton}
+                className={
+                  view === option ? styles.toggleActive : styles.toggleButton
+                }
                 aria-pressed={view === option}
                 onClick={() => setView(option)}
               >
@@ -182,7 +331,7 @@ export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleS
               </button>
             ))}
           </div>
-        )}
+        }
       </header>
 
       {ws.auditStale && stops.length > 0 && (
@@ -199,7 +348,11 @@ export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleS
         </div>
       )}
 
-      {stops.length === 0 && <p className={styles.empty}>No plan yet. Pick a filter in the chat to start one.</p>}
+      {stops.length === 0 && view === "list" && (
+        <p className={styles.empty}>
+          No plan yet. Pick a filter in the chat to start one.
+        </p>
+      )}
 
       {stops.length > 0 && view === "list" && (
         <ol className={styles.cards}>
@@ -207,7 +360,6 @@ export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleS
             <StopCard
               key={`${stop.saturday}-${stop.tract_geoid}`}
               stop={stop}
-              tract={ws.tractIndex.get(stop.tract_geoid)}
               name={stopName(stop.tract_geoid, ws.tractIndex)}
               lastDay={lastDay}
               onSwap={ws.swapStopDays}
@@ -217,9 +369,19 @@ export function ScheduleScreen({ ws, onInspectOnMap, onOpenPastPlan }: ScheduleS
         </ol>
       )}
 
-      {stops.length > 0 && view === "calendar" && <CalendarMonth stops={stops} ws={ws} />}
+      {view === "calendar" && (
+        <CalendarMonth
+          ws={ws}
+          onInspectOnMap={onInspectOnMap}
+          onOpenPastPlan={onOpenPastPlan}
+        />
+      )}
 
-      <PastPlans onOpen={onOpenPastPlan} />
+      <PastPlans
+        removedStops={removedStops}
+        onToggleStop={onTogglePastStop}
+        onOpen={onOpenPastPlan}
+      />
     </div>
   );
 }
