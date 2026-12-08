@@ -168,7 +168,7 @@ export function AgentDrawer({
               <span className={styles.microLabel}>{countyName}</span>
               {source && (
                 <span className={`${styles.sourceTag} ${source === "agent" ? styles.sourceTagLive : ""}`}>
-                  {source === "agent" ? "Live ADK" : "Demo SSE"}
+                  {source === "agent" ? "Live ADK" : "No agent run yet"}
                 </span>
               )}
             </div>

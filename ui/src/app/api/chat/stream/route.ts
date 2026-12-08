@@ -1,6 +1,5 @@
 import { AdkHttpError, createSession, readAdkConfig, type AdkConfig } from "@/lib/adk-client";
 import type { ChatStreamEvent, CountyKey } from "@/lib/map-types";
-import { generateMockSseEvents } from "@/lib/mock-stream";
 import {
   detectAgentRole,
   extractTurnFromAdkEvent,
@@ -125,10 +124,13 @@ export async function POST(request: Request) {
 
       try {
         if (!config) {
-          const sid = incomingSessionId ?? `mock-${county}-${Date.now()}`;
-          for await (const ev of generateMockSseEvents(county, message, sid)) {
-            send(ev);
-          }
+          // No canned plan. A screen that cannot reach the agents says so and shows nothing.
+          send({
+            type: "error",
+            message:
+              "The agents are not connected: AGENT_URL is not set on the UI server. " +
+              "No plan is shown, because nothing here is drawn from sample data.",
+          });
           return;
         }
 

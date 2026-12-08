@@ -2,7 +2,7 @@ import { AdkHttpError, createSession, readAdkConfig, runAgent, type AdkConfig } 
 import { chatFailure, httpStatusFor } from "@/lib/chat-errors";
 import type { ChatErrorCode, ChatRequest, ChatSource, ChatSuccess, ChatTurn } from "@/lib/chat-types";
 import type { CountyKey } from "@/lib/map-types";
-import { detectCountyFromMessage, hasSlowHook, mockReply, slowHookDelayMs } from "@/lib/mock-agent";
+import { detectCountyFromMessage } from "@/lib/mock-agent";
 
 const agentTimeoutMs = 300_000;
 const missingSessionStatus = 404;
@@ -51,21 +51,6 @@ async function readMessage(
   }
 }
 
-function wait(milliseconds: number) {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function answerFromMock(sessionId: string | undefined, message: string, county: CountyKey) {
-  if (hasSlowHook(message)) {
-    await wait(slowHookDelayMs);
-  }
-  const reply = mockReply(message, county);
-  if (reply.kind === "error") {
-    return failureResponse(reply.code);
-  }
-  return successResponse(sessionId ?? `mock-${county}`, reply.turns, "mock");
-}
-
 /**
  * Runs the agent once. When the agent server does not know the session,
  * it starts one new session and tries again. A second failure means the
@@ -112,7 +97,8 @@ export async function POST(request: Request) {
   try {
     const config = readAdkConfig();
     if (!config) {
-      return await answerFromMock(input.sessionId, input.message, input.county);
+      // No canned reply. Without the agent server there is no answer to show.
+      return failureResponse("agent_unreachable");
     }
     const signal = AbortSignal.timeout(agentTimeoutMs);
     try {

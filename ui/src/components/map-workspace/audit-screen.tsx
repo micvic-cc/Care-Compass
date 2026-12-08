@@ -39,7 +39,7 @@ export function AuditScreen({ ws, onInspectOnMap, onOpenSchedule }: AuditScreenP
                     ws.source === "agent" ? styles.livePillActive : ""
                   }`}
                 >
-                  {ws.source === "agent" ? "Live ADK" : "Demo SSE"}
+                  {ws.source === "agent" ? "Live ADK" : "No agent run yet"}
                 </span>
               )}
             </div>
