@@ -18,6 +18,8 @@ type ThreadProps = {
   onRetry: (errorId: string, message: string) => void;
   onRevealed: (turnId: string) => void;
   onSuggest: (prompt: string) => void;
+  onOpenAuditDrawer?: () => void;
+  supportingAgentCount?: number;
 };
 
 type EmptyThreadProps = {
@@ -51,7 +53,27 @@ export function EmptyThread({ county = "bronx", onSuggest, disabled }: EmptyThre
   );
 }
 
-export function Thread({ items, pending, county = "bronx", actions, onRetry, onRevealed, onSuggest }: ThreadProps) {
+function isSupportingOnlyTurn(item: ThreadItem): boolean {
+  if (item.type !== "turn") return false;
+  const { author, components, invalidComponent } = item.turn;
+  if (author === "you" || components.length > 0 || invalidComponent) {
+    return false;
+  }
+  const lower = author.toLowerCase();
+  return lower.includes("audit") || lower.includes("explain") || lower.includes("writer");
+}
+
+export function Thread({
+  items,
+  pending,
+  county = "bronx",
+  actions,
+  onRetry,
+  onRevealed,
+  onSuggest,
+  onOpenAuditDrawer,
+  supportingAgentCount = 0,
+}: ThreadProps) {
   const endRef = useRef<HTMLDivElement>(null);
 
   const last = items.at(-1);
@@ -73,18 +95,43 @@ export function Thread({ items, pending, county = "bronx", actions, onRetry, onR
     return <EmptyThread county={county} onSuggest={onSuggest} disabled={actions.disabled} />;
   }
 
+  const visibleItems = onOpenAuditDrawer ? items.filter((item) => !isSupportingOnlyTurn(item)) : items;
+
   return (
     <div className={styles.thread}>
       <ol className={styles.items}>
-        {items.map((item) => (
+        {visibleItems.map((item) => (
           <li key={item.type === "turn" ? item.turn.id : item.id}>
-            {item.type === "turn" && <TurnView turn={item.turn} actions={actions} reveal={item.reveal} onRevealed={onRevealed} />}
+            {item.type === "turn" && (
+              <TurnView
+                turn={item.turn}
+                actions={actions}
+                reveal={item.reveal}
+                onRevealed={onRevealed}
+                hideSupportingTrace={Boolean(onOpenAuditDrawer)}
+              />
+            )}
             {item.type === "error" && (
               <ErrorNotice code={item.code} disabled={actions.disabled} onRetry={() => onRetry(item.id, item.message)} />
             )}
             {item.type === "sessionNote" && <SessionNote />}
           </li>
         ))}
+        {onOpenAuditDrawer && supportingAgentCount > 0 && !pending && (
+          <li>
+            <button type="button" className={styles.handoffPill} onClick={onOpenAuditDrawer}>
+              <span className={styles.handoffDots} aria-hidden="true">
+                <span className={styles.handoffDot} />
+                <span className={styles.handoffDot} />
+                <span className={styles.handoffDot} />
+              </span>
+              <span className={styles.handoffText}>
+                <strong>Supporting Agents ({supportingAgentCount})</strong> — Planner → Isolated Auditor → Explainer
+              </span>
+              <span className={styles.handoffCta}>View workflow →</span>
+            </button>
+          </li>
+        )}
         {pending && (
           <li>
             <PendingLine />

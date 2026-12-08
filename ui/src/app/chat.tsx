@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { CardActions } from "@/components/chat-cards/chat-component-view";
+import type { AgentRoleKey } from "@/components/chat-shell/agent-collaboration-viz";
 import { BearCutout } from "@/components/chat-shell/bear-cutout";
 import { Composer } from "@/components/chat-shell/composer";
 import { BottomNav, NavRail } from "@/components/chat-shell/nav";
 import styles from "@/components/chat-shell/shell.module.css";
-import { planPanelId, SidePanel } from "@/components/chat-shell/side-panel";
+import { planPanelId, SidePanel, type SupportingAgentEntry } from "@/components/chat-shell/side-panel";
 import type { TabId } from "@/components/chat-shell/tabs";
 import { Thread } from "@/components/chat-shell/thread";
 import { latestOfKind } from "@/components/chat-shell/thread-items";
@@ -22,10 +23,24 @@ import { MapWorkspace } from "@/components/map-workspace/map-workspace";
 import { ScheduleScreen } from "@/components/map-workspace/schedule-screen";
 import { useClinicWorkspace } from "@/components/map-workspace/use-clinic-workspace";
 import type { ChatTurn, MapComponent, RankingComponent } from "@/lib/chat-types";
-import type { CountyKey, PlanStop } from "@/lib/map-types";
+import type { CountyKey, PipelineStages, PlanStop, StageState } from "@/lib/map-types";
 import { orderMessage } from "@/lib/typed-order";
 
 export const saveAgainMessage = "Save the schedule again.";
+
+function roleForAuthor(author: string): AgentRoleKey {
+  const lower = author.toLowerCase();
+  if (lower.includes("audit") || lower.includes("equity")) return "auditor";
+  if (lower.includes("explain") || lower.includes("writer") || lower.includes("outreach")) return "explainer";
+  return "planner";
+}
+
+function miniDotClass(state: StageState): string {
+  if (state === "running") return styles.miniDotRunning;
+  if (state === "done") return styles.miniDotDone;
+  if (state === "revise") return styles.miniDotRevise;
+  return "";
+}
 
 export function Chat() {
   const online = useOnline();
@@ -82,6 +97,64 @@ export function Chat() {
     }
   }
 
+  // Derive supporting-agent trace & live collaboration stages for the Chat Audit Drawer
+  const { supportingAgents, chatStages } = useMemo(() => {
+    const entries: SupportingAgentEntry[] = [];
+    let sawPlanner = false;
+    let sawAuditor = false;
+    let sawAuditorFlag = false;
+    let sawExplainer = false;
+
+    for (const item of chat.items) {
+      if (item.type !== "turn" || item.turn.author === "you") continue;
+      const role = roleForAuthor(item.turn.author);
+      if (role === "planner") sawPlanner = true;
+      if (role === "auditor") {
+        sawAuditor = true;
+        if (/flag|reject|revise|shortfall|swap|skews/i.test(item.turn.text)) {
+          sawAuditorFlag = true;
+        }
+      }
+      if (role === "explainer") sawExplainer = true;
+      if (item.turn.text || item.turn.toolCalls.length > 0) {
+        entries.push({
+          id: item.turn.id,
+          role,
+          authorLabel: item.turn.author,
+          text: item.turn.text,
+          toolCalls: item.turn.toolCalls,
+        });
+      }
+    }
+
+    // Fall back to workspace SSE turns if the user ran the plan from Map / Schedule
+    if (entries.length === 0 && ws.turns.length > 0) {
+      for (const turn of ws.turns) {
+        if (turn.author === "you") continue;
+        const role = roleForAuthor(turn.author);
+        entries.push({
+          id: turn.id,
+          role,
+          authorLabel: turn.author,
+          text: turn.text,
+          toolCalls: turn.toolCalls.map((c) => ({ name: c.name, args: c.args ?? {} })),
+        });
+      }
+    }
+
+    const stages: PipelineStages = chat.pending
+      ? { planner: "running", auditor: "running", explainer: "idle" }
+      : entries.length > 0 && (sawPlanner || sawAuditor || sawExplainer)
+        ? {
+            planner: sawPlanner ? "done" : "idle",
+            auditor: sawAuditor ? (sawAuditorFlag ? "revise" : "done") : "idle",
+            explainer: sawExplainer ? "done" : "idle",
+          }
+        : ws.stages;
+
+    return { supportingAgents: entries, chatStages: stages };
+  }, [chat.items, chat.pending, ws.stages, ws.turns]);
+
   const actions: CardActions = {
     onUseOrder: (order) => {
       ws.applyDayOrder(order);
@@ -101,6 +174,8 @@ export function Chat() {
     switchCounty: handleCountySwitch,
   };
 
+  const alternateCount = Math.max(0, ws.rankedLocations.length - (ws.plan?.stops.length ?? 0));
+
   return (
     <div className={styles.shell} data-motion={motionReady ? "ready" : undefined}>
       <span className={styles.desktopOnly}>
@@ -108,15 +183,42 @@ export function Chat() {
       </span>
       <main className={styles.column}>
         {tab === "chat" && (
-          <TopBar
-            source={chat.source}
-            sessionId={chat.sessionId}
-            county={ws.county}
-            onCountyChange={handleCountySwitch}
-            bearMood={bearMood}
-            onBearDone={finishBear}
-            onOpenSchedule={() => setTab("schedule")}
-          />
+          <>
+            <TopBar
+              source={chat.source}
+              sessionId={chat.sessionId}
+              county={ws.county}
+              onCountyChange={handleCountySwitch}
+              bearMood={bearMood}
+              onBearDone={finishBear}
+              onOpenSchedule={() => setTab("schedule")}
+            />
+            <div className={styles.agentStrip} aria-label="Supporting agents live status">
+              <div className={styles.agentStripStages}>
+                <span className={styles.miniStage}>
+                  <span className={`${styles.miniDot} ${miniDotClass(chatStages.planner)}`} />
+                  1. Planner
+                </span>
+                <span className={styles.miniStage}>
+                  <span className={`${styles.miniDot} ${miniDotClass(chatStages.auditor)}`} />
+                  2. Auditor
+                </span>
+                <span className={styles.miniStage}>
+                  <span className={`${styles.miniDot} ${miniDotClass(chatStages.explainer)}`} />
+                  3. Explainer
+                </span>
+              </div>
+              <button
+                type="button"
+                className={styles.auditDrawerBtn}
+                aria-expanded={panelOpen}
+                aria-controls={planPanelId}
+                onClick={togglePanel}
+              >
+                {panelOpen ? "Hide Audit Drawer" : "Audit Drawer"}
+              </button>
+            </div>
+          </>
         )}
         <div key={tab} className={styles.view}>
           {tab === "chat" && (
@@ -138,6 +240,8 @@ export function Chat() {
                     onRetry={chat.retry}
                     onRevealed={chat.markRevealed}
                     onSuggest={chat.submitMessage}
+                    onOpenAuditDrawer={() => setPanelOpen(true)}
+                    supportingAgentCount={supportingAgents.length}
                   />
                 </div>
               </div>
@@ -178,14 +282,23 @@ export function Chat() {
       </main>
       <SidePanel
         open={tab === "chat" && panelOpen}
+        countyName={ws.countyLabel}
         ranking={latestOfKind(chat.items, "ranking")}
         schedule={latestOfKind(chat.items, "schedule")}
-        pending={chat.pending}
+        plan={ws.plan}
+        audit={ws.audit}
+        alternateCount={alternateCount}
+        stages={chatStages}
+        supportingAgents={supportingAgents}
+        pending={chat.pending || ws.pending}
         bearMood={bearMood}
         canClear={chat.items.length > 0 && !chat.pending}
         onBearDone={finishBear}
         onClear={chat.clearChat}
         onClose={() => setPanelOpen(false)}
+        onOpenMap={() => setTab("map")}
+        onOpenAudit={() => setTab("check")}
+        onOpenFlyers={() => setTab("flyers")}
       />
       <BottomNav tab={tab} onTab={setTab} />
     </div>

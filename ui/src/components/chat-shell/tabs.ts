@@ -1,15 +1,14 @@
 import { CalendarIcon, ChatIcon, CheckShieldIcon, FlyerIcon, MapIcon } from "@/components/icons/icons";
 
-export type TabId = "chat" | "map" | "schedule" | "check" | "flyers";
+export type TabId = "map" | "chat" | "schedule" | "check" | "flyers";
 
 /**
- * The app tabs. Only Chat works now. "Check" is a placeholder name until
- * the team picks the final one. The Paper mocks show Flyers only in the
- * desktop rail, so the phone tab bar leaves it out.
+ * The app tabs, with Map first as the primary home workspace.
+ * Both desktop NavRail and mobile BottomNav expose all five screens.
  */
 export const tabs = [
-  { id: "chat", label: "Chat", Icon: ChatIcon },
   { id: "map", label: "Map", Icon: MapIcon },
+  { id: "chat", label: "Chat", Icon: ChatIcon },
   { id: "schedule", label: "Schedule", Icon: CalendarIcon },
   { id: "check", label: "Check", Icon: CheckShieldIcon },
 ] as const satisfies readonly { id: TabId; label: string; Icon: unknown }[];

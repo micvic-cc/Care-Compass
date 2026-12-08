@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { BearAvatar } from "@/components/bear/bear";
+import { AgentCollaborationViz } from "@/components/chat-shell/agent-collaboration-viz";
 import type {
   AgentAudit,
   AgentPlan,
@@ -16,7 +17,7 @@ import type {
 } from "@/lib/map-types";
 import styles from "./map-workspace.module.css";
 
-export type DrawerTab = "plan" | "flyer" | "chat";
+export type DrawerTab = "plan" | "workflow" | "flyer" | "chat";
 
 type AgentDrawerProps = {
   county: CountyKey;
@@ -220,21 +221,28 @@ export function AgentDrawer({
           className={`${styles.tabBtn} ${activeTab === "plan" ? styles.tabBtnActive : ""}`}
           onClick={() => onTabChange("plan")}
         >
-          Plan & Audit{plan ? ` (${plan.stops.length})` : ""}
+          Plan{plan ? ` (${plan.stops.length})` : ""}
+        </button>
+        <button
+          type="button"
+          className={`${styles.tabBtn} ${activeTab === "workflow" ? styles.tabBtnActive : ""}`}
+          onClick={() => onTabChange("workflow")}
+        >
+          Workflow
         </button>
         <button
           type="button"
           className={`${styles.tabBtn} ${activeTab === "flyer" ? styles.tabBtnActive : ""}`}
           onClick={() => onTabChange("flyer")}
         >
-          Flyer (EN/ES)
+          Flyer
         </button>
         <button
           type="button"
           className={`${styles.tabBtn} ${activeTab === "chat" ? styles.tabBtnActive : ""}`}
           onClick={() => onTabChange("chat")}
         >
-          Chat & Trace
+          Trace
         </button>
       </nav>
 
@@ -435,6 +443,27 @@ export function AgentDrawer({
               </section>
             )}
           </>
+        )}
+
+        {activeTab === "workflow" && (
+          <AgentCollaborationViz
+            countyName={countyName}
+            stages={stages}
+            pending={pending}
+            stopCount={plan?.stops.length ?? 0}
+            alternateCount={Math.max(0, rankedLocations.length - (plan?.stops.length ?? 0))}
+            audit={audit}
+            plannerTools={turns
+              .filter((t) => t.author.toLowerCase().includes("plan"))
+              .flatMap((t) => t.toolCalls.map((c) => c.name))}
+            auditorTools={turns
+              .filter((t) => t.author.toLowerCase().includes("audit"))
+              .flatMap((t) => t.toolCalls.map((c) => c.name))}
+            explainerTools={turns
+              .filter((t) => t.author.toLowerCase().includes("explain"))
+              .flatMap((t) => t.toolCalls.map((c) => c.name))}
+            onSelectAgent={() => onTabChange("chat")}
+          />
         )}
 
         {activeTab === "flyer" && (

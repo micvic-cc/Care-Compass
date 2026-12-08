@@ -213,6 +213,55 @@
   color: var(--ink-muted);
 }
 
+.handoffPill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: var(--step--2);
+  text-align: left;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-rest);
+  cursor: pointer;
+}
+
+.handoffPill:hover {
+  border-color: var(--ink);
+  background: #fffdf4;
+}
+
+.handoffDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.handoffDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #15803d;
+}
+
+.handoffText {
+  flex: 1;
+  min-width: 160px;
+  line-height: 1.35;
+}
+
+.handoffCta {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
 .pending {
   display: flex;
   flex-direction: column;
