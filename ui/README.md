@@ -157,7 +157,7 @@ The app uses soft depth in place of borders. The surface tokens are in `src/app/
 
 `--surface` and the shadows are tints of `--ink` and `--paper`, so the app keeps three hues: `--ink`, `--paper` and `--accent`. Primary buttons stay yellow (`--accent`).
 
-The empty chat shows four suggested prompts. The text is in `src/components/chat-shell/suggested-prompts.ts`. A click on a prompt sends it on the same path as a typed message.
+The empty chat shows three suggested prompts, one on each row. The text is in `src/components/chat-shell/suggested-prompts.ts`. A click on a prompt sends it on the same path as a typed message.
 
 ## Deploy to Cloud Run
 
