@@ -172,6 +172,15 @@
     border-radius: var(--radius-md);
     transform: translateX(-50%);
     cursor: pointer;
+    transition:
+      opacity var(--motion-panel) var(--ease-out),
+      transform var(--motion-panel) var(--ease-out);
+  }
+
+  .cutoutAway {
+    opacity: 0;
+    transform: translateX(calc(-50% + 24px)) scale(0.8);
+    pointer-events: none;
   }
 
   .cutout:focus-visible {

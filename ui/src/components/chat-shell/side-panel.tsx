@@ -1,6 +1,8 @@
 import { CloseIcon } from "@/components/icons/icons";
 import type { RankingComponent, ScheduleComponent } from "@/lib/chat-types";
 import styles from "./side-panel.module.css";
+import { TopBear } from "./top-bear";
+import type { BearMood } from "./use-bear-mood";
 
 export const planPanelId = "plan-panel";
 
@@ -9,6 +11,8 @@ type SidePanelProps = {
   ranking?: RankingComponent;
   schedule?: ScheduleComponent;
   pending: boolean;
+  bearMood: BearMood;
+  onBearDone: () => void;
   onClose: () => void;
 };
 
@@ -64,14 +68,15 @@ function PlanList({ ranking, schedule }: Pick<SidePanelProps, "ranking" | "sched
 }
 
 /**
- * Shows the bear name, its status and the current plan beside the chat
- * on wide screens. The bear portrait stays at the top center of the
- * chat, so the panel does not repeat it.
+ * Shows the bear, its status and the current plan beside the chat on
+ * wide screens. When the panel is open, the bear moves here from the top
+ * center of the chat and keeps its working and done animations. Clicking
+ * the bear closes the panel and sends it back to the chat.
  * The schedule wins over the ranking, because it is the later step. The
  * panel stays in the page when it is closed, so it can slide out. A
  * closed panel is inert, so focus and screen readers skip it.
  */
-export function SidePanel({ open, ranking, schedule, pending, onClose }: SidePanelProps) {
+export function SidePanel({ open, ranking, schedule, pending, bearMood, onBearDone, onClose }: SidePanelProps) {
   return (
     <div className={open ? `${styles.slot} ${styles.slotOpen}` : styles.slot} inert={!open}>
       <aside id={planPanelId} className={styles.panel} aria-label="Current plan">
@@ -79,6 +84,9 @@ export function SidePanel({ open, ranking, schedule, pending, onClose }: SidePan
           <CloseIcon size={20} />
         </button>
         <div className={styles.profile}>
+          <button type="button" className={styles.bearButton} aria-label="Hide plan" onClick={onClose}>
+            <TopBear mood={open ? bearMood : "idle"} restSize={96} activeSize={120} onDone={onBearDone} />
+          </button>
           <p className={styles.name}>Cubby</p>
           <p className={styles.status}>
             <span className={pending ? styles.dotBusy : styles.dot} aria-hidden="true" />

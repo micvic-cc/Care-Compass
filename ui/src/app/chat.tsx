@@ -93,6 +93,8 @@ export function Chat() {
         ranking={latestOfKind(chat.items, "ranking")}
         schedule={latestOfKind(chat.items, "schedule")}
         pending={chat.pending}
+        bearMood={bearMood}
+        onBearDone={finishBear}
         onClose={() => setPanelOpen(false)}
       />
       <BottomNav tab={tab} onTab={setTab} />

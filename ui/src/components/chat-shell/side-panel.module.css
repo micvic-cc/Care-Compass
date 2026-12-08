@@ -31,6 +31,22 @@
   gap: 8px;
 }
 
+.bearButton {
+  display: flex;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.bearButton:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
 .name {
   font-size: var(--step-1);
   line-height: 28px;

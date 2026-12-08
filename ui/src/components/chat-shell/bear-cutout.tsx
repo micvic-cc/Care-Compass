@@ -13,20 +13,23 @@ type BearCutoutProps = {
 /**
  * Pins the bear at the top center of the chat on wide screens, as in the
  * Muse mock. The chat scrolls under it and fades out before it reaches
- * the bear. The bear is the button that opens and closes the side
- * panel, and it stays in view when the panel is open.
+ * the bear. The bear is the button that opens the side panel. When the
+ * panel opens, the bear leaves the chat and appears in the panel, so
+ * the page shows only one bear.
  */
 export function BearCutout({ mood, onBearDone, panelOpen, panelId, onTogglePanel }: BearCutoutProps) {
   return (
     <button
       type="button"
-      className={styles.cutout}
+      className={panelOpen ? `${styles.cutout} ${styles.cutoutAway}` : styles.cutout}
       aria-expanded={panelOpen}
       aria-controls={panelId}
-      aria-label={panelOpen ? "Hide plan" : "Show plan"}
+      aria-label="Show plan"
+      aria-hidden={panelOpen}
+      tabIndex={panelOpen ? -1 : 0}
       onClick={onTogglePanel}
     >
-      <TopBear mood={mood} restSize={64} activeSize={88} onDone={onBearDone}>
+      <TopBear mood={panelOpen ? "idle" : mood} restSize={64} activeSize={88} onDone={onBearDone}>
         <span className={styles.cutoutName}>Cubby</span>
       </TopBear>
     </button>
