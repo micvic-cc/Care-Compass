@@ -20,7 +20,7 @@ export function readAdkConfig(): AdkConfig | null {
   }
   return {
     baseUrl: baseUrl.replace(/\/$/, ""),
-    appName: process.env.AGENT_APP_NAME ?? "clinic_plan",
+    appName: process.env.AGENT_APP_NAME ?? "agents",
     userId: process.env.AGENT_USER_ID ?? "ui",
   };
 }

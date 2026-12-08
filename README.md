@@ -42,7 +42,7 @@ what each of you needs in the first fifteen minutes.
 | **Everyone, together** | [The five things](#the-five-things-youre-working-with) · [Three tracks](#three-tracks-one-architecture) · [What you're building](#what-youre-building) · [Pick your county](#now-pick-your-county) | — decide these before anyone opens a keyboard |
 | **Team lead** | [Step 0](#step-0organize-your-team) · [How you'll be judged](#how-youll-be-judged) | [What will set yours apart](#what-will-set-yours-apart)—read it *before* you write code, not before you demo |
 | **Data lane** | [Step 4, load the data](#step-4load-the-data) · [What you'll have](#what-youll-have) | [The data, and why we chose it](#the-data-and-why-we-chose-it) · Section 12 of the notebook |
-| **Agent lane** | [The technology](#the-technology-youll-use): **all of it, now.** Your differentiator is an architecture and you cannot bolt it on at the end | [`backend/agents/README.md`](backend/agents/README.md) · Section 13 of the notebook · [Reference](#reference) |
+| **Agent lane** | [The technology](#the-technology-youll-use): **all of it, now.** Your differentiator is an architecture and you cannot bolt it on at the end | [`backend/README.md`](backend/README.md) · Section 13 of the notebook · [Reference](#reference) |
 | **Front end lane** | [Front end lane](#front-end-lane2-people) | [Your output artifact](#your-output-artifact-the-clinic-plan) |
 | **Story lane** | [What the data actually says](#what-the-data-actually-says) | [Your output artifact](#your-output-artifact-the-clinic-plan) · [The data](#the-data-and-why-we-chose-it)—which numbers are measured and which are modeled, because judges check |
 
@@ -334,7 +334,7 @@ for going multi-agent; a judge who knows will not be impressed, and several of t
 The API details that will actually cost you time—the graph `Workflow` that has replaced
 `SequentialAgent`, the cycle with no `timeout` that runs forever, the parallel branches that clobber
 each other's state, and the JSON-string-not-dict runner signature—are in
-[`backend/agents/README.md`](backend/agents/README.md) and in section 13 of the notebook, both verified in this environment on
+[`backend/README.md`](backend/README.md) and in section 13 of the notebook, both verified in this environment on
 2026-08-10. **Read one of them before you write a line.**
 
 #### The four questions judges look for
@@ -987,10 +987,11 @@ notebooks/
 scripts/
   load.sh                             Headless fallback if Colab is unavailable
 data/                                 Empty. Everything lives in BigQuery, in your project
-backend/
-  agents/
-    README.md                         What yours has to do, and the ADK API as it behaves today
-                                      Empty otherwise. Your agent goes here
+backend/                              Everything behind the UI (see backend/docs/agent-template.md)
+  README.md                           What yours has to do, and the ADK API as it behaves today
+  agents/                             The multi-agent system: agent.py is the orchestration
+    planner/ auditor/ explainer/      One folder per agent: agent.yaml and prompt.md
+  api/                                The HTTP API between the UI and the agents
 ui/                                   Next.js front end (see ui/README.md)
 ```
 
@@ -998,12 +999,12 @@ ui/                                   Next.js front end (see ui/README.md)
 that `scripts/load.sh` reads from. If you run it you will get a permissions error, because you do not
 have write access to our bucket. That is expected, and you never need it.
 
-`backend/agents/` is empty on purpose. We built the on-ramp: every federally recognized care site in your
+`backend/agents/` started empty on purpose. We built the on-ramp: every federally recognized care site in your
 county with coordinates, the tracts around them with disease burden and insurance and vehicle
 access, the federal shortage designations with the withdrawal trap already filtered, the air at the
 only scale it works, the current disease signal with its real resolution stated, both distances
 computed for every tract, the licenses checked, and a validation suite that tells you plainly what
-is wrong with all of it. We didn't build the vehicle. [`backend/agents/README.md`](backend/agents/README.md)
+is wrong with all of it. We didn't build the vehicle. [`backend/README.md`](backend/README.md)
 restates what yours has to do, and carries the ADK API details you will need in the first ten
 minutes.
 
@@ -1086,7 +1087,7 @@ whether you made the choice on purpose and can say why.
 ·
 [Agent Runtime](https://docs.cloud.google.com/gemini-enterprise-agent-platform/build/runtime)—deployment
 ·
-[`backend/agents/README.md`](backend/agents/README.md): the API as it actually behaves today, verified 2026-08-10
+[`backend/README.md`](backend/README.md): the API as it actually behaves today, verified 2026-08-10
 
 **The rest of the stack**
 [MCP Toolbox for Databases](https://github.com/googleapis/mcp-toolbox)—named, parameterized tools

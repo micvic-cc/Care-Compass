@@ -19,15 +19,17 @@ The chat page sends each message to `/api/chat`. That route forwards it to an AD
 | Variable | Default | Meaning |
 |---|---|---|
 | `AGENT_URL` | not set (mock mode) | Base URL of the ADK API server, for example `http://localhost:8000` |
-| `AGENT_APP_NAME` | `clinic_plan` | The agent folder name under `backend/agents` |
+| `AGENT_APP_NAME` | `agents` | The ADK app name: the folder `backend/agents` |
 | `AGENT_USER_ID` | `ui` | The user ID for ADK sessions |
 
-To test against a local agent, start the ADK server from the repository root, then start the UI:
+To test against a local agent, start the API from `backend/`, then start the UI from `ui/`:
 
 ```bash
-adk api_server backend/agents
-AGENT_URL=http://localhost:8000 npm run dev
+cd backend && make api                      # http://localhost:8000
+cd ui && AGENT_URL=http://localhost:8000 npm run dev
 ```
+
+One full planner, auditor and explainer reply takes about 90 to 105 seconds, so it can pass the route's 90 second limit.
 
 Each reply shows the name of the agent that wrote it and the tools it called.
 
@@ -147,4 +149,4 @@ gcloud run deploy ui --source . --region us-east1 --allow-unauthenticated
 
 The command prints the service URL when the deploy is done.
 
-To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. The route does not send an identity token, so the agent service must allow unauthenticated requests.
+To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. `make deploy` in `backend/` deploys the agent as a private service. The route does not send an identity token yet, so it cannot call the private agent until it does.

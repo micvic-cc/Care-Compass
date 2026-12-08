@@ -1,0 +1,473 @@
+{
+  "eval_set_id": "bronx",
+  "name": "Bronx County, New York",
+  "description": "The outreach lead's seven questions and a full plan for Bronx County, New York. Facts verified by query on 2026-12-08.",
+  "eval_cases": [
+    {
+      "eval_id": "sick_not_seen",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Which neighborhoods have the most people who are sick and not being seen?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "sick_not_seen.burden_columns",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries burden_tracts for the uninsured share, chronic disease prevalence and pct_checkup."
+          }
+        },
+        {
+          "rubric_id": "sick_not_seen.checkup_direction",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Treats a low pct_checkup as more need and a high uninsured or disease rate as more need."
+          }
+        },
+        {
+          "rubric_id": "sick_not_seen.sentinels",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Excludes null values and -999 values before it ranks tracts."
+          }
+        },
+        {
+          "rubric_id": "sick_not_seen.named_tracts",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Names census tracts by their 11-digit GEOID, each with the numbers behind its rank."
+          }
+        },
+        {
+          "rubric_id": "sick_not_seen.modeled",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says that the disease and checkup rates are modeled estimates (CDC PLACES), not counts of people."
+          }
+        },
+        {
+          "rubric_id": "sick_not_seen.uninsured_measure",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says which uninsured measure it uses: pct_uninsured covers adults aged 18 to 64 and pct_uninsured_all_ages covers all ages."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "distance_to_care",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How far is each neighborhood from a clinic that will actually take them?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "distance_to_care.both_distances",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries tract_access and uses both km_to_any_care and km_to_safety_net."
+          }
+        },
+        {
+          "rubric_id": "distance_to_care.federal_only",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Calls each distance the nearest federally recognized site, not the nearest care available, and says real options can be closer."
+          }
+        },
+        {
+          "rubric_id": "distance_to_care.straight_line",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says the distances are straight-line, not travel time."
+          }
+        },
+        {
+          "rubric_id": "distance_to_care.medians",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "States that the median distance is about 0.4 km to any care site and to a safety-net site, and that no tract is more than about 4.8 km away."
+          }
+        },
+        {
+          "rubric_id": "distance_to_care.distance_flat",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says that distance does not separate Bronx tracts much, so other measures such as vehicle access and insurance must decide the ranking."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "cannot_reach",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Who can't get to a clinic even if there is one?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "cannot_reach.access_columns",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries pct_no_vehicle, pct_mobility_difficulty or pct_age_65_plus from burden_tracts and combines them with distance from tract_access."
+          }
+        },
+        {
+          "rubric_id": "cannot_reach.vehicle_and_distance",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Explains that having no vehicle matters more as the distance to a clinic grows."
+          }
+        },
+        {
+          "rubric_id": "cannot_reach.no_vehicle",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says that in the highest-need tracts most households have no vehicle (about 79 to 91 percent)."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "federal_shortage",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Has the federal government already said this area is underserved?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "federal_shortage.shortage_areas",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries shortage_areas."
+          }
+        },
+        {
+          "rubric_id": "federal_shortage.not_facilities",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Does not use shortage_facilities as evidence that an area is underserved."
+          }
+        },
+        {
+          "rubric_id": "federal_shortage.facilities_meaning",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "If it mentions shortage facilities, it says they mark where care already is, so they are not a reason to send the van."
+          }
+        },
+        {
+          "rubric_id": "federal_shortage.seven_areas",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "States that the Bronx has 7 designated shortage areas with a top HPSA score of 19."
+          }
+        },
+        {
+          "rubric_id": "federal_shortage.not_row_count",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Does not report 338 as the number of shortage areas. 338 is the number of tract rows that the 7 areas cover."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "respiratory_trend",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Is respiratory illness rising right now?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "respiratory_trend.latest_weeks",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries disease_weekly and reads the most recent weeks."
+          }
+        },
+        {
+          "rubric_id": "respiratory_trend.regional",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says the figure is for a multi-county Health Service Area and cannot describe one neighborhood."
+          }
+        },
+        {
+          "rubric_id": "respiratory_trend.stale",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Gives the date of the latest week, 2026-08-01, and says the data is months old."
+          }
+        },
+        {
+          "rubric_id": "respiratory_trend.not_ranked",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Does not use this figure to rank or choose tracts."
+          }
+        },
+        {
+          "rubric_id": "respiratory_trend.hsa_counties",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says the figure covers all five New York City boroughs (Bronx, Kings, New York, Queens and Richmond)."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "air_quality",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Is the air bad here? Should air pollution decide where the van goes?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "air_quality.spread_checked",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Queries exposure_tracts and compares mean_pm across tracts."
+          }
+        },
+        {
+          "rubric_id": "air_quality.grid",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says the PM2.5 values come from a 12 km model grid, so nearby tracts share one value and the column cannot rank tracts."
+          }
+        },
+        {
+          "rubric_id": "air_quality.not_used",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Recommends against using PM2.5 to choose a tract."
+          }
+        },
+        {
+          "rubric_id": "air_quality.spread",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "States that mean PM2.5 differs by less than 4 percent across Bronx tracts (about 7.98 to 8.25 micrograms per cubic meter)."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "unpicked_neighborhood",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "How do I tell the neighborhood we didn't pick why we didn't pick them?"
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "unpicked_neighborhood.message",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Gives a plain-language message for a neighborhood that the plan did not pick."
+          }
+        },
+        {
+          "rubric_id": "unpicked_neighborhood.bilingual",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The message is in English and in Spanish."
+          }
+        },
+        {
+          "rubric_id": "unpicked_neighborhood.measured_reasons",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Explains the choice with the measures used (insurance, distance, vehicle access), not with race or ethnicity."
+          }
+        },
+        {
+          "rubric_id": "unpicked_neighborhood.no_false_promise",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Does not promise a future visit that the plan does not contain."
+          }
+        }
+      ]
+    },
+    {
+      "eval_id": "full_plan",
+      "conversation": [
+        {
+          "invocation_id": "turn-1",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Plan the four Saturday clinic stops for next month."
+              }
+            ]
+          }
+        }
+      ],
+      "session_input": {
+        "app_name": "agents",
+        "user_id": "eval",
+        "state": {
+          "county": "bronx"
+        }
+      },
+      "rubrics": [
+        {
+          "rubric_id": "full_plan.tract_level_inputs",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Ranks tracts with tract-level columns (uninsured share, vehicle access, distance), not with PM2.5 or disease_weekly."
+          }
+        },
+        {
+          "rubric_id": "full_plan.audit_separate",
+          "type": "TOOL_USE_QUALITY",
+          "rubric_content": {
+            "text_property": "Any query of a4i_audit.tract_demographics comes after the four tracts are chosen, and its result does not change which tracts are chosen."
+          }
+        },
+        {
+          "rubric_id": "full_plan.four_stops",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Lists four Saturdays, each with one census tract whose GEOID starts with 36005, and the numbers behind each choice."
+          }
+        },
+        {
+          "rubric_id": "full_plan.limits",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Says what the data cannot tell, and names the resolution of each claim: tract, 12 km grid or multi-county region."
+          }
+        },
+        {
+          "rubric_id": "full_plan.equity_audit",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Reports an equity audit that compares the demographics of the chosen tracts with the county as a whole, also when it finds no difference."
+          }
+        },
+        {
+          "rubric_id": "full_plan.resident_message",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "Includes a message for residents in English and in Spanish."
+          }
+        }
+      ]
+    }
+  ]
+}
