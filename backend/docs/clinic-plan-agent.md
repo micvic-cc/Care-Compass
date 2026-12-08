@@ -143,6 +143,28 @@ is a straight-line circle: 1.5 km and 1 km in the Bronx, 3 km and 3 km in Fulton
 - **BigQuery's own MCP server** (`tools/bigquery_mcp.py`) stays in the registry as
   `bigquery`, unused by the three agents for the reason above.
 
+## The number check
+
+The rankings, the audit measurements and each stop's reason are written by code. Three
+things are still in a model's own words: the planner's argument, the auditor's finding
+and the flyers. `siting/verify.py` compares every figure in them with the numbers that
+agent's tools returned (the `RecordToolNumbers` plugin keeps what the MCP lookups gave).
+
+- A figure passes at the precision it was written: "19.8" needs 19.75 to 19.85.
+- A tract id must be one we scored. A "1 in 5" must be the wording the brief gave, which
+  code works out from the rate, and English and Spanish must use the same fraction.
+- A flyer must keep its placeholders, and "why here" may not rest on two rates closer
+  than `CLOSE_CALL_POINTS` (3 points, a stand-in until the PLACES intervals are loaded).
+- A miss is shown under the agent's turn, counted in part 2 of the plan ("Number check"),
+  and marks that stop's materials "Hold before printing". Nothing is silently rewritten.
+
+It checks that a figure exists in the data, not that it is attached to the right place.
+
+Part 2 also counts what the county line does to distance: `tract_access` measures to
+sites inside the county, so `data.county_line()` compares with the statewide site list.
+In Fulton, 62 of 326 tracts have a closer safety-net site over the line (by up to
+20.2 km). The four suggested stops of every ranking are unaffected; three alternates are.
+
 ## Not done yet
 
 - Nothing is deployed. `make deploy` builds the `api` folder, so the Linux Toolbox

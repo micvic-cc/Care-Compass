@@ -161,7 +161,8 @@ def check_materials(materials: dict | None, brief: dict | None, extra=()) -> dic
 
     Per stop: figures must come from that stop's facts (or the writer's one lookup), a
     "1 in 5" must be the wording the brief gave, both languages must carry the same
-    fractions, and each flyer must keep the placeholders for place, time and cost.
+    fractions, each flyer must keep the placeholders for place, time and cost, and "why
+    here" must not rest on a gap the brief marked too close to call.
     """
     total, problems = 0, {}
     by_id = {s["geo_id"]: s for s in (brief or {}).get("stops", [])}
@@ -193,6 +194,17 @@ def check_materials(materials: dict | None, brief: dict | None, extra=()) -> dic
             pair = [sorted(_RATIO.findall(m.get(k) or "")) for k in (a, b)]
             if pair[0] != pair[1]:
                 found.append(f"{a} and {b} give different fractions")
+        said = {(int(n), int(d)) for n, d in _RATIO.findall(m.get("why_here_english") or "")}
+        for f in stop.get("next_neighborhood", []):
+            if not f.get("too_close_to_call"):
+                continue
+            there, here = f["plain"], f["at_the_stop"]
+            pair = {(there["n"], there["m"]), (here["n"], here["m"])}
+            if len(pair) == 2 and pair <= said:
+                found.append(
+                    f"why_here: compares {f['what']} ({here['english']} against "
+                    f"{there['english']}), a gap too small to call between two estimates"
+                )
         if found:
             problems[m["geo_id"]] = found
     return {"checked": total, "problems": problems}

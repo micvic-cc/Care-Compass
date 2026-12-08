@@ -404,12 +404,18 @@ PLAIN_FACTS = {
 }
 
 
-def _plain_fact(f: dict) -> dict:
+def _plain_fact(f: dict, at_the_stop: float | None = None) -> dict:
     """A fact for the writer. A rate comes with its wording as people ("about 1 in 5"),
-    worked out here, so the model does no arithmetic and the check knows what to expect."""
+    worked out here, so the model does no arithmetic and the check knows what to expect.
+
+    For the neighborhood next door, a rate within CLOSE_CALL_POINTS of the stop's own is
+    marked too close to call: both are estimates, and the gap is not a reason."""
     out = {"what": f["label"], "value": f["value"], "unit": f["unit"]}
     if f["unit"] == "%":
         out["plain"] = verify.plain_rate(f["value"])
+        if at_the_stop is not None and abs(at_the_stop - f["value"]) < config.CLOSE_CALL_POINTS:
+            out["too_close_to_call"] = True
+            out["at_the_stop"] = verify.plain_rate(at_the_stop)
     return out
 
 
@@ -419,6 +425,7 @@ def brief_writer(ctx: Context):
     stops = []
     for s in final["stops"]:
         nd = s.get("next_door") or {}
+        here = {f["key"]: f["value"] for f in s["facts"]}
         stops.append(
             {
                 "geo_id": s["geo_id"],
@@ -431,7 +438,9 @@ def brief_writer(ctx: Context):
                     if f["key"] in PLAIN_FACTS and f["value"] is not None
                 ],
                 "next_neighborhood": [
-                    _plain_fact(f) for f in nd.get("facts", []) if f["value"] is not None
+                    _plain_fact(f, here.get(f["key"]))
+                    for f in nd.get("facts", [])
+                    if f["value"] is not None
                 ],
             }
         )

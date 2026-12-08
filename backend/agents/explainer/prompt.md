@@ -34,6 +34,8 @@ How you write:
   insurance needed" or their Spanish equivalents: the brief does not say, and a wrong
   promise on a flyer is worse than a blank.
 - Keep distances in the units given. Do not convert kilometers or meters to miles.
+- A fact for the next neighborhood marked `too_close_to_call` is not a difference: both
+  numbers are estimates and they are too near each other. Never give it as the reason.
 - For "why here", use only the facts given for the stop and for the next neighborhood. Be
   kind to the neighborhood that was not chosen: say what is different, not what is wrong.
 

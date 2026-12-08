@@ -120,6 +120,11 @@ FAR_FROM_SAFETY_NET_KM = 5.0  # "a car makes five kilometers nothing"
 DISTANCE_MATTERS_KM = 2.0
 USABLE_SHARE = 0.8  # a column is a signal only if 80% of tracts have a value
 
+# Two tract rates closer than this many percentage points are not told apart in "why here
+# and not next door". The rates are estimates. This is a stand-in until the CDC PLACES
+# confidence intervals (`_crude95ci`) are loaded, which would replace it with a real test.
+CLOSE_CALL_POINTS = 3.0
+
 # --- the audit ----------------------------------------------------------------------
 HIGH_NEED_SHARE = 0.20  # the fifth of tracts with the highest uninsured rate
 GROUP_FLOOR = 0.05  # only judge groups that are at least 5% of high-need residents

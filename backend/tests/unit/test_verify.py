@@ -7,7 +7,7 @@ import types
 
 from test_siting import _county
 
-from app.siting import nodes, report, scoring, verify
+from agents.siting import nodes, report, scoring, verify
 
 TOOLBOX = pathlib.Path(nodes.__file__).resolve().parent.parent / "toolbox" / "tools.yaml"
 
@@ -174,3 +174,21 @@ def test_the_plan_counts_what_the_county_line_does_to_distance():
     hit = " ".join(report.limits(_context({**far, "tracts": [stop]}), cands))
     assert "are among them: read their distance as too high" in hit
     assert "was not measured" in " ".join(report.limits(_context(None), cands))
+
+
+def test_why_here_may_not_rest_on_a_gap_too_small_to_call():
+    here = {"key": "pct_lack_transport", "label": "adults who lack transport", "unit": "%"}
+    close = nodes._plain_fact({**here, "value": 12.7}, at_the_stop=15.2)
+    assert close["too_close_to_call"] and close["at_the_stop"]["english"] == "about 1 in 7"
+    assert "too_close_to_call" not in nodes._plain_fact({**here, "value": 9.0}, at_the_stop=15.2)
+
+    brief = _brief()
+    brief["stops"][0]["facts"].append(nodes._plain_fact({**here, "value": 15.2}))
+    brief["stops"][0]["next_neighborhood"] = [close]
+    said = "About 1 in 7 adults here lack transport, compared to about 1 in 8 next door."
+    dicho = "Aproximadamente 1 de cada 7 adultos, frente a aproximadamente 1 de cada 8."
+    found = verify.check_materials(_flyer(why_here_english=said, why_here_spanish=dicho), brief)[
+        "problems"
+    ]["13121000100"]
+    assert any("a gap too small to call" in x for x in found)
+    assert verify.check_materials(_flyer(), brief)["problems"] == {}
