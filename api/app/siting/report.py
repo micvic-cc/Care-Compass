@@ -438,14 +438,14 @@ def ui_explanation(candidates: dict, final: dict, materials: dict) -> str:
     def block(lang: str) -> list[str]:
         out = []
         for m in materials["stops"]:
-            stop = named.get(m["geo_id"], {})
-            where = stop.get("neighborhood") or f"tract {m['geo_id']}"
-            when = (
-                f"Saturday {stop['saturday']}"
-                if lang == "english"
-                else f"Sábado {stop['saturday']}"
-            )
-            out += [f"{when}: {where}", "", m[lang], ""] if stop else [m[lang], ""]
+            # The model writes the id. If it does not match a stop, keep the text and
+            # drop the heading: a flyer with no label beats a run that ends in an error.
+            stop = named.get(m.get("geo_id"))
+            if stop:
+                day = "Saturday" if lang == "english" else "Sábado"
+                where = stop.get("neighborhood") or f"tract {stop['geo_id']}"
+                out += [f"{day} {stop['saturday']}: {where}", ""]
+            out += [m.get(lang, ""), ""]
         return out
 
     return "\n".join(

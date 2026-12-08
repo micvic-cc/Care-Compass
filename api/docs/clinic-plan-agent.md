@@ -98,8 +98,9 @@ Race and ethnicity are never a ranking input and always an audit of the output.
   happened.
 
 `tests/unit/test_siting.py` checks the first two in the source and in the built agents. The
-third was checked at runtime by recording every model request across two runs in one
-session.
+third was checked at runtime, on commit 5ae06fd, by recording every model request across
+two runs in one session. Tools were added after that; which tools each agent is offered
+was rechecked on the current build.
 
 ## What "needs the van" means
 

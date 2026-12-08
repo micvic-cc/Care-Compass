@@ -8,7 +8,7 @@ import types
 
 import pytest
 
-from app.siting import audit, nodes, scoring
+from app.siting import audit, nodes, report, scoring
 from app.siting import params as config
 from app.tools import ranking as tools
 from app.tools import toolbox_mcp as mcp_tools
@@ -387,3 +387,36 @@ def test_the_agents_copy_of_the_extended_tools_has_not_drifted():
     have = set(re.findall(r"^name: (\S+)$", TOOLBOX.read_text(encoding="utf-8"), re.M))
     wanted = {name for name in wanted if not name.endswith("_extended")}  # those are toolsets
     assert len(wanted) == 8 and wanted <= have
+
+
+# --- what the map UI reads -----------------------------------------------------------------------
+
+
+def _final():
+    state, _ = _state()
+    return state["candidates"], state["draft_plan"]
+
+
+def test_the_plan_the_map_reads_has_four_valid_stops():
+    cands, draft = _final()
+    plan = report.ui_plan(cands, draft)
+    assert plan["status"] == "planned" and plan["county_fips"] == config.COUNTY_FIPS
+    assert [s["saturday"] for s in plan["stops"]] == [1, 2, 3, 4]
+    assert all(re.fullmatch(r"\d{11}", s["tract_geoid"]) and s["reason"] for s in plan["stops"])
+
+
+def test_a_rejection_reads_as_revise_and_an_acceptance_as_approve():
+    _, draft = _final()
+    numbers = _numbers(0.4)
+    assert report.ui_audit(draft, {"verdict": "reject"}, numbers)["verdict"] == "revise"
+    approved = report.ui_audit(draft, {"verdict": "accept"}, numbers)
+    assert approved["verdict"] == "approve" and len(approved["findings"]) == 4
+
+
+def test_a_flyer_with_an_unknown_stop_id_does_not_break_the_run():
+    cands, draft = _final()
+    good = {"geo_id": draft["stops"][0], "english": "Come by.", "spanish": "Venga."}
+    stray = {"geo_id": "00000000000", "english": "Hello.", "spanish": "Hola."}
+    text = report.ui_explanation(cands, draft, {"stops": [good, stray, {"english": "No id."}]})
+    assert "Come by." in text and "Hello." in text and "No id." in text
+    assert "**English**" in text and "\n**Español**\n" in text  # the UI splits on this
