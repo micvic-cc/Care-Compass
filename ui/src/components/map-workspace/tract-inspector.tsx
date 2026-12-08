@@ -1,0 +1,130 @@
+"use client";
+
+import type { AgentAudit, AgentPlan, TractProperties } from "@/lib/map-types";
+import styles from "./map-workspace.module.css";
+
+type TractInspectorProps = {
+  tract: TractProperties;
+  plan: AgentPlan | null;
+  audit: AgentAudit | null;
+  pending: boolean;
+  onClose: () => void;
+  onAskAboutTract: (tract: TractProperties, isPlanned: boolean) => void;
+};
+
+function fmtPct(v: number | null): string {
+  return v === null ? "N/A" : `${v.toFixed(1)}%`;
+}
+
+function fmtNum(v: number | null): string {
+  return v === null ? "N/A" : v.toLocaleString("en-US");
+}
+
+export function TractInspector({
+  tract,
+  plan,
+  audit,
+  pending,
+  onClose,
+  onAskAboutTract,
+}: TractInspectorProps) {
+  const stop = plan?.stops.find((s) => s.tract_geoid === tract.geo_id) ?? null;
+  const finding = audit?.findings.find((f) => f.tract_geoid === tract.geo_id) ?? null;
+  const title = tract.neighborhood || tract.tract_name || `Census Tract ${tract.geo_id}`;
+  const noVeh = tract.pct_no_vehicle_acs2024 ?? tract.pct_no_vehicle;
+
+  return (
+    <section className={styles.inspector} aria-label="Selected census tract details">
+      <div className={styles.inspectorTop}>
+        <div>
+          <span className={styles.microLabel}>
+            Tract {tract.geo_id} · Pop {fmtNum(tract.total_pop)}
+          </span>
+          <h3 className={styles.inspectorTitle}>{title}</h3>
+        </div>
+        <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close tract inspector">
+          ×
+        </button>
+      </div>
+
+      {stop && (
+        <div className={styles.stopBadgeRow}>
+          <span className={styles.satBadge}>Saturday {stop.saturday} Stop</span>
+          <span className={styles.resBadge}>{stop.resolution}</span>
+          {finding && (
+            <span
+              className={`${styles.sevBadge} ${
+                finding.severity === "fail"
+                  ? styles.sevFail
+                  : finding.severity === "warn"
+                    ? styles.sevWarn
+                    : styles.sevPass
+              }`}
+            >
+              Audit: {finding.severity}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className={styles.metricGrid}>
+        <div className={styles.metricCell}>
+          <span className={styles.microLabel}>Uninsured (18–64)</span>
+          <div className={styles.metricValue}>{fmtPct(tract.pct_uninsured)}</div>
+        </div>
+        <div className={styles.metricCell}>
+          <span className={styles.microLabel}>Lack Transport</span>
+          <div className={styles.metricValue}>{fmtPct(tract.pct_lack_transport)}</div>
+        </div>
+        <div className={styles.metricCell}>
+          <span className={styles.microLabel}>Mobility Diff</span>
+          <div className={styles.metricValue}>{fmtPct(tract.pct_mobility_difficulty)}</div>
+        </div>
+        <div className={styles.metricCell}>
+          <span className={styles.microLabel}>No Vehicle HH</span>
+          <div className={styles.metricValue}>{fmtPct(noVeh)}</div>
+        </div>
+        <div className={styles.metricCell}>
+          <span className={styles.microLabel}>Safety-Net Clinic</span>
+          <div className={styles.metricValue}>
+            {tract.km_to_safety_net !== null ? `${tract.km_to_safety_net.toFixed(2)} km` : "N/A"}
+          </div>
+        </div>
+        {tract.ada_subway_gap_m !== null ? (
+          <div className={styles.metricCell}>
+            <span className={styles.microLabel}>ADA Subway Gap</span>
+            <div className={styles.metricValue}>+{Math.round(tract.ada_subway_gap_m)} m</div>
+          </div>
+        ) : (
+          <div className={styles.metricCell}>
+            <span className={styles.microLabel}>Extra km Uninsured</span>
+            <div className={styles.metricValue}>
+              {tract.extra_km_if_uninsured !== null ? `+${tract.extra_km_if_uninsured.toFixed(2)} km` : "N/A"}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {tract.nearest_subway_name && (
+        <p className={styles.legendNote}>
+          Nearest subway: <strong>{tract.nearest_subway_name}</strong> (
+          {tract.nearest_subway_ada === 1 ? "ADA elevator" : "stairs only"}). Nearest ADA station:{" "}
+          <strong>{tract.nearest_ada_subway_name ?? "N/A"}</strong>. Sheltered bus stops within 400 m:{" "}
+          <strong>
+            {tract.bus_shelters_400m ?? 0} / {tract.bus_stops_400m ?? 0}
+          </strong>
+          .
+        </p>
+      )}
+
+      <button
+        type="button"
+        className={styles.askTractBtn}
+        disabled={pending}
+        onClick={() => onAskAboutTract(tract, Boolean(stop))}
+      >
+        {stop ? "Ask agents: Inspect & audit this stop" : "Ask agents: Why wasn't this tract picked?"}
+      </button>
+    </section>
+  );
+}
