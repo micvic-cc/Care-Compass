@@ -529,11 +529,7 @@ def test_build_candidates_annotates_scheduled_and_pollution_risk():
     assert cands["signals"]["worst_pollution_risk_count"] == 1
     assert len(cands["worst_pollution_risk_areas"]) == 1
 
-    all_locs = [
-        loc
-        for c in cands["candidates"]
-        for loc in (c["stops"] + c["alternates"])
-    ]
+    all_locs = [loc for c in cands["candidates"] for loc in (c["stops"] + c["alternates"])]
     top_matches = [loc for loc in all_locs if loc["geo_id"] == top_geo]
     if top_matches:
         top_loc = top_matches[0]
@@ -553,7 +549,12 @@ def test_build_candidates_annotates_scheduled_and_pollution_risk():
 def test_get_worst_pollution_risk_areas_tool():
     burden, access = _county()
     worst = [
-        {"geo_id": burden[0]["geo_id"], "pollution_rank": 1, "mean_pm": 9.85, "composite_bad_score": 40.0}
+        {
+            "geo_id": burden[0]["geo_id"],
+            "pollution_rank": 1,
+            "mean_pm": 9.85,
+            "composite_bad_score": 40.0,
+        }
     ]
     ctx = types.SimpleNamespace(
         state={
@@ -630,8 +631,32 @@ def test_get_highest_asthma_county_tool():
     assert result["highest_avg_pct_asthma"] == 11.94
 
 
+def test_ranking_from_text_matches_the_app_filters():
+    assert (
+        config.ranking_from_text("Plan 4 Saturday stops for people who cannot get to a clinic.")
+        == "cannot_get_there"
+    )
+    assert config.ranking_from_text("Plan stops that reach the most people.") == "most_people"
+    assert config.ranking_from_text("Plan stops for conditions the van can screen") == "screenable"
+    assert config.ranking_from_text("Plan stops using the team priority score.") == "team_priority"
+    assert config.ranking_from_text("Plan four Saturdays in the Bronx") is None
+
+
+def test_operator_first_moves_the_requested_ranking_to_the_front():
+    order = ["screenable", "cannot_get_there", "team_priority", "most_people"]
+    assert nodes.operator_first(order, "most_people") == [
+        "most_people",
+        "screenable",
+        "cannot_get_there",
+        "team_priority",
+    ]
+    assert nodes.operator_first(order, None) == order
+    assert nodes.operator_first(order, "unknown") == order
+
+
 def test_placing_alias_package_and_prompt():
     from agents import placing
+
     assert hasattr(placing, "scoring")
     assert hasattr(placing, "nodes")
     assert hasattr(placing, "params")
@@ -641,6 +666,8 @@ def test_placing_alias_package_and_prompt():
     prompt_text = prompt_path.read_text(encoding="utf-8")
     assert "Placing" in prompt_text
     assert "Placing and Location Agents" in prompt_text
+
+
 def test_get_scheduled_van_stops_and_urgent_care_risk_tools():
     scheduled = [
         {"geo_id": "13121006802", "schedule_rank": 1, "priority_score": 49.0},
@@ -702,7 +729,6 @@ def test_every_team_bigquery_table_is_queried_by_toolbox():
     for tbl in expected_tables:
         assert tbl in src, f"tools.yaml does not query {tbl}"
     assert "COALESCE(avg_pct_asthma" not in src
-
 
 
 # --- onboard van clinical toolkits flow safely to planner & writer ---------------------------

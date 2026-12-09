@@ -4,6 +4,7 @@ import { useRef, type CSSProperties } from "react";
 import { CardFallback } from "@/components/chat-cards/card-fallback";
 import { ChatComponentView, type CardActions } from "@/components/chat-cards/chat-component-view";
 import type { ChatTurn, ToolCall } from "@/lib/chat-types";
+import { plainText } from "@/lib/plain-text";
 import { RevealText } from "./reveal-text";
 import type { TurnReveal } from "./reveal-timing";
 import styles from "./thread.module.css";
@@ -71,8 +72,12 @@ export function TurnView({ turn, actions, reveal, onRevealed, hideSupportingTrac
               </code>
             ))}
           {turn.text && (
-            <p className={styles.text}>
-              {reveal ? <RevealText text={turn.text} startMs={reveal.textStartMs} wordGapMs={reveal.wordGapMs} /> : turn.text}
+            <p className={hideSupportingTrace ? `${styles.text} ${styles.textClamped}` : styles.text}>
+              {reveal ? (
+                <RevealText text={plainText(turn.text)} startMs={reveal.textStartMs} wordGapMs={reveal.wordGapMs} />
+              ) : (
+                plainText(turn.text)
+              )}
             </p>
           )}
         </div>

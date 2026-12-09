@@ -1,18 +1,37 @@
 import type { CountyKey } from "@/lib/map-types";
 
-export const suggestedPromptsTitle = "How can the cubs help?";
+export const suggestedPromptsTitle = "What should the van plan for?";
 
-export const suggestedPromptsByCounty: Record<CountyKey, readonly string[]> = {
-  bronx: [
-    "Plan 4 Saturday stops in The Bronx",
-    "Plan 4 Saturday stops in The Bronx prioritizing ADA subway gaps",
-    "Plan 4 Saturday stops in The Bronx for households without a car",
-  ],
-  fulton: [
-    "Plan 4 Saturday stops in Fulton County, GA",
-    "Plan 4 Saturday stops in Fulton County prioritizing safety-net clinic gaps",
-    "Plan 4 Saturday stops in Fulton County for households without a car",
-  ],
+export type PlanFilter = { label: string; prompt: string };
+
+const countyNames: Record<CountyKey, string> = {
+  bronx: "The Bronx",
+  fulton: "Fulton County",
 };
 
-export const suggestedPrompts = suggestedPromptsByCounty.bronx;
+/**
+ * The demo's starting filters. Each one matches a ranking the planner
+ * scores (cannot get there, most people, screenable conditions, team
+ * priority), so the agents can answer it from the data.
+ */
+export function planFilters(county: CountyKey): PlanFilter[] {
+  const name = countyNames[county];
+  return [
+    {
+      label: "People who cannot get to care",
+      prompt: `Plan 4 Saturday stops in ${name} for people who cannot get to a clinic.`,
+    },
+    {
+      label: "Reach the most people",
+      prompt: `Plan 4 Saturday stops in ${name} that reach the most people.`,
+    },
+    {
+      label: "Conditions the van can screen",
+      prompt: `Plan 4 Saturday stops in ${name} for conditions the van can screen, like high blood pressure and diabetes.`,
+    },
+    {
+      label: "Our team's priority score",
+      prompt: `Plan 4 Saturday stops in ${name} using the team priority score.`,
+    },
+  ];
+}

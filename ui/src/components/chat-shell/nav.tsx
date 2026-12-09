@@ -1,9 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { PanelIcon } from "@/components/icons/icons";
+import { GearIcon } from "@/components/icons/icons";
 import styles from "./nav.module.css";
-import { railTabs, type TabId } from "./tabs";
+import { tabs, type TabId } from "./tabs";
 
 type TabNavProps = {
   tab: TabId;
@@ -11,20 +11,19 @@ type TabNavProps = {
 };
 
 type NavRailProps = TabNavProps & {
-  panelOpen: boolean;
-  onTogglePanel: () => void;
+  onOpenSettings: () => void;
 };
 
 /**
  * The desktop rail. One circle sits behind the selected tab and glides to
  * the new tab, so the selection moves instead of jumping.
  */
-export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) {
-  const selectedIndex = railTabs.findIndex(({ id }) => id === tab);
+export function NavRail({ tab, onTab, onOpenSettings }: NavRailProps) {
+  const selectedIndex = tabs.findIndex(({ id }) => id === tab);
   return (
     <nav className={styles.rail} aria-label="Main" style={{ "--tab-index": selectedIndex } as CSSProperties}>
       {selectedIndex >= 0 && <span className={styles.railIndicator} aria-hidden="true" />}
-      {railTabs.map(({ id, label, Icon }) => (
+      {tabs.map(({ id, label, Icon }) => (
         <button
           key={id}
           type="button"
@@ -38,36 +37,36 @@ export function NavRail({ tab, onTab, panelOpen, onTogglePanel }: NavRailProps) 
       ))}
       <button
         type="button"
-        className={`${styles.railItem} ${styles.panelToggle}`}
-        aria-label={panelOpen ? "Close plan panel" : "Open plan panel"}
-        aria-pressed={panelOpen}
-        onClick={onTogglePanel}
+        className={`${styles.railItem} ${styles.settingsButton}`}
+        aria-label="Settings"
+        onClick={onOpenSettings}
       >
-        <PanelIcon />
+        <GearIcon />
       </button>
     </nav>
   );
 }
 
 /**
- * The mobile tab bar: icons only, with a circle behind the selected tab.
+ * The mobile tab bar: icons only, with a circle behind the selected tab,
+ * and the settings gear last.
  * The circle glides to the new tab, unless the user asks for reduced
  * motion.
  */
-export function BottomNav({ tab, onTab }: TabNavProps) {
-  const selectedIndex = railTabs.findIndex(({ id }) => id === tab);
+export function BottomNav({ tab, onTab, onOpenSettings }: NavRailProps) {
+  const selectedIndex = tabs.findIndex(({ id }) => id === tab);
   return (
     <nav className={styles.bottom} aria-label="Main">
       <div
         className={styles.bar}
-        style={{ "--tab-index": selectedIndex, "--tab-count": railTabs.length } as CSSProperties}
+        style={{ "--tab-index": selectedIndex, "--tab-count": tabs.length + 1 } as CSSProperties}
       >
         {selectedIndex >= 0 && (
           <span className={styles.indicatorTrack} aria-hidden="true">
             <span className={styles.indicator} />
           </span>
         )}
-        {railTabs.map(({ id, label, Icon }) => (
+        {tabs.map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"
@@ -79,6 +78,9 @@ export function BottomNav({ tab, onTab }: TabNavProps) {
             <Icon />
           </button>
         ))}
+        <button type="button" className={styles.barItem} aria-label="Settings" onClick={onOpenSettings}>
+          <GearIcon />
+        </button>
       </div>
     </nav>
   );

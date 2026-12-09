@@ -160,4 +160,4 @@ gcloud run deploy ui --source . --region us-east1 --allow-unauthenticated
 
 The command prints the service URL when the deploy is done.
 
-To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. `make deploy` in `backend/` deploys the agent as a private service. The route does not send an identity token yet, so it cannot call the private agent until it does.
+To point the deployed chat at a deployed agent, add `--set-env-vars AGENT_URL=<agent URL>`. `make deploy` in `backend/` deploys the agent as a private service. The UI server signs each agent call with a Google identity token: on Cloud Run it uses the service's identity, which needs the `roles/run.invoker` role on the agent service, and on a laptop it uses your `gcloud` login.

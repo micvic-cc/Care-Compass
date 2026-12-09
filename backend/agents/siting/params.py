@@ -75,6 +75,34 @@ def county_from_text(text: str) -> County | None:
     return None
 
 
+RANKING_PHRASES = {
+    "cannot_get_there": (
+        "cannot get to",
+        "can't get to",
+        "cannot get there",
+    ),
+    "most_people": ("most people",),
+    "screenable": ("can screen", "screenable"),
+    "team_priority": (
+        "team priority",
+        "priority score",
+    ),
+}
+
+
+def ranking_from_text(text: str) -> str | None:
+    """The ranking id a message asks for, or None if it names no ranking.
+
+    It matches the words of the app's filter prompts. The
+    operator decides the plan, so the ranking the operator names goes first.
+    """
+    lowered = (text or "").lower()
+    for ranking_id, phrases in RANKING_PHRASES.items():
+        if any(phrase in lowered for phrase in phrases):
+            return ranking_id
+    return None
+
+
 DEFAULT_VAN_OFFERS = "blood pressure checks and blood sugar checks with a nurse practitioner"
 
 
