@@ -87,27 +87,35 @@ async function runBigQueryViaSdk(project: string, query: string): Promise<Record
 }
 
 let cachedGcloudToken: { token: string; expiresAt: number } | null = null;
+let inflightGcloudToken: Promise<string> | null = null;
 
 async function getGcloudAccessToken(): Promise<string> {
   const now = Date.now();
   if (cachedGcloudToken && cachedGcloudToken.expiresAt > now) {
     return cachedGcloudToken.token;
   }
-  const { stdout } =
-    process.platform === "win32"
-      ? await execFileAsync("cmd.exe", ["/d", "/s", "/c", "gcloud auth print-access-token"], {
-          timeout: 15_000,
-          windowsHide: true,
-        })
-      : await execFileAsync("gcloud", ["auth", "print-access-token"], {
-          timeout: 15_000,
-        });
-  const token = stdout.trim();
-  if (!token) {
-    throw new Error("Empty access token from gcloud auth print-access-token");
+  if (!inflightGcloudToken) {
+    inflightGcloudToken = (async () => {
+      const { stdout } =
+        process.platform === "win32"
+          ? await execFileAsync("cmd.exe", ["/d", "/s", "/c", "gcloud auth print-access-token"], {
+              timeout: 30_000,
+              windowsHide: true,
+            })
+          : await execFileAsync("gcloud", ["auth", "print-access-token"], {
+              timeout: 30_000,
+            });
+      const token = stdout.trim();
+      if (!token) {
+        throw new Error("Empty access token from gcloud auth print-access-token");
+      }
+      cachedGcloudToken = { token, expiresAt: Date.now() + 45 * 60 * 1000 };
+      return token;
+    })().finally(() => {
+      inflightGcloudToken = null;
+    });
   }
-  cachedGcloudToken = { token, expiresAt: now + 10 * 60 * 1000 };
-  return token;
+  return inflightGcloudToken;
 }
 
 type BqRestField = { name: string };

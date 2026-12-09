@@ -1,5 +1,9 @@
 # Care Compass
 
+Try it live: [carecompass.cloud.run](https://carecompass.cloud.run)
+
+<img width="960" height="600" alt="care-compass-demo" src="https://github.com/user-attachments/assets/7d66e7be-76bb-49fb-8b78-7ce44d2d7bcd" />
+
 An agent assistant that guides mobile clinics with reliable plans.
 
 Care Compass tells a county outreach lead where one mobile clinic van should park on
@@ -18,8 +22,8 @@ Equity and Preventative Mobile Care Broker. The organizer's brief is in
 | Track | Siting, with accountability and explanation behind it |
 | Counties | Fulton County, GA (default) and Bronx County, NY |
 | Live app | https://carecompass.cloud.run |
-| Pitch deck | TODO |
-| Pitch video | TODO |
+| Pitch deck | [Google Slides](https://docs.google.com/presentation/d/1AulTJ1aX6HYV5DKSsKJh8DVxnN7gGrnzwXNzfqjmFNU/edit?usp=sharing) |
+| Pitch video | [Google Drive](https://drive.google.com/file/d/1f2-4OxptvT1Hbda5quO7e3T8z_KjIQ8K/view?usp=sharing) |
 
 ## Team
 
@@ -36,8 +40,9 @@ health decision. The outreach lead has one van, four Saturdays, about three hund
 neighborhoods, and no epidemiologist. Care Compass gives her a calendar she can defend,
 and tells her what the data cannot support.
 
-## What it produces: the Clinic Plan
+## Solution
 
+Care Compass is a team of agents that plans, checks and explains where the van goes.
 One message in, a four-part Clinic Plan out, in about 90 to 140 seconds.
 
 1. Where the van goes, and why. Eight tracts in rank order. The first four are suggested
@@ -48,6 +53,21 @@ One message in, a four-part Clinic Plan out, in about 90 to 140 seconds.
    ethnicity, with margins of error.
 4. What you hand to the neighborhood. A flyer, a text message and a health worker
    script, in English and Spanish.
+
+### More than a spreadsheet
+
+Today the van's calendar comes from a spreadsheet and a hunch. A spreadsheet can sort
+tracts. It cannot tell the outreach lead whether the sort is fair, honest or usable.
+
+| A spreadsheet | Care Compass |
+|---|---|
+| Sorts by one column that someone picked | Builds four defensible rankings, and the planner argues for one |
+| Cannot check who the plan leaves out | The auditor checks the plan against demographics the planner never saw, and rejects it when it fails. In Fulton, it rejects three of the four rankings |
+| Mixes tract, 12 km grid and multi-county figures in one row | Labels the scale of every claim, and never ranks on air quality or regional illness |
+| Accepts any number typed into a cell | Checks every figure the agents write against the data (Bronx 68 of 68, Fulton 136 of 136), and holds a flyer when one fails |
+| Stops at the county line | Counts tracts with a closer clinic in the next county (62 of 326 in Fulton) |
+| Ends at a list of tract IDs | Produces a calendar, curb-level parking suggestions, and a flyer, text message and health worker script in English and Spanish |
+| Has to be rebuilt by hand when a stop changes | Re-audits the plan live when the operator swaps in an alternate on the map |
 
 ## Features
 
@@ -198,7 +218,7 @@ sources: [backend/docs/deck-lines.md](backend/docs/deck-lines.md).
 
 | Dimension | Weight | Where to look |
 |---|---:|---|
-| Impact and insight | 30 | [The Clinic Plan](#what-it-produces-the-clinic-plan), [Features](#features), live app |
+| Impact and insight | 30 | [Solution](#solution), [Features](#features), live app |
 | Technical execution | 30 | [Architecture](#architecture), [The four questions](#the-four-questions-judges-look-for) |
 | Rigor and judgment | 25 | [Data and rigor](#data-and-rigor), [Limitations](#limitations) |
 | Craft and communication | 15 | Pitch deck, pitch video, web and Android apps |
